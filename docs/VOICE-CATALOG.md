@@ -76,3 +76,48 @@ assets (or your own Drive) as the permanent copy; gofile is the convenient mirro
 In the lean build the missing Hindi speakers fall back to `pratham` with age/gender shaping,
 so nothing ever goes silent — and `Settings → AI Voice Packs` downloads the full pack when
 you want the real ones.
+
+## The GitHub mirror (models-v1)
+
+CI downloads every file in the catalog and publishes it as a release asset, so the models can be
+grabbed without Hugging Face or the sherpa-onnx release pages:
+
+```
+GET https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/<file>
+```
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| bn-model.onnx | 36,729,033 | 1dc70a2d782f449c5523c10524e384f462286bd0509e5ff07a92f7d0353cecf4 |
+| bn-tokens.txt | 504 | e1c004919d3e0da9ab82cb4e170168b7b86011399c0557a8745b95bf1dd2527a |
+| vocos.int8.onnx | 14,836,355 | a13cedf2e04dc58a2745a58f275bf575489d64233e8ad39ef31dc86d483f35cc |
+| vits-piper-hi_IN-pratham-medium-int8.tar.bz2 | 20,987,965 | 20f568c56207c13b9a0d9478aec8b7d1449122e618aeebc7211f6abc942b58b7 |
+| vits-piper-hi_IN-rohan-medium-int8.tar.bz2 | 21,064,499 | b306822fe16516d3c882e070a7205d781524bd9e8f2d121c3da3e504afe20e05 |
+| vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2 | 21,097,319 | 2997c7bbc211e524af83dfdffe7712942f10bd76c079a526af2e09d1f36a92f2 |
+| kokoro-int8-multi-lang-v1_0.tar.bz2 | 132,353,410 | 72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653 |
+| sherpa-onnx-1.13.8.aar | 50,129,134 | 633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96 |
+
+`model-links.txt` on that release repeats this table with full URLs.
+
+## How the app finds a URL
+
+`app/src/main/assets/tts/model-sources.json`:
+
+```json
+{
+  "base": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/",
+  "files": {
+    "tts/bn/model.onnx": "https://.../bn-model.onnx",
+    "tts/en/kokoro-int8-multi-lang-v1_0.tar.bz2": "https://.../kokoro-int8-multi-lang-v1_0.tar.bz2"
+  }
+}
+```
+
+* `files[key]` wins; `key` is the destination path the app uses (`tts/<lang>/...`).
+* Otherwise `base` + the original file name is used.
+* Otherwise the URL that used to be hard-coded is the last resort.
+
+In the app: **Settings -> AI Voice Packs -> the link button** edits exactly this JSON
+(stored in SharedPreferences; the default button restores the shipped file). When you mirror the
+models to your own gofile folder, paste the individual file links there - a folder link alone is
+not enough, because gofile serves downloads from per-file pages.

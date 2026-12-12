@@ -48,6 +48,33 @@ If an older build signed with a different key is already installed, uninstall it
 A full source analysis and build report is in **[ANALYSIS.md](ANALYSIS.md)**.
 Which voice models are worth switching to in 2026 — **[docs/VOICE-MODELS-2026.md](docs/VOICE-MODELS-2026.md)**.
 
+## 🔗 v3.7 — the models have a mirror, and the app downloads from a link list
+
+**Two problems solved:** the model files were only reachable from the upstream release pages,
+and the download URLs were compiled into the Kotlin code.
+
+* **Mirror release:** [models-v1](https://github.com/yeaminuli7/apk-revarcing/releases/tag/models-v1)
+  carries every file the app can use as a plain asset — sizes, SHA-256 and direct links in
+  `model-links.txt`. Download them from there, re-upload them anywhere (gofile, Drive), and
+  the APK can be pointed at your copy.
+* **Links are data, not code:** `app/src/main/assets/tts/model-sources.json` maps
+  `tts/bn/model.onnx` → a URL. `ModelSources` resolves every download through it, so
+  **Settings → 🎙️ AI Voice Packs → 🌐 লিংক** can swap the host at runtime (paste your own JSON,
+  restore the default with one tap). No rebuild.
+* **"Download first" prompt:** in the speaker picker the Bengali/English/Hindi chips show ⬇
+  when that model is not on the phone; tapping the chip opens a dialog with the size, a
+  Download button, live progress, retry, and the current source host.
+* `scripts/upload-to-gofile.ps1` still mirrors everything to gofile in one command
+  (PowerShell 5.1 compatible); the resulting links go straight into that JSON.
+
+| | |
+|---|---|
+| **Lean (280 MiB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.7-lean — `BalaSpeak-v3.7-lean-allvoices-universal.apk`, 293,494,121 B, sha256 `86bdab6b7dee14ab472c3e3fde3400a1fdc25937ccf864ed0ea444999e104eba` |
+| **Built-in (323 MiB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.7-builtin — 338,460,862 B, sha256 `d26adbb050907a84136e7658c86e343b8f8c500646ef4983579f0f4b1e56ad02` |
+| **Slim (78 MiB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.7-slim — 81,724,277 B |
+| **Models mirror** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/models-v1 (9 files, ~282 MB) |
+| Version | 3.7 (versionCode 28) · minSdk 23 · targetSdk 36 · v1+v2+v3 · installs over v2.8 → v3.6 |
+
 ## 📦 v3.6 — a smaller APK: one model per language inside, the rest on the mirror
 
 **Why:** v3.5 shipped every Hindi speaker (pratham + rohan + priyamvada) inside the APK.
