@@ -1,0 +1,81 @@
+name: Build voice-pack ZIPs
+
+# Unpacks the mirrored models (release models-v1), recompresses them as normal-level ZIPs
+# (deflate, no bzip2) and publishes one ZIP per pack + one per single model.
+# Trigger with a commit message containing [packs], or by hand from the Actions tab.
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: packs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packs:
+    if: ${{ contains(github.event.head_commit.message, '[packs]') || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the mirrored models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p /tmp/models
+          gh release download models-v1 --dir /tmp/models --clobber
+          ls -l /tmp/models
+
+      - name: Build the ZIP packs
+        run: |
+          set -e
+          python3 scripts/build_voice_packs.py --models-dir /tmp/models --out-dir /tmp/packs
+          echo "-----"
+          ls -l /tmp/packs
+
+      - name: Publish the packs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=voice-packs-v1
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            {
+              echo "Voice models as ready-to-extract ZIP files. Each pack is one ZIP that contains"
+              echo "only that model set plus README.txt and pack.json describing the voices inside"
+              echo "(language, how many female/male speakers, how many roles, licence, source)."
+              echo ""
+              echo "Compression: deflate level 6 (normal), NOT bzip2 - a phone unpacks these in"
+              echo "seconds instead of tens of seconds, and the layout is already flat:"
+              echo "tts/<lang>/... so unzipping straight into the app folder is the install step."
+              echo ""
+              echo "| ZIP | Contents | Voices | Roles |"
+              echo "|---|---|---|---|"
+              echo "| VoicePack-1-Bengali.zip | bn Matcha + Vocos vocoder | 2 (1F / 1M) | 18 |"
+              echo "| VoicePack-2-Hindi.zip | hi Piper pratham/rohan/priyamvada | 3 (1F / 2M) | 18 |"
+              echo "| VoicePack-3-English.zip | en Kokoro v1.0 int8 | 54 (15F / 13M English) | 31 |"
+              echo ""
+              echo "voice-packs.json / voice-packs.md list sizes and SHA-256 for every ZIP."
+              echo "Individual models: Model-bn-matcha, Model-bn-vocab, Model-bn-vocos,"
+              echo "Model-hi-pratham, Model-hi-rohan, Model-hi-priyamvada, Model-en-kokoro."
+            } > /tmp/notes.md
+            gh release create "$TAG" --title "BalaSpeak voice packs (ZIP)" --notes-file /tmp/notes.md
+          fi
+          gh release upload "$TAG" /tmp/packs/VoicePack-1-Bengali.zip --clobber
+          gh release upload "$TAG" /tmp/packs/VoicePack-2-Hindi.zip --clobber
+          gh release upload "$TAG" /tmp/packs/VoicePack-3-English.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-bn-matcha.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-bn-vocab.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-bn-vocos.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-hi-pratham.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-hi-rohan.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-hi-priyamvada.zip --clobber
+          gh release upload "$TAG" /tmp/packs/Model-en-kokoro.zip --clobber
+          gh release upload "$TAG" /tmp/packs/voice-packs.json /tmp/packs/voice-packs.md --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size)"'
