@@ -307,29 +307,36 @@ jobs:
           set -e
           TAG="${TAG}"
           ASSET="out/BalaSpeak-v3.6-${VARIANT}-allvoices-universal.apk"
+          if [ "$VARIANT" = "lean" ]; then
+            note="Lean build: one voice model per language is bundled (Bengali Matcha, English Kokoro, Hindi pratham). The other Hindi speakers download on demand from Settings to AI Voice Packs - see docs/VOICE-CATALOG.md."
+          else
+            note="Built-in build: every neural voice model is inside the APK, nothing is downloaded on first run and the device TTS engine is never used."
+          fi
           cat > /tmp/notes.md <<'NOTES_EOF'
-          Fully offline build: every neural voice model is inside the APK. Nothing is
-          downloaded on first run, and the Android system TTS engine is never used.
+          BalaSpeak v3.6 - Bengali, Hindi and English voices in one APK.
 
-          **Install:** download `BalaSpeak-v3.6-${VARIANT}-allvoices-universal.apk`, copy it to the
-          phone, tap it, allow install from unknown sources. Requires Android 7.0+ (universal arm64 + arm32 + x86)
-          and about 1 GB free storage (the APK plus the space its models occupy).
+          @NOTE@
+
+          **Install:** download `@ASSET@`, copy it to the phone, tap it, allow install from
+          unknown sources. Requires **Android 6.0+ (minSdk 23)**, universal build:
+          arm64-v8a, armeabi-v7a, x86, x86_64.
           Nothing runs on first launch: the models travel as native libraries, so the
           Android installer places every file itself and the app only creates links
           (a fraction of a second). No download, no unzip, no "preparing voices" wait.
 
-          **Upgrading from v2.7:** v2.7 builds were signed with a throwaway key, so uninstall
-          the old app first. From v3.6 on, the signature is stable and updates install over
-          each other.
+          **Voices:** 18 age voices (male + female at every stage) for English, Bengali and
+          Hindi, plus 13 English characters. Bengali has a real male and a real female
+          speaker (Indic-Tiny Matcha), Hindi has three Piper speakers, English has the
+          Kokoro cast. The phone's own TTS voices appear too, marked with a phone icon.
 
-          **English voices:** 31 characters — baby, toddler, child, teen, young adult,
-          middle-aged, grandparent, plus narrator, hero, villain, monster, demon, giant,
-          vampire, robot, alien, ghost, whisper, witch and chipmunk (real Kokoro speakers
-          with pitch/speed shaping and DSP timbre).
+          **Upgrading:** the signature is stable since v2.8, so this installs straight over
+          v2.8 - v3.5.
 
           **API keys:** subtitle translation and transcription still need a Gemini key
           (and optionally Groq) entered in Settings. No key is baked into the APK.
           NOTES_EOF
+          sed -i "s|@NOTE@|$note|" /tmp/notes.md
+          sed -i "s|@ASSET@|BalaSpeak-v3.6-${VARIANT}-allvoices-universal.apk|" /tmp/notes.md
           sed -i 's/^          //' /tmp/notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG exists — replacing asset"

@@ -23,7 +23,7 @@ libs=$(grep -cE ' lib/arm64-v8a/libv[0-9]{4}\.so$' <<< "$LIST" || true)
 want=$(grep -c . app/src/main/assets/tts/libmap.tsv 2>/dev/null || echo 0)
 say "model libs in APK: $libs (manifest: $want)"
 if [ "$LEAN" = "1" ]; then
-  [ "$libs" -gt 800 ] || bad "only $libs model libs — jniLibs packaging failed"
+  [ "$libs" -gt 500 ] || bad "only $libs model libs — jniLibs packaging failed"
 else
   [ "$libs" -gt 1000 ] || bad "only $libs model libs — jniLibs packaging failed"
 fi
