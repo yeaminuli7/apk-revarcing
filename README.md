@@ -73,6 +73,7 @@ and the download URLs were compiled into the Kotlin code.
 | **Built-in (323 MiB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.7-builtin — 338,460,862 B, sha256 `d26adbb050907a84136e7658c86e343b8f8c500646ef4983579f0f4b1e56ad02` |
 | **Slim (78 MiB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.7-slim — 81,724,277 B |
 | **Models mirror** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/models-v1 (9 files, ~282 MB) |
+| **ZIP packs** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/voice-packs-v1 — Voice Pack 1/2/3 (deflate, flat `tts/` layout) + one ZIP per single model |
 | Version | 3.7 (versionCode 28) · minSdk 23 · targetSdk 36 · v1+v2+v3 · installs over v2.8 → v3.6 |
 
 ## 📦 v3.6 — a smaller APK: one model per language inside, the rest on the mirror

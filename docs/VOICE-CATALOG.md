@@ -121,3 +121,31 @@ In the app: **Settings -> AI Voice Packs -> the link button** edits exactly this
 (stored in SharedPreferences; the default button restores the shipped file). When you mirror the
 models to your own gofile folder, paste the individual file links there - a folder link alone is
 not enough, because gofile serves downloads from per-file pages.
+
+## ZIP packs (voice-packs-v1)
+
+Release: https://github.com/yeaminuli7/apk-revarcing/releases/tag/voice-packs-v1
+
+The `.tar.bz2` sources are unpacked once by CI, flattened to the app's own layout
+(`tts/<lang>/...`) and recompressed with **deflate level 6** — a phone unpacks a zip in
+seconds, while bzip2 keeps every core busy for 20-40 s on the English pack.
+
+| ZIP | Contents | Voices | Roles | Bytes |
+|---|---|---|---|---|
+| `VoicePack-1-Bengali.zip` | `tts/bn/` Matcha + tokens + Vocos | 2 (1 F / 1 M) | 18 | 43,976,825 |
+| `VoicePack-2-Hindi.zip` | `tts/hi/{pratham,rohan,priyamvada}/` | 3 (1 F / 2 M) | 18 | 67,329,634 |
+| `VoicePack-3-English.zip` | `tts/en/` Kokoro v1.0 int8 + espeak data | 54 (15 F / 13 M English) | 31 | 132,963,530 |
+
+Every pack also carries `README.txt` (Bengali + English: what is inside, how many female/male
+speakers, licence, install steps) and `pack.json` (the same as data).
+
+Single-model ZIPs: `Model-bn-matcha.zip` (33,231,058), `Model-bn-vocab.zip` (415),
+`Model-bn-vocos.zip` (10,743,669), `Model-hi-pratham.zip` (22,388,127),
+`Model-hi-rohan.zip` (22,422,511), `Model-hi-priyamvada.zip` (22,508,468),
+`Model-en-kokoro.zip` (132,958,344).
+
+SHA-256 for every ZIP is in `voice-packs.md` on the release, and `voice-packs.json` is the
+machine-readable manifest.
+
+Rebuild them any time: `gh workflow run pack-models.yml` (or push a commit containing `[packs]`),
+or locally `python3 scripts/build_voice_packs.py --models-dir <models> --out-dir <out>`.
