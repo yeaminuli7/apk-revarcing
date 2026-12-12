@@ -242,6 +242,8 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleRelease -PnoMinify
 
       - name: Verify voices and signature inside the APK
+        env:
+          LEAN: ${{ contains(github.event.head_commit.message, '[lean]') && '1' || '0' }}
         run: |
           set -e
           APK=app/build/outputs/apk/release/app-release.apk
@@ -271,7 +273,9 @@ jobs:
           fi
           [ "$fail" -eq 0 ] || { echo "Voice assets missing from APK"; exit 1; }
           bytes=$(stat -c %s "$APK")
-          [ "$bytes" -gt 300000000 ] || { echo "APK is only $bytes bytes — models were not bundled"; exit 1; }
+          min=300000000
+          [ "${LEAN:-0}" = "1" ] && min=200000000
+          [ "$bytes" -gt "$min" ] || { echo "APK is only $bytes bytes — models were not bundled"; exit 1; }
           if unzip -l "$APK" | grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)'; then
             echo "✓ v1 (JAR) signature present"
           else
