@@ -71,7 +71,26 @@ jobs:
       - name: Build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug
+          set +e
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleDebug 2>&1 | tee /tmp/build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            mkdir -p dist
+            {
+              echo "run:      $GITHUB_RUN_ID"
+              echo "commit:   $GITHUB_SHA"
+              echo "---------- compiler / gradle errors ----------"
+              grep -nE "^e: |error:|What went wrong|Caused by|FAILURE:|> Task .* FAILED" /tmp/build.log | head -60
+              echo "---------- last 40 lines ----------"
+              tail -40 /tmp/build.log
+            } > dist/LAST-BUILD-ERROR.txt
+            git config user.name "BalaSpeak CI"
+            git config user.email "ci@users.noreply.github.com"
+            git add -f dist/LAST-BUILD-ERROR.txt
+            git commit -m "ci: build error report [skip ci]" || true
+            git push origin HEAD:${GITHUB_REF_NAME} || true
+            exit "$status"
+          fi
 
       - name: Build release APK (R8, minified)
         run: ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleRelease
