@@ -80,7 +80,10 @@ jobs:
               echo "run:      $GITHUB_RUN_ID"
               echo "commit:   $GITHUB_SHA"
               echo "---------- compiler / gradle errors ----------"
-              grep -nE "^e: |error:|What went wrong|Caused by|FAILURE:|> Task .* FAILED" /tmp/build.log | head -60
+              grep -nE "^e: |error:|What went wrong|Caused by|FAILURE:|> Task .* FAILED|minSdkVersion|uses-sdk|Merger|ERROR" /tmp/build.log | head -80
+              echo "---------- manifest merger report ----------"
+              R=$(find app/build -name 'manifest-merger-*-report.txt' | head -1)
+              [ -n "$R" ] && grep -vE '^\s*$' "$R" | grep -iE 'error|minSdk|uses-sdk' | head -30
               echo "---------- last 40 lines ----------"
               tail -40 /tmp/build.log
             } > dist/LAST-BUILD-ERROR.txt
