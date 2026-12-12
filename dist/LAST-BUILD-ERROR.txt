@@ -1,10 +1,12 @@
-run:      48964603852
-commit:   9986b7fb2da8c7dcfd22a83fd252bf62e515f5e9
+run:      48964881592
+commit:   a5b384184809810cad2024f11095cbe78674adce
 ---------- compiler / gradle errors ----------
-37:> Task :app:processDebugMainManifest FAILED
+36:> Task :app:processDebugMainManifest FAILED
+41:	uses-sdk:minSdkVersion 21 cannot be smaller than version 23 declared in library [androidx.core:core-ktx:1.18.0] /home/runner/.gradle/caches/9.3.1/transforms/b89ae557c34475da6e246647188e41b5/transformed/core-ktx-1.18.0/AndroidManifest.xml as the library might be using APIs not available in 21
 53:FAILURE: Build failed with an exception.
 55:* What went wrong:
-99:Caused by: java.lang.RuntimeException: Manifest merger failed with multiple errors, see logs
+130:Caused by: java.lang.RuntimeException: Manifest merger failed with multiple errors, see logs
+---------- manifest merger report ----------
 ---------- last 40 lines ----------
 	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:49)
 	at org.gradle.internal.execution.steps.ResolveIncrementalCachingStateStep.executeDelegate(ResolveIncrementalCachingStateStep.java:27)
@@ -41,8 +43,8 @@ commit:   9986b7fb2da8c7dcfd22a83fd252bf62e515f5e9
 	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:31)
 	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:132)
-	... 30 more
+	... 61 more
 
 
-BUILD FAILED in 1m 25s
+BUILD FAILED in 1m 10s
 20 actionable tasks: 20 executed
