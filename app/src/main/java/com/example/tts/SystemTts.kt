@@ -3,6 +3,7 @@ package com.example.tts
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +83,7 @@ object SystemTts {
         Log.i(TAG, "device voices available: ${_voices.value.size}")
     }
 
-    private fun toFriendly(voice: TextToSpeech.Voice): FriendlyVoice {
+    private fun toFriendly(voice: Voice): FriendlyVoice {
         val locale: java.util.Locale = voice.locale
         val label = locale.displayName.ifBlank { locale.language }
         return FriendlyVoice(
@@ -99,7 +100,7 @@ object SystemTts {
         )
     }
 
-    private fun shortName(voice: TextToSpeech.Voice): String {
+    private fun shortName(voice: Voice): String {
         val raw = voice.name
         return raw.substringAfter("x-", raw).replace('-', ' ').ifBlank { raw }
     }
