@@ -4,7 +4,7 @@
 # The phone should never have to run bzip2 or juggle 300+ MB of temporary files,
 # so the archives are unpacked HERE, on the build machine, and land in assets:
 #
-#   app/src/main/assets/tts/bn/model.onnx                     (plain file already)
+#   app/src/main/assets/tts/bn/{model.onnx,tokens.txt,vocos.int8.onnx}  (Geode Matcha)
 #   app/src/main/assets/tts/extracted/hi/{pratham,rohan,priyamvada}/...
 #   app/src/main/assets/tts/extracted/en/...
 #
@@ -52,6 +52,23 @@ for voice in pratham rohan priyamvada; do
   extract "$archive" "$EXP/hi/$voice"
 done
 
+# 2b. Bengali: Indic-Tiny (Rasa) as sherpa-onnx Matcha — female (sid 0) + male (sid 1),
+#     plus the shared Vocos vocoder. 36.7 + 14.8 MB instead of the old 114 MB MMS voice.
+GEODE="https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main"
+mkdir -p "$ASSETS/tts/bn"
+get() {
+  local url="$1" out="$2" want="${3:-0}"
+  if [ -s "$out" ] && { [ "$want" -eq 0 ] || [ "$(stat -c %s "$out")" -eq "$want" ]; }; then
+    echo "✓ $(basename "$out") already present"
+    return
+  fi
+  echo "… downloading $(basename "$out")"
+  curl -fL --retry 3 --retry-delay 2 -o "$out" "$url"
+}
+get "$GEODE/bn/model.onnx"         "$ASSETS/tts/bn/model.onnx"
+get "$GEODE/bn/tokens.txt"         "$ASSETS/tts/bn/tokens.txt"
+get "$GEODE/vocos.int8.onnx"       "$ASSETS/tts/bn/vocos.int8.onnx"
+
 en_archive="$ASSETS/tts/en/kokoro-int8-multi-lang-v1_0.tar.bz2"
 [ -f "$en_archive" ] || { echo "ERROR: $en_archive missing" >&2; exit 1; }
 extract "$en_archive" "$EXP/en"
@@ -71,7 +88,7 @@ need "$EXP/en" model.int8.onnx voices.bin tokens.txt lexicon-us-en.txt espeak-ng
 for voice in pratham rohan priyamvada; do
   need "$EXP/hi/$voice" '*.onnx' tokens.txt espeak-ng-data
 done
-need "$ASSETS/tts/bn" model.onnx
+need "$ASSETS/tts/bn" model.onnx tokens.txt vocos.int8.onnx
 
 # 4. hand the unpacked models to the *installer*: they go into jniLibs, so the
 #    package manager extracts them into /data/app/…/lib/arm64 at install time and
@@ -97,13 +114,10 @@ pack() {
 
 pack en "$EXP/en"
 pack hi "$EXP/hi"                       # includes pratham/ rohan/ priyamvada/
-lib=$(printf 'libv%04d.so' "$n")
-cp "$ASSETS/tts/bn/model.onnx" "$JNI/$lib"
-printf 'bn\tmodel.onnx\t%s\n' "$lib" >> "$MANIFEST"
-n=$((n + 1))
+pack bn "$ASSETS/tts/bn"                # model.onnx + tokens.txt + vocos.int8.onnx
 
 # 5. assets now only carry the (tiny) manifest + bn vocab
-rm -rf "$EXP" "$ASSETS/tts/bn/model.onnx"
+rm -rf "$EXP" "$ASSETS/tts/bn"
 rm -f "$ASSETS"/tts/hi/*/*.tar.bz2 "$ASSETS"/tts/en/*.tar.bz2
 rmdir "$ASSETS/tts/bn" 2>/dev/null || true
 if find "$ASSETS" -name '*.tar.bz2' -print -quit | grep -q .; then

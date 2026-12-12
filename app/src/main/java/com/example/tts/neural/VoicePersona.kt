@@ -54,22 +54,33 @@ object PersonaSpec {
     const val WITCH = "witch"
     const val CHIPMUNK = "chipmunk"
 
-    val characterRoles = listOf(
+    /** Ages are offered for every language: 18 voices, male and female at each stage. */
+    val ageRoles = allRoles + listOf(
         BABY_BOY, BABY_GIRL, TODDLER_BOY, TODDLER_GIRL, TEEN_BOY, TEEN_GIRL,
-        ADULT_MALE, ADULT_FEMALE, MIDDLE_MALE, MIDDLE_FEMALE, GRANDPA, GRANDMA,
+        ADULT_MALE, ADULT_FEMALE, MIDDLE_MALE, MIDDLE_FEMALE, GRANDPA, GRANDMA
+    )
+
+    /** Story characters — English only, they need the Kokoro cast. */
+    val characterRoles = listOf(
         NARRATOR, HERO, VILLAIN, MONSTER, DEMON, GIANT, VAMPIRE,
         ROBOT, ALIEN, GHOST, WHISPER, WITCH, CHIPMUNK
     )
 
+    val femaleRoles = setOf(
+        ELDERLY_FEMALE, YOUNG_FEMALE, CHILD_GIRL, BABY_GIRL, TODDLER_GIRL, TEEN_GIRL,
+        ADULT_FEMALE, MIDDLE_FEMALE, GRANDMA, GHOST, WHISPER, WITCH, CHIPMUNK
+    )
+
+    fun isFemale(roleId: String): Boolean = femaleRoles.contains(roleId)
+
     /** Roles offered for a language, in display order. */
     fun rolesFor(langCode: String): List<String> =
-        if (langCode.lowercase().startsWith("en")) allRoles + characterRoles else allRoles
+        if (langCode.lowercase().startsWith("en")) ageRoles + characterRoles else ageRoles
 
     fun isCharacterRole(roleId: String): Boolean = characterRoles.contains(roleId)
 
     /** True when the role only makes sense for English (needs the Kokoro cast). */
-    fun isEnglishOnly(roleId: String): Boolean =
-        isCharacterRole(roleId) && !allRoles.contains(roleId)
+    fun isEnglishOnly(roleId: String): Boolean = isCharacterRole(roleId)
 
     fun sampleText(langCode: String, roleId: String): String {
         if (isEnglishOnly(roleId)) return characterSample(roleId)

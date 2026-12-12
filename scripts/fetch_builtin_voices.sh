@@ -14,7 +14,6 @@ ASSETS="$ROOT/app/src/main/assets"
 
 # path relative to assets | minimum size in bytes | url
 FILES=(
-  "tts/bn/model.onnx|110000000|https://huggingface.co/sriram09764/itantra-tts-onnx/resolve/main/bn/model.onnx"
   "tts/hi/pratham/vits-piper-hi_IN-pratham-medium-int8.tar.bz2|19000000|https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-pratham-medium-int8.tar.bz2"
   "tts/hi/rohan/vits-piper-hi_IN-rohan-medium-int8.tar.bz2|19000000|https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-rohan-medium-int8.tar.bz2"
   "tts/hi/priyamvada/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2|19000000|https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2"

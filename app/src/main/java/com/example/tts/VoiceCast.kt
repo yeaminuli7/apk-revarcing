@@ -41,19 +41,19 @@ object VoiceCast {
         Role("child_boy", "Boy", "শিশু ছেলে", "male", 1.04f, pitch = 1.20f),
         Role("child_girl", "Girl", "শিশু মেয়ে", "female", 1.05f, pitch = 1.22f),
 
-        // ---- English-only ages (Kokoro v1.0 cast)
-        Role("baby_boy", "Baby boy (2-3)", "খুদে ছেলে", "male", 1.10f, "en", 1.45f),
-        Role("baby_girl", "Baby girl (2-3)", "খুদে মেয়ে", "female", 1.12f, "en", 1.48f),
-        Role("toddler_boy", "Toddler boy", "টগবগে ছেলে", "male", 1.08f, "en", 1.36f),
-        Role("toddler_girl", "Toddler girl", "টগবগে মেয়ে", "female", 1.09f, "en", 1.38f),
-        Role("teen_boy", "Teenage boy", "কিশোর", "male", 1.04f, "en", 1.12f),
-        Role("teen_girl", "Teenage girl", "কিশোরী", "female", 1.04f, "en", 1.10f),
-        Role("adult_male", "Adult man", "পরিণত পুরুষ", "male", 0.98f, "en", 0.98f),
-        Role("adult_female", "Adult woman", "পরিণত নারী", "female", 1.00f, "en", 1.02f),
-        Role("middle_male", "Middle-aged man", "মধ্যবয়সী পুরুষ", "male", 0.96f, "en", 0.93f),
-        Role("middle_female", "Middle-aged woman", "মধ্যবয়সী নারী", "female", 0.97f, "en", 0.97f),
-        Role("grandpa", "Grandfather", "দাদা", "male", 0.86f, "en", 0.90f),
-        Role("grandma", "Grandmother", "দিদিমা", "female", 0.87f, "en", 0.92f),
+        // ---- extra ages: every language gets these, English uses the full Kokoro cast
+        Role("baby_boy", "Baby boy (2-3)", "খুদে ছেলে", "male", 1.10f, null, 1.45f),
+        Role("baby_girl", "Baby girl (2-3)", "খুদে মেয়ে", "female", 1.12f, null, 1.48f),
+        Role("toddler_boy", "Toddler boy", "টগবগে ছেলে", "male", 1.08f, null, 1.36f),
+        Role("toddler_girl", "Toddler girl", "টগবগে মেয়ে", "female", 1.09f, null, 1.38f),
+        Role("teen_boy", "Teenage boy", "কিশোর", "male", 1.04f, null, 1.12f),
+        Role("teen_girl", "Teenage girl", "কিশোরী", "female", 1.04f, null, 1.10f),
+        Role("adult_male", "Adult man", "পরিণত পুরুষ", "male", 0.98f, null, 0.98f),
+        Role("adult_female", "Adult woman", "পরিণত নারী", "female", 1.00f, null, 1.02f),
+        Role("middle_male", "Middle-aged man", "মধ্যবয়সী পুরুষ", "male", 0.96f, null, 0.93f),
+        Role("middle_female", "Middle-aged woman", "মধ্যবয়সী নারী", "female", 0.97f, null, 0.97f),
+        Role("grandpa", "Grandfather", "দাদা", "male", 0.86f, null, 0.90f),
+        Role("grandma", "Grandmother", "দিদিমা", "female", 0.87f, null, 0.92f),
 
         // ---- English-only characters
         Role("narrator", "Narrator (deep)", "বর্ণনাকারী", "male", 0.92f, "en", 0.90f),

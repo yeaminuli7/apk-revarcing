@@ -12,17 +12,18 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.balaspeak.ytwqzn"
-    minSdk = 24
+    minSdk = 21   // Android 5.0 — the oldest release the Compose + ONNX stack supports
     targetSdk = 36
-    versionCode = 25
-    versionName = "3.4"
+    versionCode = 26
+    versionName = "3.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
-      // sherpa-onnx AAR ships 4 ABIs; keep the APK lean.
-      // arm64-v8a = modern phones, x86_64 = emulator.
-      abiFilters += listOf("arm64-v8a")
+      // Universal build: every ABI Android runs on. 64-bit phones get the voice models
+      // pre-placed by the installer (lib/arm64-v8a); 32-bit and x86 devices still install
+      // and synthesise with the phone's own voices, then download the neural packs once.
+      abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     }
   }
 

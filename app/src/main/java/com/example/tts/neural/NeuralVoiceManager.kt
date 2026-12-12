@@ -11,6 +11,7 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -79,17 +80,33 @@ class NeuralVoiceManager private constructor(context: Context) {
     private val appContext = context.applicationContext
 
     val packs: List<Pack> = listOf(
+        // Bengali finally has a male AND a female speaker: the Indic-Tiny (Rasa) model
+        // converted to sherpa-onnx Matcha by the Geode pack, CC-BY-4.0. 36.7 MB acoustic
+        // model + 14.8 MB shared Vocos vocoder instead of the old 114 MB single-voice MMS.
+        // sid 0 = female, sid 1 = male (see docs/VOICE-MODELS-2026.md).
         Pack(
             langCode = "bn",
             displayName = "বাংলা (Bengali)",
-            qualityNote = "Neural · MMS-TTS",
-            engine = "mms_direct",
+            qualityNote = "Neural · Indic-Tiny · female + male",
+            engine = "matcha",
             downloads = listOf(
                 PackDownload(
-                    "https://huggingface.co/sriram09764/itantra-tts-onnx/resolve/main/bn/model.onnx",
-                    114_417_798L,
+                    "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/bn/model.onnx",
+                    36_700_000L,
                     "",
                     "tts/bn/model.onnx"
+                ),
+                PackDownload(
+                    "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/bn/tokens.txt",
+                    504L,
+                    "",
+                    "tts/bn/tokens.txt"
+                ),
+                PackDownload(
+                    "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/vocos.int8.onnx",
+                    14_800_000L,
+                    "",
+                    "tts/bn/vocos.int8.onnx"
                 )
             )
         ),
@@ -515,7 +532,9 @@ class NeuralVoiceManager private constructor(context: Context) {
     private fun isInstalledUncached(langCode: String): Boolean {
         val dir = packDir(langCode)
         return when (langCode) {
-            "bn" -> findFile(dir, "model.onnx") != null
+            "bn" -> findFile(dir, "model.onnx") != null &&
+                    findFile(dir, "tokens.txt") != null &&
+                    findFile(dir, "vocos.int8.onnx") != null
             "hi" -> listOf("pratham", "rohan", "priyamvada").all { voice ->
                 val vDir = File(dir, voice)
                 findFirst(vDir, ".onnx") != null && findFile(vDir, "tokens.txt") != null &&
@@ -741,6 +760,20 @@ class NeuralVoiceManager private constructor(context: Context) {
                     val voiceDir = piperVoiceFor(roleId)
                     synthesizeSherpa("hi:$voiceDir", 0, text, speed * speedForRole(roleId), pitch * pitchForRole(roleId), outFile)
                 }
+                "matcha" -> {
+                    // Two real speakers: 0 = female, 1 = male.
+                    val sid = if (PersonaSpec.isFemale(roleId)) 0 else 1
+                    val ok = synthesizeSherpa(
+                        lang, sid, text,
+                        speed * speedForRole(roleId), pitch * pitchForRole(roleId),
+                        outFile, fxFor(roleId), fxIntensityFor(roleId)
+                    )
+                    // Older installs still hold the single-voice MMS model — keep them working.
+                    if (ok) true else synthesizeMmsDirect(
+                        lang, text,
+                        speed * speedForRole(roleId), pitch * pitchForRole(roleId), outFile
+                    )
+                }
                 "mms_direct" -> synthesizeMmsDirect(lang, text, speed * speedForRole(roleId), pitch * pitchForRole(roleId), outFile)
                 else -> false
             }
@@ -926,6 +959,12 @@ class NeuralVoiceManager private constructor(context: Context) {
         PersonaSpec.YOUNG_FEMALE -> 1.10f
         PersonaSpec.CHILD_BOY -> 1.38f
         PersonaSpec.CHILD_GIRL -> 1.40f
+        PersonaSpec.TEEN_BOY -> 1.06f
+        PersonaSpec.TEEN_GIRL -> 1.08f
+        PersonaSpec.ADULT_MALE -> 0.98f
+        PersonaSpec.ADULT_FEMALE -> 1.02f
+        PersonaSpec.MIDDLE_MALE -> 0.90f
+        PersonaSpec.MIDDLE_FEMALE -> 0.94f
         PersonaSpec.GRANDPA -> 0.74f
         PersonaSpec.GRANDMA -> 0.86f
         PersonaSpec.BABY_BOY -> 1.62f
@@ -1325,6 +1364,22 @@ class NeuralVoiceManager private constructor(context: Context) {
                                 dataDir = espeakDir?.absolutePath ?: "",
                                 lexicon = lexicon,
                                 dictDir = dictDir
+                            ),
+                            numThreads = 2,
+                            debug = false,
+                            provider = "cpu"
+                        )
+                    } else if (pack.engine == "matcha") {
+                        val vocoder = findFile(modelDir, "vocos.int8.onnx")
+                            ?: findFile(modelDir, "vocos.onnx")
+                            ?: return null
+                        OfflineTtsModelConfig(
+                            matcha = OfflineTtsMatchaModelConfig(
+                                acousticModel = modelFile.absolutePath,
+                                vocoder = vocoder.absolutePath,
+                                tokens = tokensFile.absolutePath,
+                                noiseScale = 0.667f,
+                                lengthScale = 1.0f
                             ),
                             numThreads = 2,
                             debug = false,

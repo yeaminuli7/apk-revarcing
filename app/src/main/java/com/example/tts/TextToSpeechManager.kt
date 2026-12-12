@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.io.File
@@ -92,6 +93,9 @@ class TextToSpeechManager(private val context: Context) {
 
     init {
         _speechState.value = SpeechState.READY
+        // Enumerate the voices that are already installed on the phone so they show up
+        // next to the built-in cast (they need no download and work on every ABI).
+        runCatching { SystemTts.ensureStarted(context) }
     }
 
     fun setSpeed(speed: Float) { _speed.value = speed }
@@ -128,7 +132,8 @@ class TextToSpeechManager(private val context: Context) {
 
     fun getFriendlyVoicesList(): List<FriendlyVoice> {
         val ready = neuralVoices.readyLangs()
-        return VoiceCast.voicesFor(neuralVoices.shippedLangs() + ready, ready)
+        return VoiceCast.voicesFor(neuralVoices.shippedLangs() + ready, ready) +
+            SystemTts.voicesFlow.value
     }
 
     /**
@@ -137,11 +142,18 @@ class TextToSpeechManager(private val context: Context) {
      * that finishes copying re-emits the list. This is why the picker can no longer
      * look empty: the cast is a property of the APK, not of the provisioning state.
      */
-    val voicesFlow: StateFlow<List<FriendlyVoice>> = neuralVoices.readyLangsFlow
-        .map { ready -> VoiceCast.voicesFor(neuralVoices.shippedLangs() + ready, ready) }
-        .stateIn(coroutineScope, SharingStarted.Eagerly, getFriendlyVoicesList())
+    val voicesFlow: StateFlow<List<FriendlyVoice>> =
+        combine(neuralVoices.readyLangsFlow, SystemTts.voicesFlow) { ready, device ->
+            VoiceCast.voicesFor(neuralVoices.shippedLangs() + ready, ready) + device
+        }.stateIn(coroutineScope, SharingStarted.Eagerly, getFriendlyVoicesList())
 
     fun previewVoice(voice: FriendlyVoice?, speed: Float = _speed.value, pitch: Float = _pitch.value) {
+        if (voice != null && voice.isSystemVoice) {
+            stopVoicePreview()
+            _previewingVoiceId.value = voice.id
+            SystemTts.speak(context, voice.id, voice.sampleText, speed, pitch)
+            return
+        }
         val neural = NeuralVoiceManager.get(context)
         stopVoicePreview()
         _previewingVoiceId.value = voice?.id
@@ -176,6 +188,11 @@ class TextToSpeechManager(private val context: Context) {
         if (spoken.isEmpty()) return
         stopVoicePreview()
         _previewingVoiceId.value = voiceName ?: "block"
+
+        if (SystemTts.isSystemVoiceId(voiceName)) {
+            SystemTts.speak(context, voiceName, spoken, speed, pitch)
+            return
+        }
 
         neuralVoices.neuralRoleOf(voiceName)?.let { (lang, role) ->
             if (neuralVoices.isReady(lang)) {
@@ -216,6 +233,7 @@ class TextToSpeechManager(private val context: Context) {
 
     fun stopVoicePreview() {
         if (_previewingVoiceId.value != null) {
+            runCatching { SystemTts.stop() }
             NeuralVoiceManager.get(context).stopPreview()
             _previewingVoiceId.value = null
         }
@@ -424,8 +442,32 @@ class TextToSpeechManager(private val context: Context) {
                 onProgress(i + 1, total)
             }
         } else {
-            tempDir.deleteRecursively()
-            return@withContext false
+            // No neural pack for this voice: fall back to the phone's own TTS voice.
+            for (i in sortedSubtitles.indices) {
+                yield()
+                val textTrimmed = sortedSubtitles[i].text.trim()
+                if (textTrimmed.isEmpty()) {
+                    onProgress(i + 1, total)
+                    continue
+                }
+                val wanted = neuralCandidates[i]
+                if (!SystemTts.isSystemVoiceId(wanted)) {
+                    onProgress(i + 1, total)
+                    continue
+                }
+                val segmentWav = File(tempDir, "seg_$i.wav")
+                val ok = SystemTts.synthesizeToWav(
+                    context, textTrimmed, wanted, speed, pitch, segmentWav
+                )
+                if (ok && segmentWav.exists() && segmentWav.length() >= 44) {
+                    tempFilesList[i] = segmentWav
+                }
+                onProgress(i + 1, total)
+            }
+            if (tempFilesList.none { it.exists() && it.length() >= 44 }) {
+                tempDir.deleteRecursively()
+                return@withContext false
+            }
         }
 
         val successCount = tempFilesList.count { it.exists() && it.length() >= 44 }
