@@ -130,3 +130,35 @@ considering as a separate feature, not as a replacement for the built-in packs.
 3. Rebuild the built-in APK: Bangla (tiny, 2 voices) + Hindi (tiny, 2 voices) + English (Kokoro).
    Expected size ≈ **50 MB base + 90 MB bn + 90 MB hi + 132 MB en ≈ 360 MB** — about the same as
    today, with better voices and a clean licence.
+
+## v3.5 — the survey that changed the Bengali cast (December 2026)
+
+Goal: several ages, **male and female**, for bn / hi / en — all inside one APK.
+
+| Language | Engine | Speakers | Model size | Licence |
+|---|---|---|---|---|
+| English | Kokoro v1.0 int8 multi-lang | 54 (28 English) | 114 MB + 28 MB voices | Apache-2.0 |
+| Bengali | **Indic-Tiny (Rasa) → sherpa-onnx Matcha** | **2 (0 = female, 1 = male)** + Vocos vocoder | 36.7 + 14.8 MB | CC-BY-4.0 |
+| Hindi | Piper / VITS medium int8 | 3 (pratham, rohan, priyamvada) | 3 × 18 MB | MIT-ish (Piper) |
+
+### Bengali options that were checked
+
+| Candidate | Verdict |
+|---|---|
+| **Maximilian228/Geode-TTS-Indic `bn/`** | **Chosen.** Indic-Tiny (sulabhkatiyar/indic-tiny-tts-bengali, trained on AI4Bharat Rasa) traced into the sherpa-onnx **Matcha** layout, `sid 0/1`, shared Vocos vocoder. Round-trip CER 3.1 (FLEURS). CC-BY-4.0. 51 MB total. |
+| demoqqq/banglatts-merged-news, -triple-combined, -kiki-hasan-big | Real single-speaker Bengali VITS (news / combined), sherpa-onnx compatible, `tokens_sherpa.txt`. Each **114 MB**, one speaker, needs `য়→য+়` style normalisation. Kept as a future "news anchor" extra, not bundled. |
+| wpdshohag/feretools-bangla-voices | Coqui `bn_male` VITS (Apache-2.0) + AI4Bharat FastPitch (female/male, MIT) + HiFi-GAN + OpenVoice V2 cloning. Two-graph pipeline (FastPitch → HiFi-GAN); would need a second engine path. Nice fallback. |
+| facebook/mms-tts-ben (previous build) | Single mixed voice, CER 27 without digit normalisation, 114 MB. Replaced. |
+| Piper voices repo | No Bengali voice exists. |
+
+Why Matcha and not VITS for Bengali: the acoustic model carries **two speakers in one 36.7 MB graph** and the vocoder is shared, so male + female cost less than the single MMS voice it replaced — and sherpa-onnx ≥1.10 already ships the runtime.
+
+### Hindi / English
+* Hindi has only the three Piper speakers in existence (`hi_IN` pratham/rohan/priyamvada); the extra ages are produced by the persona DSP (pitch/speed/formant), which is why every language now exposes the same 18 age roles.
+* English gained nothing new — Kokoro already ships 54 speakers; the age roles are mapped onto 20 distinct English sids.
+
+### Device (phone) voices
+`SystemTts` lists every **offline** voice of the installed TTS engine (`TextToSpeech.getVoices()`,
+network-only and not-installed voices filtered out), shows them as `📱 …` in every picker, previews
+them, and renders dubbing blocks through them when no neural pack matches. That is what makes
+32-bit and x86 devices usable without any download.

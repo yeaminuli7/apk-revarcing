@@ -48,6 +48,40 @@ If an older build signed with a different key is already installed, uninstall it
 A full source analysis and build report is in **[ANALYSIS.md](ANALYSIS.md)**.
 Which voice models are worth switching to in 2026 — **[docs/VOICE-MODELS-2026.md](docs/VOICE-MODELS-2026.md)**.
 
+## 🌍 v3.5 — male + female at every age, in all three languages, on every phone
+
+| | English | বাংলা | हिन्दी |
+|---|---|---|---|
+| Engine | Kokoro v1.0 int8 | **Indic-Tiny → Matcha** (new) | Piper / VITS |
+| Real speakers | 54 (28 English) | **2 — female + male** | 3 |
+| Age voices in the picker | 31 (18 ages + 13 characters) | 18 ages | 18 ages |
+| Model size | 114 + 28 MB | **36.7 + 14.8 MB** (was 114 MB) | 3 × 18 MB |
+
+* **Bengali finally has a male voice.** `Maximilian228/Geode-TTS-Indic` packs Indic-Tiny (Rasa,
+  CC-BY-4.0, CER 3.1) as a sherpa-onnx **Matcha** model with `sid 0 = female`, `sid 1 = male`,
+  plus a shared Vocos vocoder — smaller than the single MMS voice it replaces.
+* **Ages are the same everywhere:** baby, toddler, child, teen, young, adult, middle-aged,
+  elderly, grandfather/grandmother — male **and** female at each stage (18 per language).
+* **Universal APK:** `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`; `minSdk 23` (Android 6.0).
+* **Phone voices are back as an option:** the picker lists the voices already installed on the
+  device as `📱 …` (offline voices only) — preview them, or dub a whole video with one.
+  On 32-bit/x86 phones, where the installer cannot pre-place the arm64 model libraries, this
+  is what makes the app useful with **zero downloads**.
+* Still one APK, still install-time placement: models travel as `lib/arm64-v8a/libvNNNN.so`,
+  the package manager extracts them, first launch only links them.
+
+| | |
+|---|---|
+| **Built-in (323 MB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.5-builtin |
+| Asset / size | `BalaSpeak-v3.5-builtin-allvoices-universal.apk` — 338,449,503 B |
+| SHA-256 | `d1872f326fec3ca4962dc3a43dac891f8fe82794591d5be7717349c790d955ac` |
+| **Slim (81 MB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.5-slim |
+| Version | 3.5 (versionCode 26) · minSdk 23 · v1+v2+v3 · installs over v2.8 → v3.4 |
+
+> Note: models are pre-placed for **arm64** only. A 32-bit or x86 device installs and runs, uses
+> the phone's voices instantly, and downloads a neural pack when it wants one — shipping the
+> 400 MB of models once per ABI would make the APK 1.4 GB.
+
 ## 🎙 v3.4 — saved voices (one tap instead of searching) + the render button you could not see
 
 **Why “Render dub” seemed to be missing:** the screen was one non-scrolling column — title,

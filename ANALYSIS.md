@@ -388,3 +388,32 @@ bytes on disk: native libraries.
 
 Consequence: the first launch has nothing to compute, nothing to copy and nothing to
 download; the picker is complete immediately.
+
+
+## 16. v3.5 — universal ABI, older Android, and a real Bengali second gender
+
+**Age roles were English-only.** `VoiceCast.roles` marked the 12 extra ages with
+`onlyLang = "en"`, so Bangla and Hindi showed six voices. They are now `null` (every
+language) and `PersonaSpec` split into `ageRoles` (18, universal) and `characterRoles`
+(13, English-only). English therefore keeps 31 voices, bn/hi jump 6 → 18.
+
+**Bengali had one voice, and it was the weakest link.** Instead of adding another 114 MB
+single-speaker VITS, the bn pack now points at the Geode Indic-Tiny Matcha conversion:
+acoustic 36.7 MB + Vocos int8 14.8 MB, two speakers via `sid`, CER 3.1. Engine path added
+in `sherpaEngine()` (`OfflineTtsMatchaModelConfig` with `noiseScale = 0.667`); the old
+`synthesizeMmsDirect` stays as the fallback for installs that already hold the MMS file.
+
+**minSdk 21 is impossible.** `androidx.core:core-ktx:1.18.0` declares minSdk 23, and the
+manifest merger refuses anything lower. Floor is therefore **23 (Android 6.0)** — verified
+by a CI failure report, not guessed.
+
+**Universal ABIs are cheap for the engine and expensive for the models.** Native libraries
+four-way add ~58 MB (81 MB release APK instead of 22 MB). Model "libraries" four-way would
+add ~1.2 GB, and Android only extracts the directories of the device's own ABI — so models
+stay in `lib/arm64-v8a` and 32-bit/x86 devices fall back to `SystemTts` (the phone's own
+engine) or a one-time pack download.
+
+**Debugging channel:** with the sandbox unable to read Actions logs, the workflow now writes
+`dist/LAST-BUILD-ERROR.txt` (compiler errors + manifest-merger report) and commits it on
+failure — that is how the minSdk 23 floor and the `android.speech.tts.Voice` mistake were
+found.
