@@ -9,7 +9,8 @@
       "kind": "engine",
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar",
       "approxBytes": 48000000,
-      "dest": "app/libs/sherpa-onnx-1.13.8.aar"
+      "dest": "app/libs/sherpa-onnx-1.13.8.aar",
+      "file": "sherpa-onnx-1.13.8.aar"
     }
   ],
   "packs": [
@@ -34,9 +35,24 @@
       "roles": 18,
       "licence": "CC-BY-4.0 (Indic-Tiny / Rasa, vocoder MIT)",
       "files": [
-        { "name": "bn-model.onnx", "url": "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/bn/model.onnx", "bytes": 36729033, "dest": "tts/bn/model.onnx" },
-        { "name": "bn-tokens.txt", "url": "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/bn/tokens.txt", "bytes": 504, "dest": "tts/bn/tokens.txt" },
-        { "name": "vocos.int8.onnx", "url": "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/vocos.int8.onnx", "bytes": 14836355, "dest": "tts/bn/vocos.int8.onnx" }
+        {
+          "name": "bn-model.onnx",
+          "url": "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/bn/model.onnx",
+          "bytes": 36729033,
+          "dest": "tts/bn/model.onnx"
+        },
+        {
+          "name": "bn-tokens.txt",
+          "url": "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/bn/tokens.txt",
+          "bytes": 504,
+          "dest": "tts/bn/tokens.txt"
+        },
+        {
+          "name": "vocos.int8.onnx",
+          "url": "https://huggingface.co/Maximilian228/Geode-TTS-Indic/resolve/main/vocos.int8.onnx",
+          "bytes": 14836355,
+          "dest": "tts/bn/vocos.int8.onnx"
+        }
       ]
     },
     {
@@ -46,9 +62,21 @@
       "roles": 18,
       "licence": "Piper voice licences (see each pack)",
       "files": [
-        { "name": "vits-piper-hi_IN-pratham-medium-int8.tar.bz2", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-pratham-medium-int8.tar.bz2", "dest": "tts/hi/pratham/" },
-        { "name": "vits-piper-hi_IN-rohan-medium-int8.tar.bz2", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-rohan-medium-int8.tar.bz2", "dest": "tts/hi/rohan/" },
-        { "name": "vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2", "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2", "dest": "tts/hi/priyamvada/" }
+        {
+          "name": "vits-piper-hi_IN-pratham-medium-int8.tar.bz2",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-pratham-medium-int8.tar.bz2",
+          "dest": "tts/hi/pratham/"
+        },
+        {
+          "name": "vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
+          "dest": "tts/hi/rohan/"
+        },
+        {
+          "name": "vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
+          "dest": "tts/hi/priyamvada/"
+        }
       ]
     }
   ],

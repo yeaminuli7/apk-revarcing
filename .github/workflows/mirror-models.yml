@@ -1,0 +1,85 @@
+name: Mirror voice models to a GitHub release
+
+# Downloads every model listed in scripts/voice-catalog.json (CI has full network access;
+# the build sandbox does not) and publishes them as assets of the "models-v1" release.
+# Trigger with a commit message containing [mirror], or by hand from the Actions tab.
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    if: ${{ contains(github.event.head_commit.message, '[mirror]') || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the catalog
+        run: |
+          mkdir -p /tmp/models
+          python3 - <<'PY' > /tmp/list.tsv
+          import json
+          d = json.load(open("scripts/voice-catalog.json"))
+          rows = []
+          for p in d["packs"]:
+              for f in p["files"]:
+                  rows.append((f["url"], f.get("file") or f["name"]))
+          for e in d["engine"]:
+              rows.append((e["url"], e.get("file") or e["name"]))
+          for url, name in rows:
+              print(url, name, sep="\t")
+          PY
+          cat /tmp/list.tsv
+
+      - name: Download every file
+        run: |
+          set -e
+          while IFS=$'\t' read -r url name; do
+            [ -z "$url" ] && continue
+            echo "== $name"
+            curl -fL --retry 5 --retry-delay 5 --connect-timeout 30 -C - \
+                 -o "/tmp/models/$name" "$url"
+            ls -l "/tmp/models/$name"
+          done < /tmp/list.tsv
+
+      - name: Checksums and links
+        run: |
+          set -e
+          TAG=models-v1
+          REPO="${GITHUB_REPOSITORY}"
+          printf '%-46s %14s  %s\n' "file" "bytes" "sha256" > /tmp/model-links.txt
+          printf 'download: https://github.com/%s/releases/download/%s/<file>\n\n' "$REPO" "$TAG" >> /tmp/model-links.txt
+          for f in /tmp/models/*; do
+            name=$(basename "$f")
+            printf '%-46s %14s  %s\n' "$name" "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -d' ' -f1)" >> /tmp/model-links.txt
+            printf 'https://github.com/%s/releases/download/%s/%s\n' "$REPO" "$TAG" "$name" >> /tmp/model-links.txt
+          done
+          cat /tmp/model-links.txt
+          printf '%s\n' "$TAG" >> "$GITHUB_ENV"
+
+      - name: Publish the assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            {
+              echo "Every voice model the app can download, mirrored as plain files."
+              echo "Sizes, checksums and direct links are in \`model-links.txt\` on this release."
+              echo "The Bengali/Tamil/... sources are unchanged from the upstream projects;"
+              echo "see docs/VOICE-CATALOG.md for licences."
+            } > /tmp/notes.md
+            gh release create "$TAG" --title "BalaSpeak voice models (mirror)" --notes-file /tmp/notes.md
+          fi
+          gh release upload "$TAG" /tmp/models/* --clobber
+          gh release upload "$TAG" /tmp/model-links.txt --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)  \(.size)"'
