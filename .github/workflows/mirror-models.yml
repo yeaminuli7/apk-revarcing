@@ -64,13 +64,14 @@ jobs:
             printf 'https://github.com/%s/releases/download/%s/%s\n' "$REPO" "$TAG" "$name" >> /tmp/model-links.txt
           done
           cat /tmp/model-links.txt
-          printf '%s\n' "$TAG" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Publish the assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
+          TAG="${TAG:-models-v1}"
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             {
               echo "Every voice model the app can download, mirrored as plain files."
