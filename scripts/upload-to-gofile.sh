@@ -24,18 +24,25 @@ while IFS=$'\t' read -r url name; do
   curl -fL --retry 3 -o "$OUTDIR/$name" "$url"
 done < "$OUTDIR/files.tsv"
 
-SERVER=$(curl -s https://api.gofile.io/servers | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"]["servers"][0]["name"])')
-echo "uploading through $SERVER"
+# Current gofile API uploads through this endpoint; the old per-server host still works as a fallback.
+UPLOAD="https://upload.gofile.io/uploadfile"
+echo "uploading through upload.gofile.io"
 : > "$LINKS"
 FOLDER=""
 while IFS=$'\t' read -r _ name; do
   echo "uploading $name"
   ARGS=(-F "file=@$OUTDIR/$name")
   [ -n "$FOLDER" ] && ARGS+=(-F "folderId=$FOLDER")
-  RESP=$(curl -s -X POST "${ARGS[@]}" "https://$SERVER.gofile.io/contents/uploadfile")
+  [ -n "${TOKEN:-}" ] && ARGS+=(-F "token=$TOKEN")
+  RESP=$(curl -s -X POST "${ARGS[@]}" "$UPLOAD")
   PAGE=$(printf '%s' "$RESP" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("data",{}).get("downloadPage",""))' 2>/dev/null || true)
   if [ -z "$PAGE" ]; then echo "  failed: $RESP" >&2; continue; fi
-  FOLDER=$(printf '%s' "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("data",{}).get("parentFolder",""))' 2>/dev/null || true)
+  if [ -z "$FOLDER" ]; then
+    FOLDER=$(printf '%s' "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("data",{}).get("parentFolder",""))' 2>/dev/null || true)
+  fi
+  if [ -z "${TOKEN:-}" ]; then
+    TOKEN=$(printf '%s' "$RESP" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("data",{}).get("guestToken",""))' 2>/dev/null || true)
+  fi
   printf '%s\t%s\n' "$name" "$PAGE" >> "$LINKS"
 done < "$OUTDIR/files.tsv"
 

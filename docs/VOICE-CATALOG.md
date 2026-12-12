@@ -36,11 +36,24 @@ or on macOS/Linux/Git Bash:
 bash scripts/upload-to-gofile.sh
 ```
 
-Both scripts download every file in `voice-catalog.json`, ask `api.gofile.io` for an upload
-server, upload one file at a time into a single folder, and print:
+Both scripts download every file in `voice-catalog.json` (~250 MB total), upload one file at a
+time to `upload.gofile.io/uploadfile` into a single folder (the first upload creates a guest
+account + folder, the returned `folderId` and `guestToken` are reused for the rest), and print:
 
 * the **folder link** (`https://gofile.io/d/…`) — share this one,
 * `gofile-links.txt` — per-file links, in the same order as the catalog.
+
+Useful switches (PowerShell):
+
+```
+-FolderId "<uuid>"            upload into a folder you already have
+-Token    "<token>"           use your own gofile account instead of a guest
+-OnlyFiles "bn-model.onnx"    upload just some files (comma separated names)
+-OutDir   "D:\models"          keep the downloaded files somewhere permanent
+```
+
+Uploading a 150 MB English tarball over a home connection takes a while; the script keeps
+finished files in `%TEMP%\balaspeak-models`, so re-running it resumes where it stopped.
 
 Paste the folder link into `scripts/voice-catalog.json` →
 
@@ -55,7 +68,7 @@ assets (or your own Drive) as the permanent copy; gofile is the convenient mirro
 
 | Build | Bundled | Downloads at runtime |
 |---|---|---|
-| `builtin` (v3.5) | en Kokoro · bn Matcha · hi ×3 | nothing |
+| `builtin` (v3.6, 338,449,450 B) | en Kokoro · bn Matcha · hi ×3 | nothing |
 | `lean` (v3.6) | en Kokoro · bn Matcha · hi pratham — **739 model libs, 293,482,695 B** | hi rohan/priyamvada (36 MB) if you want those exact speakers |
 | `slim` | none | each language pack, ~52–150 MB |
 | phone voices (📱) | — | nothing, uses the installed TTS engine |
