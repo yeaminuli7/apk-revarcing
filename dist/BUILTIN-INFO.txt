@@ -1,23 +1,23 @@
 BalaSpeak v3.4 — built-in voices (all languages)
-built:  2026-11-15T08:43:01Z
-commit: eb4a3fab08f2ba9add4738b0f673c39106a6fbda
+built:  2026-12-12T11:06:32Z
+commit: 9a632eff61e935278b052f1556c1a65731f54dcc
 asset:  BalaSpeak-v3.4-builtin-allvoices-arm64.apk
-size:   340441514 bytes (325M)
-sha256: 88a55f62811b67f3d4c0468e56b2cef88db1956611f0d5bcc4770c2d191ecda4
+size:   338449501 bytes (323M)
+sha256: 11b8da1d219e3c5f55416d809d0e87f88d1da55f0cf306c677780002f01f7471
 signed: v1 + v2 + v3, stable keystore (keystore/balaspeak-release.p12)
 built without R8 minification (character voices stay intact)
-abi:    arm64-v8a (minSdk 24, targetSdk 36, versionCode 24)
-voices: English 31 characters (ages + monster/robot/ghost/...), Bangla 6, Hindi 6
+abi:    arm64-v8a (minSdk 24, targetSdk 36, versionCode 25)
+voices: English 31 characters (ages + monster/robot/ghost/...), Bangla 6, Hindi 6\nfeatures: saved voices (one-tap lock, reused on the next video), pinned Render dub bar
 layout: models ship as jniLibs — the package manager places them at INSTALL time
         first launch only creates links (~0.1 s): nothing downloaded, nothing copied
 
-model libs: 1455
+model libs: 1457
 largest model libs:
-   114417798  lib/arm64-v8a/libv1454.so
    114202993  lib/arm64-v8a/libv0372.so
+    36729033  lib/arm64-v8a/libv1454.so
     28200960  lib/arm64-v8a/libv0376.so
     18575703  lib/arm64-v8a/libv1092.so
     18575696  lib/arm64-v8a/libv0733.so
     18301724  lib/arm64-v8a/libv1451.so
+    14836355  lib/arm64-v8a/libv1456.so
      8532392  lib/arm64-v8a/libv1322.so
-     8532392  lib/arm64-v8a/libv0963.so
