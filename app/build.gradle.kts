@@ -12,7 +12,7 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.balaspeak.ytwqzn"
-    minSdk = 21   // Android 5.0 — the oldest release the Compose + ONNX stack supports
+    minSdk = 23   // Android 6.0 — androidx.core 1.18 / Compose 1.10 refuse to go lower
     targetSdk = 36
     versionCode = 26
     versionName = "3.5"
