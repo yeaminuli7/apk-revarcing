@@ -245,43 +245,20 @@ jobs:
         env:
           LEAN: ${{ contains(github.event.head_commit.message, '[lean]') && '1' || '0' }}
         run: |
-          set -e
-          APK=app/build/outputs/apk/release/app-release.apk
-          test -f "$APK"
-          echo "APK size: $(stat -c %s "$APK") bytes"
-          LIST=$(unzip -l "$APK")
-          fail=0
-          chk() { grep -qE "$1" <<< "$LIST" && echo "✓ $2" || { echo "✗ MISSING: $2"; fail=1; }; }
-          # models ship as jniLibs so the *installer* extracts them at install time
-          chk ' assets/tts/libmap\.tsv$'                       'lib manifest (lang/relpath/lib)'
-          chk ' assets/tts/bn_vocab\.json$'                    'Bangla vocab'
-          chk ' lib/arm64-v8a/libonnxruntime\.so$'             'ONNX Runtime'
-          libs=$(grep -cE ' lib/arm64-v8a/libv[0-9]{4}\.so$' <<< "$LIST" || true)
-          want=$(grep -c . app/src/main/assets/tts/libmap.tsv || true)
-          echo "model libs in APK: $libs (manifest: $want)"
-          [ "$libs" -gt 1000 ] || { echo "only $libs model libs — jniLibs packaging failed"; fail=1; }
-          [ "$libs" -eq "$want" ] || { echo "manifest/APK mismatch: $want vs $libs"; fail=1; }
-          if grep -q ' assets/tts/extracted/' <<< "$LIST"; then
-            echo "✗ extracted tree still in assets — models must live in jniLibs only"; fail=1
-          else
-            echo "✓ assets carry no model bytes (the installer places them)"
+          chmod +x scripts/verify_apk.sh
+          set +e
+          LEAN="${LEAN}" bash scripts/verify_apk.sh app/build/outputs/apk/release/app-release.apk 2>&1 | tee /tmp/verify.log
+          st=${PIPESTATUS[0]}
+          if [ "$st" -ne 0 ]; then
+            mkdir -p dist
+            cp /tmp/verify.log dist/LAST-BUILD-ERROR.txt
+            git config user.name "BalaSpeak CI"
+            git config user.email "ci@users.noreply.github.com"
+            git add -f dist/LAST-BUILD-ERROR.txt
+            git commit -m "ci: verify report [skip ci]" || true
+            git push origin HEAD:${GITHUB_REF_NAME} || true
+            exit "$st"
           fi
-          if grep -qE '\.tar\.bz2$' <<< "$LIST"; then
-            echo "✗ .tar.bz2 archives are still inside the APK"; fail=1
-          else
-            echo "✓ no bzip2 archives inside the APK"
-          fi
-          [ "$fail" -eq 0 ] || { echo "Voice assets missing from APK"; exit 1; }
-          bytes=$(stat -c %s "$APK")
-          min=300000000
-          [ "${LEAN:-0}" = "1" ] && min=200000000
-          [ "$bytes" -gt "$min" ] || { echo "APK is only $bytes bytes — models were not bundled"; exit 1; }
-          if unzip -l "$APK" | grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)'; then
-            echo "✓ v1 (JAR) signature present"
-          else
-            echo "✗ no v1 signature"; exit 1
-          fi
-          keytool -printcert -jarfile "$APK" | grep -E 'Owner|Valid|SHA256:' | head -4
 
       - name: Stage release asset
         env:
