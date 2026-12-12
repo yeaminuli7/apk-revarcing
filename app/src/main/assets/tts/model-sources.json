@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "updated": "2026-12-12",
+  "note": "Where the app downloads voice models from. 'files' maps the destination path inside the app to a real URL; anything missing uses 'base' + the file name. Replace these with your own links (gofile, Dropbox, a server) in Settings -> AI Voice Packs -> download links, or edit this file and rebuild. Nothing else in the app hard-codes a host.",
+  "base": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/",
+  "files": {
+    "tts/bn/model.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-model.onnx",
+    "tts/bn/tokens.txt": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-tokens.txt",
+    "tts/bn/vocos.int8.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vocos.int8.onnx",
+    "tts/hi/pratham/vits-piper-hi_IN-pratham-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-pratham-medium-int8.tar.bz2",
+    "tts/hi/rohan/vits-piper-hi_IN-rohan-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
+    "tts/hi/priyamvada/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
+    "tts/en/kokoro-int8-multi-lang-v1_0.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/kokoro-int8-multi-lang-v1_0.tar.bz2"
+  }
+}
