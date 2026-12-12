@@ -1,0 +1,23 @@
+APK size: 293482698 bytes (lean=1)
+✓ lib manifest (lang/relpath/lib)
+✓ ONNX Runtime (arm64)
+model libs in APK: 739 (manifest: 739)
+✗ only 739 model libs — jniLibs packaging failed
+✓ bn: 3 files in the manifest
+✓ en: 377 files in the manifest
+✓ hi: 359 files in the manifest
+✓ manifest lines match APK entries (739)
+✓ assets carry no model bytes (the installer places them)
+✓ no bzip2 archives inside the APK
+ABIs: arm64-v8a armeabi-v7a x86 x86_64 
+✓ abi arm64-v8a
+✓ abi armeabi-v7a
+✓ abi x86
+✓ abi x86_64
+✓ size above the 180000000 floor
+✓ v1 (JAR) signature present
+Owner: C=BD, L=Dhaka, OU=Mobile, O=BalaSpeak, CN=BalaSpeak
+Valid from: Thu Jan 01 00:00:00 UTC 2026 until: Sat Jan 01 00:00:00 UTC 2056
+	 SHA256: C8:E5:66:7F:E6:23:DB:D6:CF:40:63:B3:A6:62:0B:9F:2C:A1:10:2C:96:62:07:F9:DD:82:B0:26:33:4F:81:3B
+
+VOICE ASSET CHECKS FAILED
