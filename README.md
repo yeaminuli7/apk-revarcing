@@ -103,11 +103,11 @@ downloadable.
 
 | | |
 |---|---|
-| **Built-in (323 MB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.5-builtin |
-| Asset / size | `BalaSpeak-v3.5-builtin-allvoices-universal.apk` — 338,449,503 B |
-| SHA-256 | `d1872f326fec3ca4962dc3a43dac891f8fe82794591d5be7717349c790d955ac` |
-| **Slim (81 MB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.5-slim |
-| Version | 3.5 (versionCode 26) · minSdk 23 · v1+v2+v3 · installs over v2.8 → v3.4 |
+| **Built-in (323 MB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.6-builtin |
+| Asset / size | `BalaSpeak-v3.6-builtin-allvoices-universal.apk` — 338,449,450 B |
+| SHA-256 | `77f203ec9d626bbd35be099e0982ef2b8bc32769609ce485c9bc2d54c3499e8f` |
+| **Slim (81 MB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.6-slim |
+| Version | v3.5 features, rebuilt as 3.6 (versionCode 27) · minSdk 23 · v1+v2+v3 · installs over v2.8 → v3.6 |
 
 > Note: models are pre-placed for **arm64** only. A 32-bit or x86 device installs and runs, uses
 > the phone's voices instantly, and downloads a neural pack when it wants one — shipping the
