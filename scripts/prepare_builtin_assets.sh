@@ -16,6 +16,10 @@
 # Usage (project root):  bash scripts/prepare_builtin_assets.sh
 set -euo pipefail
 
+# LEAN=1 packs a single voice model per language (Bengali, English, one Hindi
+# speaker) instead of every speaker; everything else stays downloadable in the app.
+LEAN="${LEAN:-0}"
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ASSETS="$ROOT/app/src/main/assets"
 EXP="$ASSETS/tts/extracted"
@@ -85,7 +89,9 @@ need() {
 }
 
 need "$EXP/en" model.int8.onnx voices.bin tokens.txt lexicon-us-en.txt espeak-ng-data
-for voice in pratham rohan priyamvada; do
+hi_voices="pratham rohan priyamvada"
+[ "$LEAN" = "1" ] && hi_voices="pratham"
+for voice in $hi_voices; do
   need "$EXP/hi/$voice" '*.onnx' tokens.txt espeak-ng-data
 done
 need "$ASSETS/tts/bn" model.onnx tokens.txt vocos.int8.onnx
@@ -113,7 +119,11 @@ pack() {
 }
 
 pack en "$EXP/en"
-pack hi "$EXP/hi"                       # includes pratham/ rohan/ priyamvada/
+if [ "$LEAN" = "1" ]; then
+  pack hi "$EXP/hi/pratham"            # one Hindi speaker; the rest download on demand
+else
+  pack hi "$EXP/hi"                    # includes pratham/ rohan/ priyamvada/
+fi
 pack bn "$ASSETS/tts/bn"                # model.onnx + tokens.txt + vocos.int8.onnx
 
 # 5. assets now only carry the (tiny) manifest + bn vocab

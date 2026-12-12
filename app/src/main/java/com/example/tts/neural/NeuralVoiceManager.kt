@@ -535,7 +535,9 @@ class NeuralVoiceManager private constructor(context: Context) {
             "bn" -> findFile(dir, "model.onnx") != null &&
                     findFile(dir, "tokens.txt") != null &&
                     findFile(dir, "vocos.int8.onnx") != null
-            "hi" -> listOf("pratham", "rohan", "priyamvada").all { voice ->
+            // Lean builds ship a single Hindi speaker; the other two arrive with the pack
+            // download. One complete voice is enough for the language to be usable.
+            "hi" -> listOf("pratham", "rohan", "priyamvada").any { voice ->
                 val vDir = File(dir, voice)
                 findFirst(vDir, ".onnx") != null && findFile(vDir, "tokens.txt") != null &&
                         findDirNamed(vDir, "espeak-ng-data")?.isDirectory == true
@@ -1083,10 +1085,24 @@ class NeuralVoiceManager private constructor(context: Context) {
     }
 
     /** Hindi Piper voice directories. */
-    private fun piperVoiceFor(roleId: String): String = when (roleId) {
-        PersonaSpec.ELDERLY_MALE -> "pratham"
-        PersonaSpec.YOUNG_MALE, PersonaSpec.CHILD_BOY -> "rohan"
-        else -> "priyamvada"
+    private fun piperVoiceFor(roleId: String): String {
+        val wanted = when (roleId) {
+            PersonaSpec.ELDERLY_MALE -> "pratham"
+            PersonaSpec.YOUNG_MALE, PersonaSpec.CHILD_BOY -> "rohan"
+            else -> "priyamvada"
+        }
+        // A lean install carries only one Hindi speaker; use the best one that exists
+        // instead of going silent, and the DSP still shapes age/gender.
+        val dir = packDir("hi")
+        val installed = listOf("pratham", "rohan", "priyamvada").filter { voice ->
+            val vDir = File(dir, voice)
+            findFirst(vDir, ".onnx") != null && findFile(vDir, "tokens.txt") != null
+        }
+        return when {
+            installed.isEmpty() -> wanted
+            installed.contains(wanted) -> wanted
+            else -> installed.first()
+        }
     }
 
     // -------------------------------------------------------------- preview
