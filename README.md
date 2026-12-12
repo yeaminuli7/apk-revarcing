@@ -48,6 +48,37 @@ If an older build signed with a different key is already installed, uninstall it
 A full source analysis and build report is in **[ANALYSIS.md](ANALYSIS.md)**.
 Which voice models are worth switching to in 2026 — **[docs/VOICE-MODELS-2026.md](docs/VOICE-MODELS-2026.md)**.
 
+## 📦 v3.6 — a smaller APK: one model per language inside, the rest on the mirror
+
+**Why:** v3.5 shipped every Hindi speaker (pratham + rohan + priyamvada) inside the APK.
+Shipping all of them is waste — most people pick one. v3.6 bundles **exactly one model per
+language** and keeps the full catalogue (all 54 Kokoro, all 3 Piper, both Matcha speakers)
+downloadable.
+
+| | v3.5 built-in | **v3.6 lean** |
+|---|---|---|
+| Model libraries in the APK | 1,457 | **739** |
+| APK size | 338,449,503 B (323 MiB) | **293,482,695 B (280 MiB)** |
+| Bengali | Matcha (2 speakers) | Matcha (2 speakers) — unchanged |
+| English | Kokoro (54 speakers) | Kokoro (54 speakers) — unchanged |
+| Hindi | 3 × Piper (pratham, rohan, priyamvada) | **pratham only** |
+
+* Hindi remains fully usable: `rohan` / `priyamvada` requests are rendered with **pratham**
+  plus age/gender shaping, or downloaded on demand.
+* Everything else is byte-identical to v3.5: install-time placement (`jniLibs`), universal
+  ABIs, `minSdk 23`, v1+v2+v3 signature that installs over v2.8 → v3.5.
+* The whole model catalogue now lives in one machine-readable file,
+  [`scripts/voice-catalog.json`](scripts/voice-catalog.json), with sizes, licences and URLs —
+  and can be mirrored to a free file host with one command
+  (`powershell -ExecutionPolicy Bypass -File scripts\upload-to-gofile.ps1`).
+
+| | |
+|---|---|
+| **Lean release (280 MiB)** | https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.6-lean |
+| Asset | `BalaSpeak-v3.6-lean-allvoices-universal.apk` — 293,482,695 B |
+| SHA-256 | `38e3855cad6fd6afa88bf1f99a26a58c5204a605249b7e45a3ebfb88a67eaba2` |
+| Version | 3.6 (versionCode 27) · minSdk 23 · targetSdk 36 · v1+v2+v3 · 4 ABIs |
+
 ## 🌍 v3.5 — male + female at every age, in all three languages, on every phone
 
 | | English | বাংলা | हिन्दी |

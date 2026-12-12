@@ -56,7 +56,7 @@ assets (or your own Drive) as the permanent copy; gofile is the convenient mirro
 | Build | Bundled | Downloads at runtime |
 |---|---|---|
 | `builtin` (v3.5) | en Kokoro · bn Matcha · hi ×3 | nothing |
-| `lean` (v3.6) | en Kokoro · bn Matcha · hi pratham | hi rohan/priyamvada (36 MB) if you want those exact speakers |
+| `lean` (v3.6) | en Kokoro · bn Matcha · hi pratham — **739 model libs, 293,482,695 B** | hi rohan/priyamvada (36 MB) if you want those exact speakers |
 | `slim` | none | each language pack, ~52–150 MB |
 | phone voices (📱) | — | nothing, uses the installed TTS engine |
 
