@@ -60,8 +60,9 @@ object ModelSources {
         val app = context.applicationContext
         val saved = prefs(app).getString(KEY_JSON, null)
         val fromPrefs = saved?.let { parse(it, "your link file") }
+        val fromAsset = readAsset(app)?.let { parse(it, "built-in list") }
         val result = fromPrefs
-            ?: parse(readAsset(app), "built-in list")
+            ?: fromAsset
             ?: Sources(DEFAULT_BASE, emptyMap(), "built-in list")
         cached = result
         return result
