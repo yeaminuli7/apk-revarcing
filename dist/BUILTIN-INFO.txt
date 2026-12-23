@@ -1,12 +1,14 @@
-BalaSpeak v3.7 — built-in voices (all languages)
-built:  2026-12-12T15:45:25Z
-commit: 72d57d420de23a8b075a1ed8e3921af27b603cf6
-asset:  BalaSpeak-v3.7-builtin-allvoices-universal.apk
-size:   338460862 bytes (323M)
-sha256: d26adbb050907a84136e7658c86e343b8f8c500646ef4983579f0f4b1e56ad02
+BalaSpeak v3.8 — built-in voices (all languages)
+built:  2026-12-23T17:01:42Z
+commit: c86077982c3bed284abf8bb9554b4fbef7528a2b
+asset:  BalaSpeak-v3.8-lean-allvoices-universal.apk
+size:   293521678 bytes (280M)
+sha256: eb8b6533256125d852a4a4bb786eb2c591fa78f4209e3a35929bd9b913de4785
 signed: v1 + v2 + v3, stable keystore (keystore/balaspeak-release.p12)
 built without R8 minification (character voices stay intact)
-abi:    arm64-v8a + armeabi-v7a + x86 + x86_64 (minSdk 23, targetSdk 36, versionCode 28)
+abi:    arm64-v8a + armeabi-v7a + x86 + x86_64 (minSdk 23, targetSdk 36, versionCode 29)
+lean:   one voice model per language is bundled (Bangla Matcha, English Kokoro,
+        Hindi pratham). The rest download on demand — see docs/VOICE-CATALOG.md
 voices: 18 age voices (male + female) for English, Bangla and Hindi
         English adds 13 characters; Bangla uses the 2-speaker Indic-Tiny Matcha model;
         Hindi uses 3 Piper speakers; the phone's own TTS voices are listed too (📱)
@@ -14,13 +16,13 @@ features: saved voices (one-tap lock, reused on the next video), pinned Render d
 layout: models ship as jniLibs — the package manager places them at INSTALL time
         first launch only creates links (~0.1 s): nothing downloaded, nothing copied
 
-model libs: 1457
+model libs: 739
 largest model libs:
    114202993  lib/arm64-v8a/libv0372.so
-    36729033  lib/arm64-v8a/libv1454.so
+    36729033  lib/arm64-v8a/libv0736.so
     28200960  lib/arm64-v8a/libv0376.so
-    18575703  lib/arm64-v8a/libv1092.so
     18575696  lib/arm64-v8a/libv0733.so
-    18301724  lib/arm64-v8a/libv1451.so
-    14836355  lib/arm64-v8a/libv1456.so
-     8532392  lib/arm64-v8a/libv1322.so
+    14836355  lib/arm64-v8a/libv0738.so
+     8532392  lib/arm64-v8a/libv0604.so
+     8532392  lib/arm64-v8a/libv0240.so
+     6366635  lib/arm64-v8a/libv0369.so
