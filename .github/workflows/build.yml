@@ -15,7 +15,7 @@ concurrency:
 jobs:
   # ---------------------------------------------------------------------------
   # Slim APK (~50 MB): app only, neural models downloaded on demand.
-  # Published to dist/ on the branch and to the v3.7-slim release
+  # Published to dist/ on the branch and to the v3.8-slim release
   # (release + debug build, both signed with the committed stable key).
   # ---------------------------------------------------------------------------
   build:
@@ -117,15 +117,15 @@ jobs:
           set -e
           mkdir -p dist staging
           rm -f dist/*.apk || true
-          cp app/build/outputs/apk/debug/app-debug.apk staging/BalaSpeak-v3.7-debug-universal.apk
-          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-v3.7-release-universal.apk
-          cp staging/BalaSpeak-v3.7-release-universal.apk dist/
+          cp app/build/outputs/apk/debug/app-debug.apk staging/BalaSpeak-v3.8-debug-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-v3.8-release-universal.apk
+          cp staging/BalaSpeak-v3.8-release-universal.apk dist/
           ls -lh staging dist
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: BalaSpeak-v3.7-apk
+          name: BalaSpeak-v3.8-apk
           path: staging/*.apk
           if-no-files-found: error
           compression-level: 0
@@ -135,7 +135,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG=v3.7-slim
+          TAG=v3.8-slim
           NOTES=/tmp/notes-slim.md
           cat > "$NOTES" <<'NOTES_EOF'
           Slim build: the app only. Neural voice packs are downloaded inside the app
@@ -143,8 +143,8 @@ jobs:
 
           Two assets, same signature, pick one:
 
-          - `BalaSpeak-v3.7-release-universal.apk` - 50 MB, R8-minified. **Use this one.**
-          - `BalaSpeak-v3.7-debug-universal.apk` - 70 MB, not minified. Use it if the release
+          - `BalaSpeak-v3.8-release-universal.apk` - 50 MB, R8-minified. **Use this one.**
+          - `BalaSpeak-v3.8-debug-universal.apk` - 70 MB, not minified. Use it if the release
             build misbehaves; it behaves identically but is slower and larger.
 
           **If installation fails:** uninstall any older BalaSpeak build first (previous
@@ -157,7 +157,7 @@ jobs:
             gh release edit "$TAG" --notes-file "$NOTES"
           else
             gh release create "$TAG" staging/*.apk \
-              --title "BalaSpeak v3.7 - slim APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
+              --title "BalaSpeak v3.8 - slim APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
           fi
 
       - name: Publish APK to branch (dist/)
@@ -167,7 +167,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f dist
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
-          git commit -m "ci: BalaSpeak v3.7 arm64 APK [skip ci]"
+          git commit -m "ci: BalaSpeak v3.8 arm64 APK [skip ci]"
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
@@ -268,20 +268,20 @@ jobs:
           mkdir -p out dist
           VARIANT=$([ "$LEAN" = "1" ] && echo lean || echo builtin)
           echo "VARIANT=$VARIANT" >> "$GITHUB_ENV"
-          echo "TAG=v3.7-$VARIANT" >> "$GITHUB_ENV"
-          cp app/build/outputs/apk/release/app-release.apk out/BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk
-          SIZE=$(stat -c %s out/BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk)
-          SHA=$(sha256sum out/BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk | cut -d' ' -f1)
+          echo "TAG=v3.8-$VARIANT" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk out/BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk
+          SIZE=$(stat -c %s out/BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk)
+          SHA=$(sha256sum out/BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk | cut -d' ' -f1)
           {
-            echo "BalaSpeak v3.7 — built-in voices (all languages)"
+            echo "BalaSpeak v3.8 — built-in voices (all languages)"
             echo "built:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "commit: ${GITHUB_SHA}"
-            echo "asset:  BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk"
+            echo "asset:  BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk"
             echo "size:   ${SIZE} bytes ($(numfmt --to=iec "$SIZE"))"
             echo "sha256: ${SHA}"
             echo "signed: v1 + v2 + v3, stable keystore (keystore/balaspeak-release.p12)"
             echo "built without R8 minification (character voices stay intact)"
-            echo "abi:    arm64-v8a + armeabi-v7a + x86 + x86_64 (minSdk 23, targetSdk 36, versionCode 28)"
+            echo "abi:    arm64-v8a + armeabi-v7a + x86 + x86_64 (minSdk 23, targetSdk 36, versionCode 29)"
             if [ "$VARIANT" = "lean" ]; then
               echo "lean:   one voice model per language is bundled (Bangla Matcha, English Kokoro,"
               echo "        Hindi pratham). The rest download on demand — see docs/VOICE-CATALOG.md"
@@ -293,9 +293,9 @@ jobs:
             echo "layout: models ship as jniLibs — the package manager places them at INSTALL time"
             echo "        first launch only creates links (~0.1 s): nothing downloaded, nothing copied"
             echo
-            echo "model libs: $(unzip -l out/BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk | grep -cE ' lib/arm64-v8a/libv[0-9]{4}\.so')"
+            echo "model libs: $(unzip -l out/BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk | grep -cE ' lib/arm64-v8a/libv[0-9]{4}\.so')"
             echo "largest model libs:"
-            unzip -l out/BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk | grep -E ' lib/arm64-v8a/libv[0-9]{4}\.so' \
+            unzip -l out/BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk | grep -E ' lib/arm64-v8a/libv[0-9]{4}\.so' \
               | sort -rn | head -8 | awk '{printf "  %10s  %s\n", $1, $4}'
           } > dist/BUILTIN-INFO.txt
           cat dist/BUILTIN-INFO.txt
@@ -306,14 +306,14 @@ jobs:
         run: |
           set -e
           TAG="${TAG}"
-          ASSET="out/BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk"
+          ASSET="out/BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk"
           if [ "$VARIANT" = "lean" ]; then
             note="Lean build: one voice model per language is bundled (Bengali Matcha, English Kokoro, Hindi pratham). The other Hindi speakers download on demand from Settings to AI Voice Packs - see docs/VOICE-CATALOG.md."
           else
             note="Built-in build: every neural voice model is inside the APK, nothing is downloaded on first run and the device TTS engine is never used."
           fi
           cat > /tmp/notes.md <<'NOTES_EOF'
-          BalaSpeak v3.7 - Bengali, Hindi and English voices in one APK.
+          BalaSpeak v3.8 - Bengali, Hindi and English voices in one APK.
 
           @NOTE@
 
@@ -336,7 +336,7 @@ jobs:
           (and optionally Groq) entered in Settings. No key is baked into the APK.
           NOTES_EOF
           sed -i "s|@NOTE@|$note|" /tmp/notes.md
-          sed -i "s|@ASSET@|BalaSpeak-v3.7-${VARIANT}-allvoices-universal.apk|" /tmp/notes.md
+          sed -i "s|@ASSET@|BalaSpeak-v3.8-${VARIANT}-allvoices-universal.apk|" /tmp/notes.md
           sed -i 's/^          //' /tmp/notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG exists — replacing asset"
@@ -344,7 +344,7 @@ jobs:
             gh release edit "$TAG" --notes-file /tmp/notes.md
           else
             gh release create "$TAG" "$ASSET" \
-              --title "BalaSpeak v3.7 ${VARIANT} — voices for all three languages" \
+              --title "BalaSpeak v3.8 ${VARIANT} — voices for all three languages" \
               --notes-file /tmp/notes.md
           fi
           gh release view "$TAG" --json tagName,assets

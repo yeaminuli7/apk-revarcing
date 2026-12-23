@@ -1265,6 +1265,23 @@ class NeuralVoiceManager private constructor(context: Context) {
         }
     }
 
+    /**
+     * Called after a ZIP was imported (file picker / custom link): the files are already
+     * in `filesDir/tts/<lang>/`, so drop the cached engines, the installed flag and the
+     * previous error, then flip the state to Ready.
+     */
+    fun refreshInstalled(langCode: String) {
+        sherpaEngines.keys.filter { it == langCode || it.startsWith("$langCode:") }
+            .forEach { sherpaEngines.remove(it)?.release() }
+        ortSessions.remove(langCode)?.close()
+        installedCache.remove(langCode)
+        _lastError.value = _lastError.value - langCode
+        val ready = isInstalled(langCode)
+        _states.value = _states.value +
+            (langCode to if (ready) PackState.Ready else PackState.NotDownloaded)
+        Log.i(TAG, "refreshInstalled($langCode) → ready=$ready")
+    }
+
     suspend fun deletePack(pack: Pack) {
         withContext(Dispatchers.IO) {
             sherpaEngines.keys.filter { it == pack.langCode || it.startsWith("${pack.langCode}:") }

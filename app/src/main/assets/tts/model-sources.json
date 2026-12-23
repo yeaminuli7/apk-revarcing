@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-12",
-  "note": "Where the app downloads voice models from. 'files' maps the destination path inside the app to a real URL; anything missing uses 'base' + the file name. Replace these with your own links (gofile, Dropbox, a server) in Settings -> AI Voice Packs -> download links, or edit this file and rebuild. Nothing else in the app hard-codes a host.",
+  "note": "👉 এই ফাইলেই লিংক বদলানো যায় (রিবিল্ড ছাড়াই): \"packs\"-এর ভেতরে প্রতিটা প্যাকের \"zip\" লিংকটা আপনার নিজের GitHub রিলিজ/Dropbox লিংক দিয়ে বদলে দিন। \"files\"/\"base\" হলো পুরোনো (প্রতি-ফাইল) ডাউনলোডের তালিকা — জিপ প্যাকের যুগে এটা দরকার নেই, তবু রেখে দেওয়া হলো। In-app editor: Settings → AI Voice Packs → 🌐 লিংক. Kotlin mirror: VoicePackCatalog.kt.",
   "base": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/",
   "files": {
     "tts/bn/model.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-model.onnx",
@@ -11,5 +11,72 @@
     "tts/hi/rohan/vits-piper-hi_IN-rohan-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
     "tts/hi/priyamvada/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
     "tts/en/kokoro-int8-multi-lang-v1_0.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/kokoro-int8-multi-lang-v1_0.tar.bz2"
-  }
+  },
+  "packs": [
+    {
+      "id": 1,
+      "lang": "bn",
+      "name": "ভয়েস প্যাক ১ — বাংলা",
+      "engine": "Matcha (Indic-Tiny) + Vocos",
+      "zip": "https://github.com/yeaminuli7/apk-revarcing/releases/download/voice-packs-v1/VoicePack-1-Bengali.zip",
+      "bytes": 43976825,
+      "roles": 18,
+      "female_names": [
+        "সিদ্ধি (sid 0)"
+      ],
+      "male_names": [
+        "অর্ণব (sid 1)"
+      ],
+      "licence": "CC-BY-4.0 / MIT"
+    },
+    {
+      "id": 2,
+      "lang": "hi",
+      "name": "ভয়েস প্যাক ২ — हिन्दी",
+      "engine": "Piper / VITS",
+      "zip": "https://github.com/yeaminuli7/apk-revarcing/releases/download/voice-packs-v1/VoicePack-2-Hindi.zip",
+      "bytes": 67329634,
+      "roles": 18,
+      "female_names": [
+        "priyamvada"
+      ],
+      "male_names": [
+        "pratham",
+        "rohan"
+      ],
+      "licence": "Piper voice licences"
+    },
+    {
+      "id": 3,
+      "lang": "en",
+      "name": "ভয়েস প্যাক ৩ — English",
+      "engine": "Kokoro v1.0 int8",
+      "zip": "https://github.com/yeaminuli7/apk-revarcing/releases/download/voice-packs-v1/VoicePack-3-English.zip",
+      "bytes": 132963530,
+      "roles": 31,
+      "female_names": [
+        "af_heart",
+        "af_bella",
+        "af_nicole",
+        "af_nova",
+        "af_sarah",
+        "af_sky",
+        "bf_alice",
+        "bf_emma",
+        "bf_isabella",
+        "bf_lily"
+      ],
+      "male_names": [
+        "am_michael",
+        "am_fenrir",
+        "am_onyx",
+        "am_puck",
+        "am_echo",
+        "bm_daniel",
+        "bm_george",
+        "bm_lewis"
+      ],
+      "licence": "Apache-2.0"
+    }
+  ]
 }
