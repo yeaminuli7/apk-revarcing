@@ -1,17 +1,15 @@
 {
-  "version": 1,
+  "_instructions": [
+    "👉 এই ফাইলটাই লিংকের জায়গা। তিনটা ব্লক আছে:",
+    "1) packs[].zip  — ভয়েস প্যাকের জিপ (অ্যাপ এই লিংক থেকেই ডাউনলোড করে)।",
+    "2) packs[].models[] — প্রতিটা মডেল ফাইলের নির্দিষ্ট নাম + পাথ + লিংক।",
+    "3) files{} — অ্যাপের ভেতরের পাথ (tts/bn/model.onnx) → লিংক (পুরোনো প্রতি-ফাইল ডাউনলোড)।",
+    "নিজের রিপোতে আপলোড করে শুধু URL গুলো বদলে দিন — আর কিছু না।",
+    "রিবিল্ড ছাড়াও বদলানো যায়: অ্যাপে Settings → AI Voice Packs → 🌐 লিংক।"
+  ],
+  "version": 2,
   "updated": "2026-12-12",
-  "note": "👉 এই ফাইলেই লিংক বদলানো যায় (রিবিল্ড ছাড়াই): \"packs\"-এর ভেতরে প্রতিটা প্যাকের \"zip\" লিংকটা আপনার নিজের GitHub রিলিজ/Dropbox লিংক দিয়ে বদলে দিন। \"files\"/\"base\" হলো পুরোনো (প্রতি-ফাইল) ডাউনলোডের তালিকা — জিপ প্যাকের যুগে এটা দরকার নেই, তবু রেখে দেওয়া হলো। In-app editor: Settings → AI Voice Packs → 🌐 লিংক. Kotlin mirror: VoicePackCatalog.kt.",
   "base": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/",
-  "files": {
-    "tts/bn/model.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-model.onnx",
-    "tts/bn/tokens.txt": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-tokens.txt",
-    "tts/bn/vocos.int8.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vocos.int8.onnx",
-    "tts/hi/pratham/vits-piper-hi_IN-pratham-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-pratham-medium-int8.tar.bz2",
-    "tts/hi/rohan/vits-piper-hi_IN-rohan-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
-    "tts/hi/priyamvada/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
-    "tts/en/kokoro-int8-multi-lang-v1_0.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/kokoro-int8-multi-lang-v1_0.tar.bz2"
-  },
   "packs": [
     {
       "id": 1,
@@ -27,7 +25,27 @@
       "male_names": [
         "অর্ণব (sid 1)"
       ],
-      "licence": "CC-BY-4.0 / MIT"
+      "licence": "CC-BY-4.0 / MIT",
+      "models": [
+        {
+          "name": "bn-model.onnx",
+          "path": "tts/bn/model.onnx",
+          "bytes": 36729033,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-model.onnx"
+        },
+        {
+          "name": "bn-tokens.txt",
+          "path": "tts/bn/tokens.txt",
+          "bytes": 504,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-tokens.txt"
+        },
+        {
+          "name": "vocos.int8.onnx",
+          "path": "tts/bn/vocos.int8.onnx",
+          "bytes": 14836355,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vocos.int8.onnx"
+        }
+      ]
     },
     {
       "id": 2,
@@ -44,7 +62,27 @@
         "pratham",
         "rohan"
       ],
-      "licence": "Piper voice licences"
+      "licence": "Piper voice licences",
+      "models": [
+        {
+          "name": "vits-piper-hi_IN-pratham-medium-int8.tar.bz2",
+          "path": "tts/hi/pratham/",
+          "bytes": 20987965,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-pratham-medium-int8.tar.bz2"
+        },
+        {
+          "name": "vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
+          "path": "tts/hi/rohan/",
+          "bytes": 21064499,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-rohan-medium-int8.tar.bz2"
+        },
+        {
+          "name": "vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
+          "path": "tts/hi/priyamvada/",
+          "bytes": 21097319,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2"
+        }
+      ]
     },
     {
       "id": 3,
@@ -76,7 +114,24 @@
         "bm_george",
         "bm_lewis"
       ],
-      "licence": "Apache-2.0"
+      "licence": "Apache-2.0",
+      "models": [
+        {
+          "name": "kokoro-int8-multi-lang-v1_0.tar.bz2",
+          "path": "tts/en/",
+          "bytes": 132353410,
+          "url": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/kokoro-int8-multi-lang-v1_0.tar.bz2"
+        }
+      ]
     }
-  ]
+  ],
+  "files": {
+    "tts/bn/model.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-model.onnx",
+    "tts/bn/tokens.txt": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/bn-tokens.txt",
+    "tts/bn/vocos.int8.onnx": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vocos.int8.onnx",
+    "tts/hi/pratham/vits-piper-hi_IN-pratham-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-pratham-medium-int8.tar.bz2",
+    "tts/hi/rohan/vits-piper-hi_IN-rohan-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-rohan-medium-int8.tar.bz2",
+    "tts/hi/priyamvada/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/vits-piper-hi_IN-priyamvada-medium-int8.tar.bz2",
+    "tts/en/kokoro-int8-multi-lang-v1_0.tar.bz2": "https://github.com/yeaminuli7/apk-revarcing/releases/download/models-v1/kokoro-int8-multi-lang-v1_0.tar.bz2"
+  }
 }
