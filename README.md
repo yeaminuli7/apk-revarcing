@@ -48,6 +48,31 @@ If an older build signed with a different key is already installed, uninstall it
 A full source analysis and build report is in **[ANALYSIS.md](ANALYSIS.md)**.
 Which voice models are worth switching to in 2026 — **[docs/VOICE-MODELS-2026.md](docs/VOICE-MODELS-2026.md)**.
 
+## ➕ v3.8 — voice packs you can add yourself (ZIP, file picker, or any link)
+
+**Where the links live:** one place in the code, `VoicePackCatalog.kt` (`RELEASE` on line 43,
+`zipUrl` on lines 70/82/94) — the file starts with a comment box telling you exactly what to
+paste. For link changes without a rebuild: `assets/tts/model-sources.json → "packs"`, or
+Settings → 🎙️ AI Voice Packs → 🌐 লিংক. Details: [docs/ADD-VOICE-PACK.md](docs/ADD-VOICE-PACK.md).
+
+**Three ways to add a pack** (Settings → 🎙️ AI Voice Packs → ➕ প্যাক):
+
+1. tap **⬇ ডাউনলোড** on a pack card (Voice Pack 1 — বাংলা · ২ কণ্ঠ (১ মেয়ে, ১ ছেলে) · ১৮ রোল),
+2. **📁 ফোন থেকে জিপ ফাইল বাছুন** — pick `VoicePack-1-Bengali.zip` you downloaded yourself,
+3. **🔗 নিজের লিংক বসান** — paste any `https://….zip` (GitHub release, Dropbox `?dl=1`).
+
+All three run the same importer: download/pick → unzip (`java.util.zip`, no bzip2) → copy
+`tts/<lang>/…` into `filesDir/tts/<lang>/` → `refreshInstalled(lang)` → the voices appear in
+the picker immediately. The ZIP's own `pack.json` says which language it is.
+
+| | |
+|---|---|
+| **Lean (280 MiB)** | [`v3.8-lean`](https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.8-lean) — 293,521,678 B · sha256 `eb8b6533256125d852a4a4bb786eb2c591fa78f4209e3a35929bd9b913de4785` |
+| **Built-in (323 MiB)** | [`v3.8-builtin`](https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.8-builtin) — 338,488,428 B · sha256 `168ec0ada99697c1f32dd01238801911425d0e265a5023a90db383febced6b2d` |
+| **Slim (78 MiB)** | [`v3.8-slim`](https://github.com/yeaminuli7/apk-revarcing/releases/tag/v3.8-slim) — 81,726,414 B |
+| **Voice packs (ZIP)** | [`voice-packs-v1`](https://github.com/yeaminuli7/apk-revarcing/releases/tag/voice-packs-v1) |
+| Version | 3.8 (versionCode 29) · minSdk 23 · targetSdk 36 · v1+v2+v3 · installs over v2.8 → v3.7 |
+
 ## 🔗 v3.7 — the models have a mirror, and the app downloads from a link list
 
 **Two problems solved:** the model files were only reachable from the upstream release pages,
