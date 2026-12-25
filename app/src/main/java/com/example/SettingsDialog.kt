@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -99,12 +100,19 @@ fun SettingsModalDialog(
 
                 SettingsSheetHeader(onDismiss = onDismiss)
 
-                // The sheet must always open at the top (the AI-key text field used
-                // to pull the list to the bottom on some devices).
+                // The sheet must always open at the top: the AI-key text field could
+                // take focus on first layout, which made Compose scroll the list to
+                // the bottom before the user ever touched it.
                 val settingsScroll = rememberScrollState()
+                val focusManager = LocalFocusManager.current
                 LaunchedEffect(Unit) {
+                    focusManager.clearFocus(force = true)
                     settingsScroll.scrollTo(0)
-                    kotlinx.coroutines.delay(300)
+                    kotlinx.coroutines.delay(120)
+                    focusManager.clearFocus(force = true)
+                    settingsScroll.scrollTo(0)
+                    kotlinx.coroutines.delay(400)
+                    focusManager.clearFocus(force = true)
                     settingsScroll.scrollTo(0)
                 }
                 Column(
