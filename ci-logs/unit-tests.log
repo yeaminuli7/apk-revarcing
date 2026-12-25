@@ -21,8 +21,8 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:generateDebugRFile
 > Task :app:javaPreCompileDebug
-> Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
 > Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
@@ -38,9 +38,9 @@ The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml 
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:mergeDebugAssets
-> Task :app:processDebugUnitTestManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
+> Task :app:processDebugUnitTestManifest
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
 > Task :app:kspDebugKotlin
@@ -84,8 +84,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/util/AudioVideoMerger.kt:695:56 Condition is always 'true'.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:processDebugJavaRes
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestKotlin
@@ -94,5 +94,5 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug SKIPPED
 
-BUILD SUCCESSFUL in 2m 18s
+BUILD SUCCESSFUL in 2m 15s
 32 actionable tasks: 32 executed
