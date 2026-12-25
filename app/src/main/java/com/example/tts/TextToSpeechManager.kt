@@ -545,7 +545,17 @@ class TextToSpeechManager(private val context: Context) {
             for (s in processedShorts.indices) {
                 val s1 = existingShorts[s].toInt()
                 val s2 = processedShorts[s].toInt()
-                mixedShorts[s] = (s1 + s2).coerceIn(-32768, 32767).toShort()
+                mixedShorts[s] = if (autoFitDuration) {
+                    // Auto-Adjust ON: lines are squeezed to fit, so an overlap is
+                    // intentional — blend both.
+                    (s1 + s2).coerceIn(-32768, 32767).toShort()
+                } else {
+                    // Auto-Adjust OFF: every line keeps its natural pace even if it
+                    // runs past its subtitle window. Where two lines would collide the
+                    // newer one wins, so the track stays intelligible instead of
+                    // playing two voices on top of each other.
+                    s2.toShort()
+                }
             }
             val outBytes = ByteArray(mixedShorts.size * 2)
             ByteBuffer.wrap(outBytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(mixedShorts)

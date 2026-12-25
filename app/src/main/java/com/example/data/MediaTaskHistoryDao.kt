@@ -30,7 +30,7 @@ interface MediaTaskHistoryDao {
     suspend fun deleteTask(task: MediaTaskHistory)
 
     @Query("DELETE FROM media_tasks_history WHERE id = :id")
-    suspend fun deleteTaskById(id: Long)
+    suspend fun deleteTaskById(id: Long): Int
 
     @Query("DELETE FROM media_tasks_history")
     suspend fun clearAll()

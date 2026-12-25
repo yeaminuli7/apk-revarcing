@@ -78,6 +78,8 @@ fun BatchDubScreen(
     val isGlobalProcessing by viewModel.isGlobalProcessing.collectAsStateWithLifecycle()
     val friendlyVoicesList by viewModel.friendlyVoicesList.collectAsStateWithLifecycle()
     val showHiddenFiles by viewModel.showHiddenFiles.collectAsStateWithLifecycle()
+    val autoFitEnabled by viewModel.autoFitDuration.collectAsStateWithLifecycle()
+    val batchQueuePosition by viewModel.batchQueuePosition.collectAsStateWithLifecycle()
 
     // Keep screen on during active dubbing
     val window = (context as? android.app.Activity)?.window
@@ -284,6 +286,9 @@ fun BatchDubScreen(
                     totalItems = batchItems.size,
                     friendlyVoicesList = friendlyVoicesList,
                     isGlobalProcessing = isGlobalProcessing,
+                    autoFitEnabled = autoFitEnabled,
+                    queuePosition = batchQueuePosition,
+                    onToggleAutoFit = { viewModel.setAutoFitDuration(!autoFitEnabled) },
                     onPickVideo = {
                         inAppVideoPickerTargetId = item.id
                     },
@@ -421,6 +426,9 @@ fun BatchDubItemCard(
     totalItems: Int,
     friendlyVoicesList: List<com.example.tts.FriendlyVoice>,
     isGlobalProcessing: Boolean,
+    autoFitEnabled: Boolean = true,
+    queuePosition: Pair<Int, Int> = 0 to 0,
+    onToggleAutoFit: () -> Unit = {},
     onPickVideo: () -> Unit,
     onPickSrt: () -> Unit,
     onOpenTranslator: () -> Unit,
@@ -835,7 +843,13 @@ fun BatchDubItemCard(
                     },
                     label = {
                         val currentVoiceName = item.itemVoiceName ?: "System Voice"
-                        val displayVoice = friendlyVoicesList.firstOrNull { it.id == currentVoiceName }?.displayName ?: currentVoiceName
+                        val voice = friendlyVoicesList.firstOrNull { it.id == currentVoiceName }
+                        val genderMark = when (com.example.tts.VoiceCast.genderOfFriendlyOrGuess(voice)) {
+                            "female" -> "♀ "
+                            "male" -> "♂ "
+                            else -> ""
+                        }
+                        val displayVoice = genderMark + (voice?.displayName ?: currentVoiceName)
                         Text(
                             displayVoice,
                             fontSize = 11.sp,
@@ -846,12 +860,24 @@ fun BatchDubItemCard(
                     modifier = Modifier.weight(1.2f)
                 )
 
-                // Smart Auto-Adjust Speed Indicator
+                // Auto-Adjust Speed — tap to switch between "squeeze the line into its
+                // subtitle window" (ON) and "let it run at its natural pace" (OFF).
                 Surface(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("auto_adjust_toggle")
+                        .clickable(enabled = !item.isProcessing, onClick = onToggleAutoFit),
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                    color = if (autoFitEnabled) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (autoFitEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -861,19 +887,21 @@ fun BatchDubItemCard(
                         Icon(
                             imageVector = Icons.Rounded.Speed,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (autoFitEnabled) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(15.dp)
                         )
                         Column {
                             Text(
-                                "Auto-Adjust Speed",
+                                "Auto-Adjust",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (autoFitEnabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                             Text(
-                                "Subtitle Sync Active",
+                                if (autoFitEnabled) "ON • speeds up to fit" else "OFF • natural timing",
                                 fontSize = 8.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -957,6 +985,53 @@ fun BatchDubItemCard(
                                     Text("Dub Video", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
+                        }
+                    }
+
+                    if (item.isProcessing) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        val itemPercent = item.progressPercent.coerceIn(0, 100)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                buildString {
+                                    append(item.stage.ifBlank { "Working" })
+                                    if (item.cueTotal > 0) append(" • ${item.cueDone}/${item.cueTotal} cards")
+                                },
+                                fontSize = 9.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "$itemPercent%",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("item_progress_percent")
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        LinearProgressIndicator(
+                            progress = { itemPercent / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        if (queuePosition.second > 0) {
+                            Text(
+                                "Task ${queuePosition.first} of ${queuePosition.second}",
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 

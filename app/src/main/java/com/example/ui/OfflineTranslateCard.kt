@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,8 @@ fun OfflineTranslateCard(
     progress: Pair<Int, Int>,
     hasSubtitles: Boolean,
     onPickSource: () -> Unit,
+    onPickTarget: () -> Unit,
+    onSwapLanguages: () -> Unit,
     onDownloadPack: () -> Unit,
     onTranslate: () -> Unit
 ) {
@@ -121,31 +125,51 @@ fun OfflineTranslateCard(
                     }
                 }
 
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(16.dp)
-                )
+                IconButton(
+                    onClick = onSwapLanguages,
+                    enabled = !busy,
+                    modifier = Modifier.size(28.dp).testTag("offline_swap_languages")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Swap languages",
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
 
+                // Target is pickable now — it used to be stuck on English.
                 Surface(
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !busy, onClick = onPickTarget)
+                        .testTag("offline_target_picker"),
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    border = BorderStroke(
+                        1.dp,
+                        if (targetLang.code != "en") MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f)
+                        else MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        verticalArrangement = Arrangement.Center
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("To", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            targetLang.name,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Column {
+                            Text("To", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                targetLang.name,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose target language")
                     }
                 }
             }

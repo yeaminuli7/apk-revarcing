@@ -185,7 +185,7 @@ fun VoiceSelectionDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 val filteredList = friendlyVoicesList.filter { voice ->
-                    val gender = VoiceCast.genderOfFriendly(voice)
+                    val gender = VoiceCast.genderOfFriendlyOrGuess(voice)
                     val genderWords = when (gender) {
                         "female" -> "female ♀ মেয়ে নারী মহিলা"
                         "male" -> "male ♂ ছেলে পুরুষ"
@@ -247,21 +247,46 @@ fun VoiceSelectionDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        val genderMark = when (VoiceCast.genderOfFriendly(voice)) {
+                                        val gender = VoiceCast.genderOfFriendlyOrGuess(voice)
+                                        val genderMark = when (gender) {
                                             "female" -> "♀ "
                                             "male" -> "♂ "
-                                            else -> ""
+                                            else -> "◇ "
                                         }
                                         Text(
                                             genderMark + voice.displayName,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Bold
                                         )
-                                        Text(
-                                            voice.languageGroup,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                voice.languageGroup,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            // Always says whether this is a woman or a man.
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = when (gender) {
+                                                    "female" -> Color(0xFFEC407A).copy(alpha = 0.18f)
+                                                    "male" -> Color(0xFF1E88E5).copy(alpha = 0.18f)
+                                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                                }
+                                            ) {
+                                                Text(
+                                                    VoiceCast.genderLabel(voice),
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = when (gender) {
+                                                        "female" -> Color(0xFFC2185B)
+                                                        "male" -> Color(0xFF1565C0)
+                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
                                         if (!voice.ready) {
                                             Text(
                                                 "⏳ মডেল কপি হচ্ছে — প্রথমবার এক-দুই মিনিট",

@@ -85,14 +85,16 @@ fun StandaloneSubtitleTranslatorScreen(
     val progress by viewModel.standaloneTranslateProgress.collectAsStateWithLifecycle()
     val targetLang by viewModel.standaloneTargetLang.collectAsStateWithLifecycle()
     val offlineSourceLang by viewModel.offlineSourceLang.collectAsStateWithLifecycle()
+    val offlineTargetLang by viewModel.offlineTargetLang.collectAsStateWithLifecycle()
     val offlinePackStatus by viewModel.offlinePackStatus.collectAsStateWithLifecycle()
     val offlinePackReady by viewModel.isOfflinePackReady.collectAsStateWithLifecycle()
     val offlineDownloading by viewModel.isDownloadingOfflinePack.collectAsStateWithLifecycle()
 
     var showTargetLangDialog by remember { mutableStateOf(false) }
     var showOfflineSourceDialog by remember { mutableStateOf(false) }
+    var showOfflineTargetDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(offlineSourceLang.code, targetLang.code) {
+    LaunchedEffect(offlineSourceLang.code, offlineTargetLang.code) {
         viewModel.refreshOfflinePackStatus()
     }
     var showPasteDialog by remember { mutableStateOf(false) }
@@ -288,7 +290,7 @@ fun StandaloneSubtitleTranslatorScreen(
 
         OfflineTranslateCard(
             sourceLang = offlineSourceLang,
-            targetLang = targetLang,
+            targetLang = offlineTargetLang,
             statusText = offlinePackStatus,
             packReady = offlinePackReady,
             isDownloading = offlineDownloading,
@@ -296,6 +298,8 @@ fun StandaloneSubtitleTranslatorScreen(
             progress = progress,
             hasSubtitles = originalSubtitles.isNotEmpty(),
             onPickSource = { showOfflineSourceDialog = true },
+            onPickTarget = { showOfflineTargetDialog = true },
+            onSwapLanguages = { viewModel.swapOfflineLanguages() },
             onDownloadPack = { viewModel.downloadOfflineLanguagePack() },
             onTranslate = { viewModel.translateStandaloneOffline() }
         )
@@ -451,6 +455,23 @@ fun StandaloneSubtitleTranslatorScreen(
             onDismiss = {
                 viewModel.stopVoicePreview()
                 showOfflineSourceDialog = false
+            }
+        )
+    }
+
+    // Offline pack target — was locked to English before.
+    if (showOfflineTargetDialog) {
+        LanguagePickerDialog(
+            viewModel = viewModel,
+            currentLang = offlineTargetLang,
+            title = "Choose Offline Target Language",
+            onSelect = {
+                viewModel.setOfflineTargetLang(it)
+                showOfflineTargetDialog = false
+            },
+            onDismiss = {
+                viewModel.stopVoicePreview()
+                showOfflineTargetDialog = false
             }
         )
     }

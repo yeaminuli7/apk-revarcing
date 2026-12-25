@@ -72,6 +72,12 @@ data class BatchDubItem(
     val isProcessing: Boolean = false,
     val isTranslating: Boolean = false,
     val progressText: String = "",
+    /** 0..100 — how far this item is, for the progress bar / percentage label. */
+    val progressPercent: Int = 0,
+    /** "Preparing" / "Voice" / "Mixing" / "Done" */
+    val stage: String = "",
+    val cueDone: Int = 0,
+    val cueTotal: Int = 0,
     val dubbedVideoFile: File? = null
 )
 
@@ -163,6 +169,9 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
     // Batch Dubbing Queue
     private val _batchItems = MutableStateFlow<List<BatchDubItem>>(listOf(BatchDubItem()))
+    /** (current item number, total items) while "Dub All" is running — drives "Task 2/5". */
+    private val _batchQueuePosition = MutableStateFlow(0 to 0)
+    val batchQueuePosition: StateFlow<Pair<Int, Int>> = _batchQueuePosition.asStateFlow()
     val batchItems: StateFlow<List<BatchDubItem>> = _batchItems.asStateFlow()
 
     private val _v2VideoFile = MutableStateFlow<File?>(null)
@@ -392,6 +401,15 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     )
     val offlineSourceLang: StateFlow<LanguageOption> = _offlineSourceLang.asStateFlow()
 
+    /** Offline ("on this phone") target language — independent of the online target. */
+    private val _offlineTargetLang = MutableStateFlow(
+        SubtitleTranslator.supportedLanguages.firstOrNull {
+            it.code.equals(prefs.getString("pref_offline_target_lang", "en"), ignoreCase = true)
+        } ?: (SubtitleTranslator.supportedLanguages.firstOrNull { it.code == "en" }
+            ?: SubtitleTranslator.supportedLanguages.first())
+    )
+    val offlineTargetLang: StateFlow<LanguageOption> = _offlineTargetLang.asStateFlow()
+
     private val _offlinePackStatus = MutableStateFlow("Language pack not checked yet")
     val offlinePackStatus: StateFlow<String> = _offlinePackStatus.asStateFlow()
 
@@ -464,6 +482,10 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     val mediaHistoryTasks: StateFlow<List<MediaTaskHistory>> = mediaTaskHistoryDao.getAllHistory()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Set when the user deletes the task a running job is writing to. */
+    @Volatile
+    private var suppressHistorySaves = false
+
     private val _currentActiveHistoryTaskId = MutableStateFlow<Long?>(null)
     val currentActiveHistoryTaskId: StateFlow<Long?> = _currentActiveHistoryTaskId.asStateFlow()
 
@@ -491,7 +513,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         val savedVoice = prefs.getString("pref_global_voice", null)
         ttsManager.setSpeed(1.0f)
         ttsManager.setPitch(savedPitch)
-        ttsManager.setAutoFitSubtitleDuration(true)
+        ttsManager.setAutoFitSubtitleDuration(prefs.getBoolean("pref_auto_fit", true))
         if (savedVoice != null) {
             ttsManager.setVoice(savedVoice)
         }
@@ -1345,6 +1367,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
     fun startAllBatchDubbing() {
         if (_isGlobalProcessing.value) return
+        armHistorySaves()
         _isGlobalProcessing.value = true
 
         globalProcessingJob = viewModelScope.launch(Dispatchers.IO) {
@@ -1361,6 +1384,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 for ((index, item) in list.withIndex()) {
                     kotlinx.coroutines.yield()
                     if (item.videoFile != null && item.videoFile.exists() && item.srtSubtitles.isNotEmpty()) {
+                        _batchQueuePosition.value = (index + 1) to list.size
                         DubbingForegroundService.updateProgress(
                             getApplication(),
                             "Dubbing video ${index + 1} of ${list.size}",
@@ -1375,6 +1399,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 _toastMessage.emit("Dubbing process stopped.")
             } finally {
                 _isGlobalProcessing.value = false
+                _batchQueuePosition.value = 0 to 0
                 finishBackgroundEngine()
             }
         }
@@ -1390,9 +1415,11 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         _v2Progress.value = "Stopped"
         _isTranscribing.value = false
         _standaloneIsTranslating.value = false
+        _batchQueuePosition.value = 0 to 0
         _batchItems.value = _batchItems.value.map { item ->
             if (item.isProcessing || item.isTranslating) {
-                item.copy(isProcessing = false, isTranslating = false, status = "Stopped", progressText = "")
+                item.copy(isProcessing = false, isTranslating = false, status = "Stopped",
+                    progressText = "", progressPercent = 0, stage = "")
             } else item
         }
         DubbingForegroundService.stopService(getApplication())
@@ -1419,7 +1446,11 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 isProcessing = true,
                 status = "Dubbing in progress...",
-                progressText = "Rendering high-speed voice tracks..."
+                progressText = "Rendering high-speed voice tracks...",
+                progressPercent = 2,
+                stage = "Preparing",
+                cueDone = 0,
+                cueTotal = subtitles.size
             )
         }
 
@@ -1442,10 +1473,18 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 speed = dubSpeed,
                 pitch = dubPitch,
                 voiceName = dubVoice,
-                autoFitDuration = true
+                autoFitDuration = autoFitDuration.value
             ) { completed, total ->
+                // Voice synthesis is the long part of the job, so it owns 5..80 %.
+                val percent = if (total > 0) 5 + (completed * 75 / total) else 5
                 updateBatchItem(itemId) {
-                    it.copy(progressText = "Synthesizing voice: $completed / $total cards")
+                    it.copy(
+                        progressText = "Synthesizing voice: $completed / $total cards",
+                        progressPercent = percent,
+                        stage = "Voice",
+                        cueDone = completed,
+                        cueTotal = total
+                    )
                 }
             }
 
@@ -1462,7 +1501,11 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             }
 
             updateBatchItem(itemId) {
-                it.copy(progressText = "Mixing audio with original video...")
+                it.copy(
+                    progressText = "Mixing audio with original video...",
+                    progressPercent = 82,
+                    stage = "Mixing"
+                )
             }
 
             // Name output file e.g., 1.mp4 -> 1u.mp4, or 1.mp3 -> 1u.m4a
@@ -1497,7 +1540,13 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 preferHardwareEncoder = _hardwareAcceleration.value,
                 ioBufferBytes = mixIoBufferBytes()
             ) { mergerMsg ->
-                updateBatchItem(itemId) { it.copy(progressText = mergerMsg) }
+                updateBatchItem(itemId) {
+                    it.copy(
+                        progressText = mergerMsg,
+                        progressPercent = it.progressPercent.coerceIn(82, 99),
+                        stage = "Mixing"
+                    )
+                }
             }
 
             // Cleanup temp wave file
@@ -1547,6 +1596,8 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                         isProcessing = false,
                         status = "Dubbing Complete! ✨",
                         progressText = "Saved: $displayLocation",
+                        progressPercent = 100,
+                        stage = "Done",
                         dubbedVideoFile = finalOutputFile
                     )
                 }
@@ -1558,14 +1609,17 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                     it.copy(
                         isProcessing = false,
                         status = "Merging failed",
-                        progressText = ""
+                        progressText = "",
+                        progressPercent = 0,
+                        stage = ""
                     )
                 }
                 _toastMessage.emit("Video merging failed. Check input video format.")
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             updateBatchItem(itemId) {
-                it.copy(isProcessing = false, status = "Stopped", progressText = "")
+                it.copy(isProcessing = false, status = "Stopped", progressText = "",
+                    progressPercent = 0, stage = "")
             }
             throw e
         } catch (e: Exception) {
@@ -1574,7 +1628,9 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 it.copy(
                     isProcessing = false,
                     status = "Error: ${e.localizedMessage}",
-                    progressText = ""
+                    progressText = "",
+                    progressPercent = 0,
+                    stage = ""
                 )
             }
             _toastMessage.emit("Dubbing error: ${e.message}")
@@ -1777,7 +1833,30 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setOfflineSourceLang(lang: LanguageOption) {
+        if (_offlineSourceLang.value.code == lang.code) return
         _offlineSourceLang.value = lang
+        prefs.edit().putString("pref_offline_source_lang", lang.code).apply()
+        refreshOfflinePackStatus()
+    }
+
+    /** Lets the user change the offline pack target instead of being stuck on English. */
+    fun setOfflineTargetLang(lang: LanguageOption) {
+        if (_offlineTargetLang.value.code == lang.code) return
+        _offlineTargetLang.value = lang
+        prefs.edit().putString("pref_offline_target_lang", lang.code).apply()
+        refreshOfflinePackStatus()
+    }
+
+    fun swapOfflineLanguages() {
+        val source = _offlineSourceLang.value
+        val target = _offlineTargetLang.value
+        _offlineSourceLang.value = target
+        _offlineTargetLang.value = source
+        prefs.edit()
+            .putString("pref_offline_source_lang", target.code)
+            .putString("pref_offline_target_lang", source.code)
+            .apply()
+        refreshOfflinePackStatus()
     }
 
     private fun rememberDetectedOfflineSource(entries: List<SubtitleEntry>) {
@@ -1793,7 +1872,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshOfflinePackStatus() {
         val source = _offlineSourceLang.value
-        val target = _standaloneTargetLang.value
+        val target = _offlineTargetLang.value
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (OfflineSubtitleTranslator.mlKitLanguageOrNull(source.code) == null ||
@@ -1821,7 +1900,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     fun downloadOfflineLanguagePack() {
         if (_isDownloadingOfflinePack.value || _standaloneIsTranslating.value) return
         val source = _offlineSourceLang.value
-        val target = _standaloneTargetLang.value
+        val target = _offlineTargetLang.value
         trackJob(viewModelScope.launch(Dispatchers.IO) {
             _isDownloadingOfflinePack.value = true
             try {
@@ -1850,7 +1929,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             return
         }
         val source = _offlineSourceLang.value
-        val target = _standaloneTargetLang.value
+        val target = _offlineTargetLang.value
         if (OfflineSubtitleTranslator.mlKitLanguageOrNull(source.code) == null ||
             OfflineSubtitleTranslator.mlKitLanguageOrNull(target.code) == null
         ) {
@@ -2154,6 +2233,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setTranscribeVideo(uri: Uri?, file: File?, name: String) {
+        armHistorySaves()
         _transcribeVideoUri.value = uri
         _transcribeVideoFile.value = file
         _transcribeVideoName.value = name
@@ -2288,6 +2368,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                             _transcribedSrtContent.value = currentSrt
 
                             // Immediately persist intermediate subtitles in Room so user never loses progress!
+                            if (suppressHistorySaves) return@onProgress
                             val activeId = _currentActiveHistoryTaskId.value ?: 0L
                             val inProgressTask = MediaTaskHistory(
                                 id = activeId,
@@ -2307,6 +2388,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                             )
                             viewModelScope.launch(Dispatchers.IO) {
                                 try {
+                                    if (suppressHistorySaves) return@launch
                                     val savedId = mediaTaskHistoryDao.insertTask(inProgressTask)
                                     _currentActiveHistoryTaskId.value = savedId
                                     prefs.edit().putLong("pref_last_active_task_id", savedId).apply()
@@ -2474,22 +2556,45 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         _restoredSessionBanner.value = null
     }
 
+    /**
+     * Deleting a task used to look broken: a job that was still running kept writing
+     * progress rows, so the "deleted" entry popped straight back into the list.
+     * Now the delete is applied first, and history saving is switched off for the job
+     * that owned the row, so nothing re-creates it.
+     */
     fun deleteHistoryTask(taskId: Long) {
+        val wasActive = _currentActiveHistoryTaskId.value == taskId
+        if (wasActive) {
+            _currentActiveHistoryTaskId.value = null
+            suppressHistorySaves = true
+        }
+        prefs.edit().remove("pref_last_active_task_id").apply()
         viewModelScope.launch(Dispatchers.IO) {
+            var removed = 0
             try {
-                mediaTaskHistoryDao.deleteTaskById(taskId)
-                if (_currentActiveHistoryTaskId.value == taskId) {
-                    _currentActiveHistoryTaskId.value = null
-                    prefs.edit().remove("pref_last_active_task_id").apply()
+                removed = mediaTaskHistoryDao.deleteTaskById(taskId)
+                if (removed == 0) {
+                    // Stale id (row replaced/renumbered) — delete by entity instead.
+                    mediaTaskHistoryDao.getTaskById(taskId)?.let {
+                        mediaTaskHistoryDao.deleteTask(it)
+                        removed = 1
+                    }
                 }
-                _toastMessage.emit("Removed from history")
+                if (_restoredSessionBanner.value?.id == taskId) _restoredSessionBanner.value = null
             } catch (e: Exception) {
                 Log.w("DocumentViewModel", "Error deleting history: ${e.message}")
             }
+            _toastMessage.emit(if (removed > 0) "Task deleted from history" else "Task already removed")
         }
     }
 
+    /** Called when a new transcription/dubbing job starts, so history saving resumes. */
+    private fun armHistorySaves() {
+        suppressHistorySaves = false
+    }
+
     fun clearAllHistory() {
+        suppressHistorySaves = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 mediaTaskHistoryDao.clearAll()
@@ -2845,7 +2950,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                     speed = globalSpeed.value,
                     pitch = globalPitch.value,
                     voiceName = _v2DefaultVoice.value,
-                    autoFitDuration = true,
+                    autoFitDuration = autoFitDuration.value,
                     perCueVoices = voices
                 ) { done, total ->
                     _v2ProgressCount.value = done to total

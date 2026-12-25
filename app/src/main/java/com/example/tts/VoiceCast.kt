@@ -118,6 +118,31 @@ object VoiceCast {
     }
 
     /**
+     * Gender for the pickers, with one extra pass over the raw voice id so engine
+     * voices like "en-us-x-sfg#female_2-local" are still recognised. Returns null
+     * only when the engine really gives no hint at all.
+     */
+    fun genderOfFriendlyOrGuess(voice: FriendlyVoice?): String? {
+        if (voice == null) return null
+        genderOfFriendly(voice)?.let { return it }
+        val blob = buildString {
+            append(voice.id); append(' ')
+            append(voice.displayName); append(' ')
+            append(voice.systemVoice?.name ?: ""); append(' ')
+            append(voice.systemVoice?.features?.joinToString(" ") ?: "")
+            append(' '); append(voice.languageGroup)
+        }
+        return genderFromText(blob)
+    }
+
+    /** "♀ Female" / "♂ Male" / "◇ Neutral" — always safe to show in the UI. */
+    fun genderLabel(voice: FriendlyVoice?): String = when (genderOfFriendlyOrGuess(voice)) {
+        "female" -> "♀ Female"
+        "male" -> "♂ Male"
+        else -> "◇ Neutral"
+    }
+
+    /**
      * Text heuristic used for device voices and free-text search.
      * Order matters: "female"/"woman"/"girl" are checked before their male
      * substrings ("male" sits inside "female", "man" inside "woman").

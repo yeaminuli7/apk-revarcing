@@ -77,6 +77,7 @@ fun SettingsModalDialog(
     val customOutputPath by viewModel.customOutputPath.collectAsStateWithLifecycle()
 
     val globalPitch by viewModel.globalPitch.collectAsStateWithLifecycle()
+    val autoFitEnabled by viewModel.autoFitDuration.collectAsStateWithLifecycle()
     
     val performanceProfile by viewModel.performanceProfile.collectAsStateWithLifecycle()
     val workerThreads by viewModel.workerThreads.collectAsStateWithLifecycle()
@@ -723,19 +724,28 @@ fun SettingsModalDialog(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
                             )
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Automatic Subtitle Timing Sync",
+                                    "Auto-Adjust Speed",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    "Each line keeps the speaker you picked, then is time-fit to that subtitle so it stays in sync.",
+                                    if (autoFitEnabled) {
+                                        "ON — a line that is longer than its subtitle is sped up so it stays in sync."
+                                    } else {
+                                        "OFF — every line keeps its natural pace and may run past its subtitle."
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Switch(
+                                checked = autoFitEnabled,
+                                onCheckedChange = { viewModel.setAutoFitDuration(it) },
+                                modifier = Modifier.testTag("settings_auto_adjust_switch")
+                            )
                         }
                     }
 

@@ -40,7 +40,10 @@ fun MediaTaskHistoryDialog(
 ) {
     val context = LocalContext.current
     val historyTasks by viewModel.mediaHistoryTasks.collectAsStateWithLifecycle()
+    // Inline confirmations instead of nested dialogs: a Dialog inside a Dialog
+    // swallows taps on some devices, which made "delete" look dead.
     var showConfirmClearAll by remember { mutableStateOf(false) }
+    var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -98,7 +101,7 @@ fun MediaTaskHistoryDialog(
                     Row {
                         if (historyTasks.isNotEmpty()) {
                             IconButton(
-                                onClick = { showConfirmClearAll = true },
+                                onClick = { showConfirmClearAll = !showConfirmClearAll },
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
@@ -195,6 +198,7 @@ fun MediaTaskHistoryDialog(
                         items(historyTasks, key = { it.id }) { task ->
                             HistoryItemCard(
                                 task = task,
+                                confirmingDelete = pendingDeleteId == task.id,
                                 onRestoreTranscribe = {
                                     viewModel.restoreSessionFromHistory(task)
                                     onLoadInTranscribe?.invoke(task)
@@ -212,9 +216,12 @@ fun MediaTaskHistoryDialog(
                                         Toast.makeText(context, "Subtitles copied to clipboard!", Toast.LENGTH_SHORT).show()
                                     }
                                 },
-                                onDelete = {
+                                onDelete = { pendingDeleteId = task.id },
+                                onConfirmDelete = {
                                     viewModel.deleteHistoryTask(task.id)
-                                }
+                                    pendingDeleteId = null
+                                },
+                                onCancelDelete = { pendingDeleteId = null }
                             )
                         }
                     }
@@ -223,37 +230,49 @@ fun MediaTaskHistoryDialog(
         }
     }
 
+    // Inline "delete everything?" banner — no nested dialog.
     if (showConfirmClearAll) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showConfirmClearAll = false },
-            title = { Text("Clear all history?") },
-            text = { Text("All saved media tasks and subtitles will be permanently removed from local storage.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.clearAllHistory()
-                        showConfirmClearAll = false
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 6.dp) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Clear all history?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "All saved media tasks and subtitles will be permanently removed from local storage.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = { showConfirmClearAll = false },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Cancel") }
+                        Button(
+                            onClick = {
+                                viewModel.clearAllHistory()
+                                pendingDeleteId = null
+                                showConfirmClearAll = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Clear all") }
                     }
-                ) {
-                    Text("Clear All", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmClearAll = false }) {
-                    Text("Cancel")
                 }
             }
-        )
+        }
     }
 }
 
 @Composable
 private fun HistoryItemCard(
     task: MediaTaskHistory,
+    confirmingDelete: Boolean,
     onRestoreTranscribe: () -> Unit,
     onSendDubbing: () -> Unit,
     onCopySrt: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -415,6 +434,43 @@ private fun HistoryItemCard(
                         modifier = Modifier.height(34.dp)
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+
+            if (confirmingDelete) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text(
+                            "Delete this task from history?",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = onCancelDelete,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp).weight(1f)
+                            ) { Text("Cancel", fontSize = 11.sp) }
+                            Button(
+                                onClick = onConfirmDelete,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp).weight(1f),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                )
+                            ) { Text("Delete", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        }
                     }
                 }
             }
