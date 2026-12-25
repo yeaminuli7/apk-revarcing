@@ -3,7 +3,7 @@
 APK: `artifacts/BalaSpeak-1.0.4-release-universal.apk` (30,042,882 বাইট)
 SHA-256: `527a9f68c60eaa180f1928b4459c2b3a77a97b6e504bf13ea221e36a38001cf9`
 Release: https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.0.4-slim
-স্ক্রিনশট (এমুলেটর): `ci-logs/screen-minified.png`, `ci-logs/screen-settings.png`, `ci-logs/screen-settings-keys.png`
+স্ক্রিনশট (এমুলেটর): `docs/1.0.4-home.png`, `docs/1.0.4-settings-top.png`, `docs/1.0.4-settings-ai-keys.png`
 
 ## ১. ডাবিং আর "হুট করে আটকে" থাকবে না
 
@@ -64,6 +64,6 @@ Settings → **AI KEYS** অংশে দুটো প্রোভাইডা�
 
 | কী | ফলাফল |
 |---|---|
-| Build (R8 release + unit tests) | সফল |
-| Emulator gate | দুটো ভ্যারিয়েন্টেই ইনস্টল + COLD লঞ্চ `Status: ok`, crash buffer ০ বাইট |
+| Build run `51797096172` (R8 release + unit tests) | সফল |
+| Emulator run `51800504770` | দুটো ভ্যারিয়েন্টেই ইনস্টল `Success` + COLD লঞ্চ `Status: ok`, crash buffer ০ বাইট |
 | স্ক্রিনশট | নতুন হেডার গিয়ার + নতুন সেটিংস শিট এমুলেটরে দেখা গেছে |
