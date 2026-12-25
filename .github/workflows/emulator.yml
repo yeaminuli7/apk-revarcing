@@ -1,9 +1,9 @@
 name: Emulator smoke (install + launch + logcat)
 
-# Boots a real Android emulator, installs the R8-minified release APK, launches
-# the activity and captures logcat/crash buffer + a screenshot. Everything is
-# committed back into the branch so the result can be read without the Actions
-# log UI.
+# Boots a real Android emulator, installs the release APK, launches the activity
+# and captures logcat / crash buffer / screenshot for every build variant.
+# Everything is committed back into the branch as ci-logs/ so the result can be
+# read without the Actions log UI.
 
 on:
   workflow_dispatch:
@@ -23,6 +23,9 @@ jobs:
     name: Launch APK on emulator
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PKG: com.aistudio.balaspeak.ytwqzn
+      ACT: com.example.MainActivity
     steps:
       - uses: actions/checkout@v4
 
@@ -57,13 +60,24 @@ jobs:
             echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
           fi
 
-      - name: Build release APK (R8, minified)
+      - name: Build A — minified release (R8 + keep rules)
         run: |
+          set -e
           chmod +x gradlew
-          mkdir -p ci-logs
-          ./gradlew --no-daemon --no-configuration-cache assembleRelease 2>&1 | tail -40 | tee ci-logs/assemble.log
+          mkdir -p staging ci-logs
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease 2>&1 | tail -30 | tee ci-logs/assemble-minified.log
+          cp app/build/outputs/apk/release/app-release.apk staging/minified.apk
+          cp -r app/build/outputs/mapping/release staging/mapping 2>/dev/null || true
+          ls -lh staging
 
-      - name: Launch on emulator and capture logs
+      - name: Build B — release without R8 minification
+        run: |
+          set -e
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease -PnoMinify -PnoShrink 2>&1 | tail -30 | tee ci-logs/assemble-nominify.log
+          cp app/build/outputs/apk/release/app-release.apk staging/nominify.apk
+          ls -lh staging
+
+      - name: Launch both variants on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -76,19 +90,23 @@ jobs:
           script: |
             set +e
             mkdir -p ci-logs
-            adb logcat -c || true
-            echo "== install =="                     | tee ci-logs/emulator.txt
-            adb install -r app/build/outputs/apk/release/app-release.apk 2>&1 | tee -a ci-logs/emulator.txt
-            echo "== launch =="                      | tee -a ci-logs/emulator.txt
-            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity 2>&1 | tee -a ci-logs/emulator.txt
-            sleep 30
-            echo "== pid after launch =="            | tee -a ci-logs/emulator.txt
-            adb shell pidof com.aistudio.balaspeak.ytwqzn | tee -a ci-logs/emulator.txt
-            adb shell dumpsys activity activities | grep -i "balaspeak" | head -20 | tee -a ci-logs/emulator.txt
-            adb logcat -d        | tail -c 400000 > ci-logs/logcat.txt
-            adb logcat -d -b crash | tail -c 200000 > ci-logs/logcat-crash.txt
-            adb logcat -d | grep -iE "FATAL|AndroidRuntime|Exception|balaspeak" | tail -c 200000 > ci-logs/logcat-grep.txt
-            adb exec-out screencap -p > ci-logs/screen.png
+            test_variant () {
+              local name="$1" apk="$2"
+              echo "=================== $name ===================" | tee -a ci-logs/emulator.txt
+              adb uninstall "$PKG" > /dev/null 2>&1
+              adb logcat -c
+              adb install -r "$apk" 2>&1 | tee -a ci-logs/emulator.txt
+              adb shell am start -W -n "$PKG/$ACT" 2>&1 | tee -a ci-logs/emulator.txt
+              sleep 25
+              echo "-- pid after launch:" | tee -a ci-logs/emulator.txt
+              adb shell pidof "$PKG" | tee -a ci-logs/emulator.txt
+              adb logcat -d -b crash > "ci-logs/crash-$name.txt"
+              adb logcat -d | grep -iE "FATAL|AndroidRuntime|balaspeak|mlkit|Unsatisfied" | tail -c 120000 > "ci-logs/logcat-$name.txt"
+              adb exec-out screencap -p > "ci-logs/screen-$name.png"
+              adb shell dumpsys activity activities | grep -iE "balaspeak|mResumedActivity" | head -10 | tee -a ci-logs/emulator.txt
+            }
+            test_variant minified staging/minified.apk
+            test_variant nominify staging/nominify.apk
             ls -l ci-logs
             exit 0
 
@@ -97,6 +115,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f ci-logs-trigger.txt
           git add -f ci-logs
           git diff --cached --quiet && { echo "no logs"; exit 0; }
           git commit -m "ci: emulator logcat [skip ci]"

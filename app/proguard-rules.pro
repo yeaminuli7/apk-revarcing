@@ -20,8 +20,31 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# ML Kit on-device translation. Needed only if minify is turned on later.
--keep class com.google.mlkit.nl.translate.** { *; }
+# ---------------------------------------------------------------------------
+# ML Kit — R8 MUST NOT touch any of this.
+#
+# ML Kit resolves its own dependency graph by CLASS OBJECT (Firebase Components),
+# and the class names are baked into generated component descriptors. With R8
+# repackaging/renaming them the lookup fails, which used to crash the app before
+# the activity was even created:
+#
+#   Unable to get provider com.google.mlkit.common.internal.MlKitInitProvider:
+#   Unsatisfied dependency for component Component<[class ...zzae]>{...}: class bj1
+#
+# So keep every ML Kit / GMS-MLKit / Firebase-Components class, interface and
+# package name (no renaming, no repackaging, no removal).
+# ---------------------------------------------------------------------------
+-keep class com.google.mlkit.** { *; }
+-keep interface com.google.mlkit.** { *; }
+-keep class com.google.android.gms.internal.mlkit_** { *; }
+-keep interface com.google.android.gms.internal.mlkit_** { *; }
+-keep class com.google.firebase.components.** { *; }
+-keep interface com.google.firebase.components.** { *; }
+-keep class com.google.firebase.** { *; }
+-keeppackagenames com.google.mlkit.**,com.google.android.gms.internal.mlkit_**,com.google.firebase.**
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.firebase.**
 
 # ---------------------------------------------------------------------------
 # R8 (minify) rules — enabled in release builds from BalaSpeak 2.0
