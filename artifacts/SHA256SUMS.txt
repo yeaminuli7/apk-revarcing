@@ -1,1 +1,1 @@
-9e9e3dc4242b96b443181ee43e03db06a3fc6b2771bd49353cb5fd83505b916b  staging/BalaSpeak-1.0.1-release-universal.apk
+57591191a7fa493a8a817c068bfac297ab66dee75a36fcc3197d1c9751cf55f2  staging/BalaSpeak-1.0.1-release-universal.apk
