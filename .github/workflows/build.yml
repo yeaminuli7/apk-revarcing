@@ -75,11 +75,16 @@ jobs:
           set -e
           f=app/build/outputs/apk/release/app-release.apk
           echo "--- $f ---"
-          if unzip -l "$f" | grep -qE 'META-INF/[^/]+\\.(SF|RSA|EC)'; then
-            echo "v1 (JAR) signature present"
-          else
-            echo "no v1 signature"; exit 1
-          fi
+          python3 - "$f" <<'PYEOF'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          meta = [n for n in names if n.startswith("META-INF/")]
+          v1 = [n for n in meta if n.endswith((".SF", ".RSA", ".EC", ".DSA"))]
+          print("META-INF entries:", meta)
+          if not any(n.endswith(".SF") for n in v1):
+              sys.exit("no v1 (JAR) signature in the APK")
+          print("v1 (JAR) signature present:", v1)
+          PYEOF
           keytool -printcert -jarfile "$f" | grep -E 'Owner|Valid|SHA256:' | head -4 || true
 
       - name: Collect APK
@@ -98,6 +103,19 @@ jobs:
           path: staging/*
           if-no-files-found: error
           compression-level: 0
+
+      - name: Publish APK into the branch (artifacts/)
+        run: |
+          set -e
+          mkdir -p artifacts
+          cp staging/*.apk staging/SHA256SUMS.txt artifacts/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "ci: BalaSpeak 1.0.1 release APK [skip ci]"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Publish APK to GitHub Release
         continue-on-error: true
