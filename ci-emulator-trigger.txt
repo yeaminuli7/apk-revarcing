@@ -9,3 +9,4 @@ run 2026-12-25T10:18:00Z
 2026-12-25T16:26:47Z emulator verify v1.0.5 get started tap
 2026-12-25T16:40:00Z emulator verify v1.0.5 settings top
 2026-12-25T16:56:50Z emulator verify v1.0.5 settings top v2
+2026-12-25T17:10:51Z emulator verify v1.0.5 settings top v3

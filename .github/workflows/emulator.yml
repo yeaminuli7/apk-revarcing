@@ -109,9 +109,11 @@ jobs:
             adb exec-out screencap -p > ci-logs/screen-after-welcome.png 2>&1 || true
             adb shell input tap 290 48 >> ci-logs/emulator.txt 2>&1 || true
             sleep 5 || true
-            adb shell input swipe 160 200 160 500 300 >> ci-logs/emulator.txt 2>&1 || true
             sleep 2 || true
             adb exec-out screencap -p > ci-logs/screen-settings.png 2>&1 || true
+            adb shell input swipe 160 200 160 500 300 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 2 || true
+            adb exec-out screencap -p > ci-logs/screen-settings-top.png 2>&1 || true
             adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
             adb exec-out screencap -p > ci-logs/screen-scroll-1.png 2>&1 || true

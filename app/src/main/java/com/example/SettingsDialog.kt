@@ -106,14 +106,13 @@ fun SettingsModalDialog(
                 val settingsScroll = rememberScrollState()
                 val focusManager = LocalFocusManager.current
                 LaunchedEffect(Unit) {
-                    focusManager.clearFocus(force = true)
-                    settingsScroll.scrollTo(0)
-                    kotlinx.coroutines.delay(120)
-                    focusManager.clearFocus(force = true)
-                    settingsScroll.scrollTo(0)
-                    kotlinx.coroutines.delay(400)
-                    focusManager.clearFocus(force = true)
-                    settingsScroll.scrollTo(0)
+                    // Hold the top for a moment: the sheet's first layout can still be
+                    // pushed downwards by focus/measure passes on some devices.
+                    repeat(10) {
+                        focusManager.clearFocus(force = true)
+                        settingsScroll.scrollTo(0)
+                        kotlinx.coroutines.delay(150)
+                    }
                 }
                 Column(
                     modifier = Modifier
