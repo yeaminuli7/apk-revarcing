@@ -41,6 +41,8 @@ import com.example.ui.FilePickerMode
 import com.example.ui.InAppFileExplorerDialog
 import com.example.ui.TurboPerformanceProfile
 import com.example.util.ApiKeyHelp
+import com.example.util.AppText
+import com.example.util.uiText
 import java.util.Locale
 
 /**
@@ -71,6 +73,7 @@ fun SettingsModalDialog(
     val translationConcurrency by viewModel.translationConcurrency.collectAsStateWithLifecycle()
     val hardwareAcceleration by viewModel.hardwareAcceleration.collectAsStateWithLifecycle()
     val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
+    val uiLanguage by viewModel.uiLanguage.collectAsStateWithLifecycle()
     val voices by viewModel.friendlyVoicesList.collectAsStateWithLifecycle()
     val selectedVoice by viewModel.globalSelectedVoice.collectAsStateWithLifecycle()
 
@@ -105,14 +108,72 @@ fun SettingsModalDialog(
                 ) {
 
                     // ---------------------------------------------------------------
-                    // Appearance
+                    // Interface language
                     // ---------------------------------------------------------------
                     Column {
-                        SectionHeader(Icons.Rounded.Palette, "Appearance", "theme & files")
+                        SectionHeader(Icons.Rounded.Language, uiText("sec_language"), "interface")
                         SettingsGroup {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
-                                    "Theme",
+                                    uiText("language"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    uiText("language_sub"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AppText.languages.chunked(2).forEach { row ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        row.forEach { lang ->
+                                            ChoiceChip(
+                                                label = lang.nativeName,
+                                                icon = null,
+                                                selected = uiLanguage == lang.code,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("ui_lang_${lang.code}"),
+                                                onClick = { viewModel.setUiLanguage(lang.code) }
+                                            )
+                                        }
+                                        if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            RowDivider()
+                            SettingsRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                title = "Show the welcome screen again",
+                                subtitle = "Brings back the first-run introduction and language picker",
+                                trailing = {
+                                    TextButton(onClick = { viewModel.replayOnboarding() }) {
+                                        Text(
+                                            uiText("open"),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    // ---------------------------------------------------------------
+                    // Appearance
+                    // ---------------------------------------------------------------
+                    Column {
+                        SectionHeader(Icons.Rounded.Palette, uiText("sec_appearance"), "theme & files")
+                        SettingsGroup {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    uiText("row_theme"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -136,8 +197,8 @@ fun SettingsModalDialog(
                             RowDivider()
                             SettingsSwitchRow(
                                 icon = Icons.Rounded.Visibility,
-                                title = "Show hidden files",
-                                subtitle = "Dot-files appear in the video and folder pickers",
+                                title = uiText("row_hidden"),
+                                subtitle = uiText("row_hidden_sub"),
                                 checked = showHiddenFiles,
                                 onCheckedChange = { viewModel.setShowHiddenFiles(it) }
                             )
@@ -148,23 +209,23 @@ fun SettingsModalDialog(
                     // Engine & timing
                     // ---------------------------------------------------------------
                     Column {
-                        SectionHeader(Icons.Rounded.Bolt, "Engine & timing")
+                        SectionHeader(Icons.Rounded.Bolt, uiText("sec_engine"))
                         SettingsGroup {
                             SettingsSwitchRow(
                                 icon = Icons.Outlined.PowerOff,
-                                title = "Background engine",
-                                subtitle = "Keep dubbing alive while the app is in the background",
+                                title = uiText("row_bg"),
+                                subtitle = uiText("row_bg_sub"),
                                 checked = backgroundProcessing,
                                 onCheckedChange = { viewModel.setBackgroundProcessing(it) }
                             )
                             RowDivider()
                             SettingsSwitchRow(
                                 icon = Icons.Rounded.Speed,
-                                title = "Auto-adjust speed",
+                                title = uiText("row_auto"),
                                 subtitle = if (autoFitEnabled) {
-                                    "ON — long lines are sped up to stay inside their subtitle"
+                                    uiText("row_auto_on")
                                 } else {
-                                    "OFF — every line keeps its natural pace"
+                                    uiText("row_auto_off")
                                 },
                                 checked = autoFitEnabled,
                                 onCheckedChange = { viewModel.setAutoFitDuration(it) },
@@ -173,8 +234,8 @@ fun SettingsModalDialog(
                             RowDivider()
                             SettingsSwitchRow(
                                 icon = Icons.Rounded.Movie,
-                                title = "Hardware acceleration",
-                                subtitle = "Use the device audio codec while mixing (turn off for software)",
+                                title = uiText("row_hw"),
+                                subtitle = uiText("row_hw_sub"),
                                 checked = hardwareAcceleration,
                                 onCheckedChange = { viewModel.setHardwareAcceleration(it) }
                             )
@@ -185,7 +246,7 @@ fun SettingsModalDialog(
                     // Performance
                     // ---------------------------------------------------------------
                     Column {
-                        SectionHeader(Icons.Outlined.Tune, "Performance", "profiles & threads")
+                        SectionHeader(Icons.Outlined.Tune, uiText("sec_performance"), "profiles & threads")
                         SettingsGroup {
                             TurboPerformanceProfile.values().forEachIndexed { index, profile ->
                                 if (index > 0) RowDivider()
@@ -279,12 +340,12 @@ fun SettingsModalDialog(
                     // Storage
                     // ---------------------------------------------------------------
                     Column {
-                        SectionHeader(Icons.Rounded.FolderOpen, "Storage", "where files land")
+                        SectionHeader(Icons.Rounded.FolderOpen, uiText("sec_storage"), "where files land")
                         SettingsGroup {
                             SettingsRow(
                                 icon = Icons.Rounded.Folder,
-                                title = "Output folder",
-                                subtitle = customOutputPath ?: "Default — Downloads/BalaSpeak",
+                                title = uiText("row_output"),
+                                subtitle = customOutputPath ?: uiText("row_output_default"),
                                 trailing = {
                                     OutlinedButton(
                                         onClick = { showFolderPicker = true },
@@ -292,21 +353,21 @@ fun SettingsModalDialog(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                                         modifier = Modifier.height(30.dp)
                                     ) {
-                                        Text("Change", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(uiText("change"), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             )
                             RowDivider()
                             SettingsRow(
                                 icon = Icons.Rounded.Restore,
-                                title = "Reset folder",
-                                subtitle = "Go back to the default Downloads folder",
+                                title = uiText("row_reset"),
+                                subtitle = uiText("row_reset_sub"),
                                 trailing = {
                                     TextButton(
                                         onClick = { viewModel.setCustomOutputPath(null) },
                                         contentPadding = PaddingValues(horizontal = 8.dp)
                                     ) {
-                                        Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(uiText("reset"), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             )
@@ -317,7 +378,7 @@ fun SettingsModalDialog(
                     // AI keys
                     // ---------------------------------------------------------------
                     Column {
-                        SectionHeader(Icons.Rounded.Key, "AI keys", "free tiers")
+                        SectionHeader(Icons.Rounded.Key, uiText("sec_keys"), "free tiers")
                         SettingsGroup {
                             val effectiveKeys = viewModel.getEffectiveApiKeys()
                             SettingsRow(
@@ -404,15 +465,15 @@ fun SettingsModalDialog(
                     // Voice
                     // ---------------------------------------------------------------
                     Column {
-                        SectionHeader(Icons.Rounded.RecordVoiceOver, "Voice", "phone TTS")
+                        SectionHeader(Icons.Rounded.RecordVoiceOver, uiText("sec_voice"), "phone TTS")
                         SettingsGroup {
                             SettingsRow(
                                 icon = Icons.Rounded.VolumeUp,
-                                title = "Test the current voice",
+                                title = uiText("row_test_voice"),
                                 subtitle = if (voices.isEmpty()) {
                                     "No voice found on this phone yet — install one below"
                                 } else {
-                                    "Plays a short sample so you know it really works"
+                                    uiText("row_test_voice_sub")
                                 },
                                 trailing = {
                                     Button(
@@ -436,13 +497,13 @@ fun SettingsModalDialog(
                                             .height(30.dp)
                                             .testTag("test_voice_button")
                                     ) {
-                                        Text("Play", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(uiText("play"), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             )
                             RowDivider()
                             SliderBlock(
-                                title = "Fine-tune pitch",
+                                title = uiText("row_pitch"),
                                 valueText = String.format(Locale.US, "%.2fx", globalPitch),
                                 value = globalPitch,
                                 range = 0.5f..2.0f,
@@ -451,8 +512,8 @@ fun SettingsModalDialog(
                             RowDivider()
                             SettingsRow(
                                 icon = Icons.Outlined.RecordVoiceOver,
-                                title = "Phone voice settings",
-                                subtitle = "Install or update Google Speech Services voices",
+                                title = uiText("row_voice_settings"),
+                                subtitle = uiText("row_voice_settings_sub"),
                                 trailing = {
                                     OutlinedButton(
                                         onClick = { VoiceCast.openVoiceSettings(context) },
@@ -460,7 +521,7 @@ fun SettingsModalDialog(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                                         modifier = Modifier.height(30.dp)
                                     ) {
-                                        Text("Open", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(uiText("open"), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             )
@@ -510,7 +571,7 @@ fun SettingsModalDialog(
                             .testTag("settings_done_button"),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Done", fontWeight = FontWeight.Bold)
+                        Text(uiText("done"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -559,12 +620,12 @@ private fun SettingsSheetHeader(onDismiss: () -> Unit) {
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "Settings",
+                uiText("settings"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Appearance, engine, keys & files",
+                uiText("settings_sub"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -100,7 +100,8 @@ object SystemTts {
             displayName = "📱 $label · ${shortName(voice)}",
             languageGroup = label,
             locale = locale,
-            sampleText = sampleFor(locale),
+            // Previews say the same thing in every language: "This is my voice for BalaSpeak".
+            sampleText = VoiceSamples.line(locale.language),
             isSystemVoice = true,
             systemVoice = voice,
             rolePitch = 1f,

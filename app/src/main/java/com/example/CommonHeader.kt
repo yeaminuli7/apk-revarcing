@@ -51,6 +51,7 @@ import com.example.ui.VideoTranscribeScreen
 import com.example.ui.MediaTaskHistoryDialog
 import com.example.ui.theme.BalaSpeakTheme
 import com.example.util.SubtitleTranslator
+import com.example.util.uiText
 import com.example.util.LanguageOption
 import com.example.util.SubtitleEntry
 import com.example.ui.InAppFileExplorerDialog
@@ -119,7 +120,7 @@ fun CompactTopHeader(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "AI Video Dubbing & Translation",
+                            text = uiText("tagline"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -203,7 +204,7 @@ fun CompactTopHeader(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "Video Dubber",
+                                uiText("tab_dub"),
                                 fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = 13.sp
                             )
@@ -224,7 +225,7 @@ fun CompactTopHeader(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "Dubber V2",
+                                uiText("tab_v2"),
                                 fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = 13.sp
                             )
@@ -245,7 +246,7 @@ fun CompactTopHeader(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "Translator",
+                                uiText("tab_tr"),
                                 fontWeight = if (selectedTabIndex == 2) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = 13.sp
                             )
@@ -266,7 +267,7 @@ fun CompactTopHeader(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "AI Transcriber",
+                                uiText("tab_tx"),
                                 fontWeight = if (selectedTabIndex == 3) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = 13.sp
                             )

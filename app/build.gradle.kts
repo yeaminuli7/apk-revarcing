@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.balaspeak.ytwqzn"
     minSdk = 23   // Android 6.0 — androidx.core 1.18 / Compose 1.10 refuse to go lower
     targetSdk = 36
-    versionCode = 103
-    versionName = "1.0.4"
+    versionCode = 104
+    versionName = "1.0.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -71,6 +71,9 @@ android {
 
   buildTypes {
     release {
+      // Shipped build: never debuggable, no debug logging (see proguard-rules.pro),
+      // no debug tooling in the APK.
+      isDebuggable = false
       isCrunchPngs = false
       isMinifyEnabled = !project.hasProperty("noMinify")
       isShrinkResources = !project.hasProperty("noMinify") && !project.hasProperty("noShrink")

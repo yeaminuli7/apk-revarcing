@@ -196,8 +196,7 @@ class TextToSpeechManager(private val context: Context) {
         }
         // Saved "cast:" id from an older build: render it with the phone's own voice.
         val lang = VoiceCast.langOfVoiceId(voice.id)
-        val sample = lang?.let { PersonaSpec.sampleText(it, VoiceCast.roleOfVoiceId(voice.id) ?: PersonaSpec.YOUNG_MALE) }
-            ?: voice.sampleText.ifBlank { "Hello, this is BalaSpeak." }
+        val sample = VoiceSamples.line(lang ?: "en")
         speakViaSystem(voice.id, sample, lang, speed, pitch)
     }
 
@@ -205,9 +204,8 @@ class TextToSpeechManager(private val context: Context) {
         stopVoicePreview()
         _previewingVoiceId.value = langCode
         val sysId = pickSystemVoiceId(langCode, null)
-        val sample = SystemTts.voicesFlow.value.firstOrNull { it.id == sysId }?.sampleText
-            ?: "Hello, this is the voice that is already installed on my phone."
-        SystemTts.speak(context, sysId, sample, speed, pitch, langCode)
+        // Same sentence as every other preview, in this language.
+        SystemTts.speak(context, sysId, VoiceSamples.line(langCode), speed, pitch, langCode)
     }
 
     fun previewBlock(text: String, voiceName: String?, speed: Float, pitch: Float) {

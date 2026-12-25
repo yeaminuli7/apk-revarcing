@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,7 @@ import com.example.ui.DubberV2Screen
 import com.example.ui.VideoTranscribeScreen
 import com.example.ui.MediaTaskHistoryDialog
 import com.example.ui.theme.BalaSpeakTheme
+import com.example.util.LocalUiLanguage
 import com.example.util.SubtitleTranslator
 import com.example.util.LanguageOption
 import com.example.util.SubtitleEntry
@@ -72,7 +74,13 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
+            val uiLanguage by viewModel.uiLanguage.collectAsStateWithLifecycle()
+            val onboardingDone by viewModel.onboardingDone.collectAsStateWithLifecycle()
+
             BalaSpeakTheme(darkTheme = isDark) {
+                // Every screen reads its labels through this, so changing the
+                // language in Settings re-renders the whole app at once.
+                CompositionLocalProvider(LocalUiLanguage provides uiLanguage) {
                 var showSettingsDialog by remember { mutableStateOf(false) }
                 var selectedTabIndex by remember { mutableIntStateOf(0) } // 0 Dubber, 1 Dubber V2, 2 Translator, 3 Transcriber
 
@@ -121,7 +129,17 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { showSettingsDialog = false }
                             )
                         }
+
+                        // First install: a short welcome sheet with the language
+                        // picker (English is the default).
+                        if (!onboardingDone) {
+                            WelcomeDialog(
+                                viewModel = viewModel,
+                                onDismiss = { showSettingsDialog = false }
+                            )
+                        }
                     }
+                }
                 }
             }
         }

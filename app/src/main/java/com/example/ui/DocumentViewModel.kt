@@ -121,6 +121,14 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     private val _themeMode = MutableStateFlow(prefs.getString("pref_theme_mode", "system") ?: "system")
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
+    // Interface language (English by default, changeable in Settings → Language)
+    private val _uiLanguage = MutableStateFlow(prefs.getString("pref_ui_language", "en") ?: "en")
+    val uiLanguage: StateFlow<String> = _uiLanguage.asStateFlow()
+
+    // First run shows the welcome sheet exactly once.
+    private val _onboardingDone = MutableStateFlow(prefs.getBoolean("pref_onboarding_done", false))
+    val onboardingDone: StateFlow<Boolean> = _onboardingDone.asStateFlow()
+
     private val _performanceProfile = MutableStateFlow(
         try {
             TurboPerformanceProfile.valueOf(prefs.getString("pref_perf_profile", TurboPerformanceProfile.BEAST_MODE.name) ?: TurboPerformanceProfile.BEAST_MODE.name)
@@ -550,6 +558,22 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     fun setThemeMode(mode: String) {
         _themeMode.value = mode
         prefs.edit().putString("pref_theme_mode", mode).apply()
+    }
+
+    fun setUiLanguage(code: String) {
+        _uiLanguage.value = code
+        prefs.edit().putString("pref_ui_language", code).apply()
+    }
+
+    fun completeOnboarding() {
+        _onboardingDone.value = true
+        prefs.edit().putBoolean("pref_onboarding_done", true).apply()
+    }
+
+    /** Settings → "Show the welcome screen again". */
+    fun replayOnboarding() {
+        _onboardingDone.value = false
+        prefs.edit().putBoolean("pref_onboarding_done", false).apply()
     }
 
     fun setPerformanceProfile(profile: TurboPerformanceProfile) {

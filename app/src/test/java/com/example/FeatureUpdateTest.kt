@@ -6,11 +6,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.AppDatabase
 import com.example.data.MediaTaskHistory
 import com.example.ui.DocumentViewModel
+import com.example.util.AppText
 import com.example.util.SubtitleTranslator
+import com.example.tts.VoiceSamples
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +55,46 @@ class FeatureUpdateTest {
         assertEquals(sourceBeforeSwap, viewModel.offlineTargetLang.value.code)
         // and the swap is persisted too
         assertEquals("hi", vm().offlineSourceLang.value.code)
+    }
+
+    @Test
+    fun uiLanguageSwitchesAndPersists() {
+        val viewModel = vm()
+        assertEquals("en", viewModel.uiLanguage.value)      // English is the default
+        assertEquals("Settings", AppText.text("en", "settings"))
+
+        viewModel.setUiLanguage("bn")
+        assertEquals("bn", viewModel.uiLanguage.value)
+        assertEquals("সেটিংস", AppText.text("bn", "settings"))
+        assertEquals("bn", vm().uiLanguage.value)           // persisted
+
+        // An unknown key falls back to the key itself instead of showing blank.
+        assertEquals("no_such_key", AppText.text("bn", "no_such_key"))
+    }
+
+    @Test
+    fun welcomeShowsOnceAndCanBeReplayed() {
+        val viewModel = vm()
+        assertFalse(viewModel.onboardingDone.value)
+        viewModel.completeOnboarding()
+        assertTrue(viewModel.onboardingDone.value)
+        assertTrue(vm().onboardingDone.value)               // not shown again
+
+        viewModel.replayOnboarding()
+        assertFalse(viewModel.onboardingDone.value)
+        viewModel.completeOnboarding()
+    }
+
+    @Test
+    fun voicePreviewSaysBalaSpeakInItsOwnLanguage() {
+        // Every preview speaks "This is my voice for BalaSpeak" — never a random greeting.
+        assertTrue(VoiceSamples.line("en").contains("BalaSpeak"))
+        assertNotEquals(VoiceSamples.line("en"), VoiceSamples.line("bn"))
+        assertNotEquals(VoiceSamples.line("en"), VoiceSamples.line("hi"))
+        // Accents and unknown languages resolve safely.
+        assertEquals(VoiceSamples.line("en"), VoiceSamples.line("en-GB"))
+        assertEquals(VoiceSamples.line("en"), VoiceSamples.line("xx"))
+        assertEquals(VoiceSamples.line("en"), VoiceSamples.line(null))
     }
 
     @Test
