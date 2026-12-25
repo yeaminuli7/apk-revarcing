@@ -79,6 +79,8 @@ fun SettingsModalDialog(
     val selectedVoice by viewModel.globalSelectedVoice.collectAsStateWithLifecycle()
 
     var showFolderPicker by remember { mutableStateOf(false) }
+    // The key field stays collapsed until tapped (see the AI keys section).
+    var editingKeys by remember { mutableStateOf(false) }
     var tempKey by remember { mutableStateOf(geminiApiKey) }
     // Keep the field in sync when the stored key changes elsewhere.
     LaunchedEffect(geminiApiKey) { tempKey = geminiApiKey }
@@ -433,26 +435,59 @@ fun SettingsModalDialog(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
-                                OutlinedTextField(
-                                    value = tempKey,
-                                    onValueChange = {
-                                        tempKey = it
-                                        viewModel.setGeminiApiKey(it)
-                                    },
-                                    placeholder = {
-                                        Text(
-                                            "AIzaSy… (Gemini) or gsk_… (Groq)\nOne per line for a key pool",
-                                            fontSize = 11.sp
+
+                                // The field only exists after a tap. A focusable text field
+                                // that is present the moment the sheet opens makes Compose
+                                // scroll the whole list down to it — which is exactly why
+                                // Settings used to open at the bottom.
+                                if (!editingKeys) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { editingKeys = true }
+                                            .testTag("api_key_field"),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                                         )
-                                    },
-                                    minLines = 2,
-                                    maxLines = 5,
-                                    shape = RoundedCornerShape(10.dp),
-                                    trailingIcon = {
-                                        if (tempKey.isNotBlank()) {
+                                    ) {
+                                        Text(
+                                            if (tempKey.isBlank()) {
+                                                "Tap to paste your key — AIzaSy… (Gemini) or gsk_… (Groq), one per line"
+                                            } else {
+                                                "✓ Key saved — tap to edit"
+                                            },
+                                            fontSize = 11.sp,
+                                            color = if (tempKey.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                                            else MaterialTheme.colorScheme.primary,
+                                            fontWeight = if (tempKey.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)
+                                        )
+                                    }
+                                } else {
+                                    OutlinedTextField(
+                                        value = tempKey,
+                                        onValueChange = {
+                                            tempKey = it
+                                            viewModel.setGeminiApiKey(it)
+                                        },
+                                        placeholder = {
+                                            Text(
+                                                "AIzaSy… (Gemini) or gsk_… (Groq)\nOne per line for a key pool",
+                                                fontSize = 11.sp
+                                            )
+                                        },
+                                        minLines = 2,
+                                        maxLines = 5,
+                                        shape = RoundedCornerShape(10.dp),
+                                        trailingIcon = {
                                             IconButton(onClick = {
                                                 tempKey = ""
                                                 viewModel.setGeminiApiKey("")
+                                                editingKeys = false
                                             }) {
                                                 Icon(
                                                     Icons.Default.Clear,
@@ -460,12 +495,12 @@ fun SettingsModalDialog(
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("api_key_field")
-                                )
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("api_key_input")
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     "Keys stay on this phone: ${viewModel.apiKeyFile().absolutePath}",
