@@ -108,12 +108,17 @@ fun SettingsModalDialog(
                 val settingsScroll = rememberScrollState()
                 val focusManager = LocalFocusManager.current
                 LaunchedEffect(Unit) {
-                    // Hold the top for a moment: the sheet's first layout can still be
-                    // pushed downwards by focus/measure passes on some devices.
-                    repeat(10) {
-                        focusManager.clearFocus(force = true)
-                        settingsScroll.scrollTo(0)
-                        kotlinx.coroutines.delay(150)
+                    // Compose can restore focus inside the freshly opened window a few
+                    // frames late, which yanks the list to whatever is focused. Hold the
+                    // top for the first seconds, then let the user scroll freely.
+                    var held = 0L
+                    while (held < 3_000L) {
+                        if (settingsScroll.value != 0) {
+                            focusManager.clearFocus(force = true)
+                            settingsScroll.scrollTo(0)
+                        }
+                        kotlinx.coroutines.delay(16)
+                        held += 16
                     }
                 }
                 Column(
