@@ -104,7 +104,7 @@ jobs:
             adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1 || true
             adb exec-out screencap -p > ci-logs/screen-minified.png 2>&1 || true
             adb exec-out screencap -p > ci-logs/screen-welcome.png 2>&1 || true
-            adb shell input tap 160 600 >> ci-logs/emulator.txt 2>&1 || true
+            adb shell input tap 160 565 >> ci-logs/emulator.txt 2>&1 || true
             sleep 4 || true
             adb exec-out screencap -p > ci-logs/screen-after-welcome.png 2>&1 || true
             adb shell input tap 290 48 >> ci-logs/emulator.txt 2>&1 || true
