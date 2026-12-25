@@ -99,10 +99,18 @@ fun SettingsModalDialog(
 
                 SettingsSheetHeader(onDismiss = onDismiss)
 
+                // The sheet must always open at the top (the AI-key text field used
+                // to pull the list to the bottom on some devices).
+                val settingsScroll = rememberScrollState()
+                LaunchedEffect(Unit) {
+                    settingsScroll.scrollTo(0)
+                    kotlinx.coroutines.delay(300)
+                    settingsScroll.scrollTo(0)
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(settingsScroll)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
