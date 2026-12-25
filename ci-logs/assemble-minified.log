@@ -26,5 +26,5 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 4m 50s
+BUILD SUCCESSFUL in 4m 47s
 50 actionable tasks: 50 executed
