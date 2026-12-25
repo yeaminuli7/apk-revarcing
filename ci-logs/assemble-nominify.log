@@ -3,8 +3,8 @@
 > Task :app:dexBuilderRelease
 > Task :app:mergeReleaseArtProfile UP-TO-DATE
 > Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseGlobalSynthetics
+> Task :app:mergeReleaseAssets UP-TO-DATE
 > Task :app:compressReleaseAssets UP-TO-DATE
 > Task :app:extractReleaseVersionControlInfo UP-TO-DATE
 > Task :app:extractProguardFiles UP-TO-DATE
@@ -26,5 +26,5 @@
 > Task :app:createReleaseApkListingFileRedirect UP-TO-DATE
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 11s
+BUILD SUCCESSFUL in 1m 55s
 51 actionable tasks: 15 executed, 36 up-to-date
