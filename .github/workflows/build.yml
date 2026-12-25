@@ -4,6 +4,17 @@ on:
   workflow_dispatch:
   push:
     branches: [ "**" ]
+    # Only rebuild when something that can change the APK changes.
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'keystore/**'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: write
