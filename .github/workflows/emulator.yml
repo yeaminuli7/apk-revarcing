@@ -103,7 +103,7 @@ jobs:
             adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1 || true
             adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1 || true
             adb exec-out screencap -p > ci-logs/screen-minified.png 2>&1 || true
-            adb shell input tap 658 112 || true
+            adb shell input tap 290 48 || true
             sleep 5 || true
             adb exec-out screencap -p > ci-logs/screen-settings.png 2>&1 || true
             adb shell input swipe 360 1250 360 450 300 || true

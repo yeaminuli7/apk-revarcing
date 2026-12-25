@@ -1,3 +1,4 @@
 run 2026-12-25T10:18:00Z
 2026-12-25T10:35:19Z emulator verify v1.0.3 f806171
 2026-12-25T13:46:22Z emulator verify v1.0.4 settings screens
+2026-12-25T13:57:57Z emulator verify v1.0.4 gear+settings
