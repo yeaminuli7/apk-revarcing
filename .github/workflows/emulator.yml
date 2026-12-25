@@ -91,22 +91,30 @@ jobs:
             set +e
             mkdir -p ci-logs
             adb devices >> ci-logs/emulator.txt 2>&1
-            for v in minified nominify; do
-              echo "=================== $v ===================" >> ci-logs/emulator.txt
-              adb uninstall "$PKG" > /dev/null 2>&1
-              adb logcat -c > /dev/null 2>&1
-              echo "-- install:" >> ci-logs/emulator.txt
-              adb install -r "staging/$v.apk" >> ci-logs/emulator.txt 2>&1
-              echo "-- launch:" >> ci-logs/emulator.txt
-              adb shell am start -W -n "$PKG/$ACT" >> ci-logs/emulator.txt 2>&1
-              sleep 25
-              echo "-- pid after launch ($v):" >> ci-logs/emulator.txt
-              adb shell pidof "$PKG" >> ci-logs/emulator.txt 2>&1
-              adb shell dumpsys activity activities | grep -iE "balaspeak|mResumedActivity" | head -8 >> ci-logs/emulator.txt 2>&1
-              adb logcat -d -b crash > "ci-logs/crash-$v.txt" 2>&1
-              adb logcat -d | tail -c 300000 > "ci-logs/full-$v.txt" 2>&1
-              adb exec-out screencap -p > "ci-logs/screen-$v.png" 2>&1
-            done
+            echo '========== VARIANT A: minified (R8 + keep rules) ==========' >> ci-logs/emulator.txt
+            adb uninstall "$PKG" > /dev/null 2>&1
+            adb logcat -c > /dev/null 2>&1
+            adb install -r staging/minified.apk >> ci-logs/emulator.txt 2>&1
+            adb shell am start -W -n "$PKG/$ACT" >> ci-logs/emulator.txt 2>&1
+            sleep 25
+            echo '-- pid:' >> ci-logs/emulator.txt
+            adb shell pidof "$PKG" >> ci-logs/emulator.txt 2>&1
+            adb shell dumpsys activity activities | grep -iE "balaspeak|mResumedActivity" | head -8 >> ci-logs/emulator.txt 2>&1
+            adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1
+            adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1
+            adb exec-out screencap -p > ci-logs/screen-minified.png 2>&1
+            echo '========== VARIANT B: no R8 minification ==========' >> ci-logs/emulator.txt
+            adb uninstall "$PKG" > /dev/null 2>&1
+            adb logcat -c > /dev/null 2>&1
+            adb install -r staging/nominify.apk >> ci-logs/emulator.txt 2>&1
+            adb shell am start -W -n "$PKG/$ACT" >> ci-logs/emulator.txt 2>&1
+            sleep 25
+            echo '-- pid:' >> ci-logs/emulator.txt
+            adb shell pidof "$PKG" >> ci-logs/emulator.txt 2>&1
+            adb shell dumpsys activity activities | grep -iE "balaspeak|mResumedActivity" | head -8 >> ci-logs/emulator.txt 2>&1
+            adb logcat -d -b crash > ci-logs/crash-nominify.txt 2>&1
+            adb logcat -d | tail -c 300000 > ci-logs/full-nominify.txt 2>&1
+            adb exec-out screencap -p > ci-logs/screen-nominify.png 2>&1
             ls -l ci-logs
             exit 0
 
