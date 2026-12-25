@@ -1,6 +1,8 @@
 # BalaSpeak 1.0.4 — কী কী বদলেছে
 
-APK: `artifacts/BalaSpeak-1.0.4-release-universal.apk`
+APK: `artifacts/BalaSpeak-1.0.4-release-universal.apk` (30,042,882 বাইট)
+SHA-256: `527a9f68c60eaa180f1928b4459c2b3a77a97b6e504bf13ea221e36a38001cf9`
+Release: https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.0.4-slim
 স্ক্রিনশট (এমুলেটর): `ci-logs/screen-minified.png`, `ci-logs/screen-settings.png`, `ci-logs/screen-settings-keys.png`
 
 ## ১. ডাবিং আর "হুট করে আটকে" থাকবে না
