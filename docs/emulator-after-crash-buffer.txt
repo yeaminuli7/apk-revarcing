@@ -1,0 +1,2 @@
+adb logcat -d -b crash  →  EMPTY (0 bytes) after launching BalaSpeak 1.0.2 on the emulator.
+Before the fix this buffer held the MlKitInitProvider FATAL exception (see CRASH-FIX.md).
