@@ -71,6 +71,8 @@ fun SettingsModalDialog(
     val translationConcurrency by viewModel.translationConcurrency.collectAsStateWithLifecycle()
     val hardwareAcceleration by viewModel.hardwareAcceleration.collectAsStateWithLifecycle()
     val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
+    val voices by viewModel.friendlyVoicesList.collectAsStateWithLifecycle()
+    val selectedVoice by viewModel.globalSelectedVoice.collectAsStateWithLifecycle()
 
     var showFolderPicker by remember { mutableStateOf(false) }
     var tempKey by remember { mutableStateOf(geminiApiKey) }
@@ -404,6 +406,41 @@ fun SettingsModalDialog(
                     Column {
                         SectionHeader(Icons.Rounded.RecordVoiceOver, "Voice", "phone TTS")
                         SettingsGroup {
+                            SettingsRow(
+                                icon = Icons.Rounded.VolumeUp,
+                                title = "Test the current voice",
+                                subtitle = if (voices.isEmpty()) {
+                                    "No voice found on this phone yet — install one below"
+                                } else {
+                                    "Plays a short sample so you know it really works"
+                                },
+                                trailing = {
+                                    Button(
+                                        onClick = {
+                                            val chosen = voices.firstOrNull { it.id == selectedVoice }
+                                                ?: voices.firstOrNull()
+                                            if (chosen != null) {
+                                                viewModel.previewVoice(chosen)
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    "Install a voice in Google Speech Services first",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        },
+                                        enabled = voices.isNotEmpty(),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                                        modifier = Modifier
+                                            .height(30.dp)
+                                            .testTag("test_voice_button")
+                                    ) {
+                                        Text("Play", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            )
+                            RowDivider()
                             SliderBlock(
                                 title = "Fine-tune pitch",
                                 valueText = String.format(Locale.US, "%.2fx", globalPitch),
