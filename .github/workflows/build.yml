@@ -1,0 +1,130 @@
+name: Build BalaSpeak APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "**" ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Release APK from the cleaned source (BalaSpeak 1.0.1).
+  # Every voice comes from the phone's own TTS engine — nothing is downloaded
+  # or bundled. Signed with the committed stable key, R8-minified, uploaded as
+  # a build artifact and attached to the v1.0.1-slim release.
+  # ---------------------------------------------------------------------------
+  build:
+    name: Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        run: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "platform-tools" || true
+          "$SM" "platforms;android-36.1" || "$SM" "platforms;android-36" || true
+          "$SM" "build-tools;36.0.0" || true
+
+      - name: Prepare signing key
+        run: |
+          set -e
+          if [ -f keystore/balaspeak-release.p12 ]; then
+            echo "using committed release keystore (stable signature)"
+            echo "STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$(cat keystore/password.txt)" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
+          else
+            echo "committed keystore missing — generating a throwaway key"
+            keytool -genkeypair -v \
+              -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
+              -storepass balaspeak2026 -keypass balaspeak2026 \
+              -alias upload -keyalg RSA -keysize 2048 -validity 10950 \
+              -dname "CN=BalaSpeak, OU=Mobile, O=BalaSpeak, L=Dhaka, C=BD"
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_TYPE=JKS" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=balaspeak2026" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release APK (R8, minified)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache --stacktrace assembleRelease
+
+      - name: Verify signatures (v1 + certificate)
+        run: |
+          set -e
+          f=app/build/outputs/apk/release/app-release.apk
+          echo "--- $f ---"
+          if unzip -l "$f" | grep -qE 'META-INF/[^/]+\\.(SF|RSA|EC)'; then
+            echo "v1 (JAR) signature present"
+          else
+            echo "no v1 signature"; exit 1
+          fi
+          keytool -printcert -jarfile "$f" | grep -E 'Owner|Valid|SHA256:' | head -4 || true
+
+      - name: Collect APK
+        run: |
+          set -e
+          mkdir -p staging
+          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-1.0.1-release-universal.apk
+          ls -lh staging
+          sha256sum staging/*.apk | tee staging/SHA256SUMS.txt
+          echo "APK_SIZE=$(du -h staging/*.apk | cut -f1)" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BalaSpeak-1.0.1-apk
+          path: staging/*
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish APK to GitHub Release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=v1.0.1-slim
+          NOTES=/tmp/notes-slim.md
+          {
+            echo "BalaSpeak 1.0.1 — release build from the cleaned source."
+            echo
+            echo "Every voice comes from the phone's own speech engine (Google Speech"
+            echo "Services / Samsung TTS / …): nothing is downloaded, nothing is bundled."
+            echo
+            echo "- \`BalaSpeak-1.0.1-release-universal.apk\` — R8-minified, signed with the"
+            echo "  stable release key (size ${{ env.APK_SIZE }})."
+            echo "- \`SHA256SUMS.txt\` — checksum of the APK."
+            echo
+            echo "**If installation fails:** uninstall any older BalaSpeak build first"
+            echo "(previous versions may use a different signing key), then install again."
+            echo "On Android 6/7 the installer needs the v1 signature - it is included."
+          } > "$NOTES"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" staging/*.apk staging/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" staging/*.apk staging/SHA256SUMS.txt \
+              --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
+          fi
