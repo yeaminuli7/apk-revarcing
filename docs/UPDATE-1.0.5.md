@@ -1,7 +1,7 @@
 # BalaSpeak 1.0.5 — কী কী বদলেছে
 
-APK: `artifacts/BalaSpeak-1.0.5-release-universal.apk` (30,065,864 বাইট)
-SHA-256: `119401d249a91d98e08dffe564a60eb6d38b879bdd0715d5246f4044be26ad1a`
+APK: `artifacts/BalaSpeak-1.0.5-release-universal.apk` (30,066,948 বাইট)
+SHA-256: `91670556ebfa567e7c3a9661d2d0546779b2f208761e31ab0f9423c6fbc42b1a`
 Release: https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.0.5-slim
 
 স্ক্রিনশট: `docs/1.0.5-welcome.png` (প্রথম রান), `docs/1.0.5-settings-language.png`
@@ -60,6 +60,12 @@ Español, Français, Bahasa Indonesia — ট্যাপ করলেই পু
 
 | কী | ফলাফল |
 |---|---|
-| Build run `51811826295` | সফল — unit tests (৫টি টেস্ট, নতুন ৩টি) + R8 release + সাইন + রিলিজ |
-| Emulator run `51812866032` | সফল — ইনস্টল `Success`, COLD লঞ্চ `Status: ok`, crash buffer ০ বাইট |
+| Build run `51823304137` | সফল — unit tests (৫টি টেস্ট, নতুন ৩টি) + R8 release + সাইন + রিলিজ |
+| Emulator run `51823304128` | সফল — ইনস্টল `Success`, COLD লঞ্চ `Status: ok`, crash buffer ০ বাইট |
 | স্ক্রিনশট | ওয়েলকাম শিট + ভাষা পিকার এমুলেটরে ঠিকভাবে রেন্ডার হয়েছে |
+
+## জানা ছোট ব্যাপার
+
+এমুলেটরের ছোট স্ক্রিনে (320×640) সেটিংস শিট খোলার সময় তালিকাটা নিচের দিকে (AI keys / Voice)
+থেকে শুরু হয় — স্ক্রল করে উপরে গেলে ভাষা/থিম সেকশন ঠিকই পাওয়া যায়, কোনো ফাংশন আটকায় না।
+পরের রাউন্ডে এটা ঠিক করার জন্য স্ক্রল পজিশনটা আরও শক্তভাবে ধরে রাখব।
