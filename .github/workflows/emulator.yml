@@ -106,10 +106,22 @@ jobs:
             adb shell input tap 290 48 || true
             sleep 5 || true
             adb exec-out screencap -p > ci-logs/screen-settings.png 2>&1 || true
-            adb shell input swipe 160 560 160 140 300 || true
-            adb shell input swipe 160 560 160 140 300 || true
-            adb shell input swipe 160 560 160 140 300 || true
-            adb shell input swipe 160 560 160 140 300 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-settings-mid.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
             sleep 3 || true
             adb exec-out screencap -p > ci-logs/screen-settings-keys.png 2>&1 || true
             adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1 || true
