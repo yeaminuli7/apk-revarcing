@@ -1,3 +1,7 @@
 List of devices attached
 emulator-5554	device
 
+List of devices attached
+emulator-5554	device
+
+========== VARIANT A: minified (R8 + keep rules) ==========
