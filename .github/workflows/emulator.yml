@@ -90,32 +90,32 @@ jobs:
           script: |
             set +e
             mkdir -p ci-logs
-            adb devices >> ci-logs/emulator.txt 2>&1
-            echo '========== VARIANT A: minified (R8 + keep rules) ==========' >> ci-logs/emulator.txt
-            adb uninstall "$PKG" > /dev/null 2>&1
-            adb logcat -c > /dev/null 2>&1
-            adb install -r staging/minified.apk >> ci-logs/emulator.txt 2>&1
-            adb shell am start -W -n "$PKG/$ACT" >> ci-logs/emulator.txt 2>&1
-            sleep 25
-            echo '-- pid:' >> ci-logs/emulator.txt
-            adb shell pidof "$PKG" >> ci-logs/emulator.txt 2>&1
-            adb shell dumpsys activity activities | grep -iE "balaspeak|mResumedActivity" | head -8 >> ci-logs/emulator.txt 2>&1
-            adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1
-            adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1
-            adb exec-out screencap -p > ci-logs/screen-minified.png 2>&1
-            echo '========== VARIANT B: no R8 minification ==========' >> ci-logs/emulator.txt
-            adb uninstall "$PKG" > /dev/null 2>&1
-            adb logcat -c > /dev/null 2>&1
-            adb install -r staging/nominify.apk >> ci-logs/emulator.txt 2>&1
-            adb shell am start -W -n "$PKG/$ACT" >> ci-logs/emulator.txt 2>&1
-            sleep 25
-            echo '-- pid:' >> ci-logs/emulator.txt
-            adb shell pidof "$PKG" >> ci-logs/emulator.txt 2>&1
-            adb shell dumpsys activity activities | grep -iE "balaspeak|mResumedActivity" | head -8 >> ci-logs/emulator.txt 2>&1
-            adb logcat -d -b crash > ci-logs/crash-nominify.txt 2>&1
-            adb logcat -d | tail -c 300000 > ci-logs/full-nominify.txt 2>&1
-            adb exec-out screencap -p > ci-logs/screen-nominify.png 2>&1
-            ls -l ci-logs
+            adb devices >> ci-logs/emulator.txt 2>&1 || true
+            echo '========== VARIANT: minified ==========' >> ci-logs/emulator.txt || true
+            adb uninstall com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb logcat -c || true
+            adb install -r staging/minified.apk >> ci-logs/emulator.txt 2>&1 || true
+            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity >> ci-logs/emulator.txt 2>&1 || true
+            sleep 25 || true
+            echo '-- pid:' >> ci-logs/emulator.txt || true
+            adb shell pidof com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb shell dumpsys activity activities | grep -iE 'balaspeak|mResumedActivity' | head -8 >> ci-logs/emulator.txt 2>&1 || true
+            adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1 || true
+            adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1 || true
+            adb exec-out screencap -p > ci-logs/screen-minified.png 2>&1 || true
+            echo '========== VARIANT: nominify ==========' >> ci-logs/emulator.txt || true
+            adb uninstall com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb logcat -c || true
+            adb install -r staging/nominify.apk >> ci-logs/emulator.txt 2>&1 || true
+            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity >> ci-logs/emulator.txt 2>&1 || true
+            sleep 25 || true
+            echo '-- pid:' >> ci-logs/emulator.txt || true
+            adb shell pidof com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb shell dumpsys activity activities | grep -iE 'balaspeak|mResumedActivity' | head -8 >> ci-logs/emulator.txt 2>&1 || true
+            adb logcat -d -b crash > ci-logs/crash-nominify.txt 2>&1 || true
+            adb logcat -d | tail -c 300000 > ci-logs/full-nominify.txt 2>&1 || true
+            adb exec-out screencap -p > ci-logs/screen-nominify.png 2>&1 || true
+            ls -l ci-logs || true
             exit 0
 
       - name: Commit results to the branch
