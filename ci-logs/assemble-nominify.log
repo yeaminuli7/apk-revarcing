@@ -26,5 +26,5 @@
 > Task :app:createReleaseApkListingFileRedirect UP-TO-DATE
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 2m 10s
+BUILD SUCCESSFUL in 1m 45s
 51 actionable tasks: 15 executed, 36 up-to-date
