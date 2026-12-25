@@ -6,6 +6,9 @@ name: Diagnostics (tests + logs to branch)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'ci-logs-trigger.txt'
 
 permissions:
   contents: write
