@@ -397,7 +397,10 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     val standaloneTargetLang: StateFlow<LanguageOption> = _standaloneTargetLang.asStateFlow()
 
     private val _offlineSourceLang = MutableStateFlow(
-        SubtitleTranslator.supportedLanguages.first { it.code == "en" }
+        SubtitleTranslator.supportedLanguages.firstOrNull {
+            it.code.equals(prefs.getString("pref_offline_source_lang", "en"), ignoreCase = true)
+        } ?: (SubtitleTranslator.supportedLanguages.firstOrNull { it.code == "en" }
+            ?: SubtitleTranslator.supportedLanguages.first())
     )
     val offlineSourceLang: StateFlow<LanguageOption> = _offlineSourceLang.asStateFlow()
 
@@ -2350,7 +2353,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                     targetLanguage = _transcribeTargetLang.value,
                     parallelChunks = _workerThreads.value.coerceIn(1, 4),
                     translationConcurrency = _translationConcurrency.value,
-                    onProgress = { chunkProg ->
+                    onProgress = progress@{ chunkProg ->
                         _transcribeCurrentChunk.value = chunkProg.currentChunk
                         _transcribeTotalChunks.value = chunkProg.totalChunks
                         _transcribeProgress.value = chunkProg.progressFraction
@@ -2368,7 +2371,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                             _transcribedSrtContent.value = currentSrt
 
                             // Immediately persist intermediate subtitles in Room so user never loses progress!
-                            if (suppressHistorySaves) return@onProgress
+                            if (suppressHistorySaves) return@progress
                             val activeId = _currentActiveHistoryTaskId.value ?: 0L
                             val inProgressTask = MediaTaskHistory(
                                 id = activeId,
@@ -2567,8 +2570,10 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         if (wasActive) {
             _currentActiveHistoryTaskId.value = null
             suppressHistorySaves = true
+            // Only forget the resume pointer when the deleted row *is* that row,
+            // otherwise deleting any old task would break "restore last session".
+            prefs.edit().remove("pref_last_active_task_id").apply()
         }
-        prefs.edit().remove("pref_last_active_task_id").apply()
         viewModelScope.launch(Dispatchers.IO) {
             var removed = 0
             try {

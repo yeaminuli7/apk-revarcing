@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,9 +46,12 @@ class FeatureUpdateTest {
 
         // swap source <-> target
         viewModel.setOfflineTargetLang(lang("hi"))
+        val sourceBeforeSwap = viewModel.offlineSourceLang.value.code
         viewModel.swapOfflineLanguages()
         assertEquals("hi", viewModel.offlineSourceLang.value.code)
-        assertEquals("bn", viewModel.offlineTargetLang.value.code)
+        assertEquals(sourceBeforeSwap, viewModel.offlineTargetLang.value.code)
+        // and the swap is persisted too
+        assertEquals("hi", vm().offlineSourceLang.value.code)
     }
 
     @Test
@@ -78,7 +82,7 @@ class FeatureUpdateTest {
         viewModel.deleteHistoryTask(second)
         Thread.sleep(1_500)                                  // delete runs on Dispatchers.IO
 
-        assertEquals(null, dao.getTaskById(second))
+        assertNull(dao.getTaskById(second))
         assertNotNull(dao.getTaskById(first))
         assertEquals(1, dao.deleteTaskById(first))            // row count is reported
         dao.clearAll()
