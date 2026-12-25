@@ -6,10 +6,10 @@
 
 | ফাইল | আকার | SHA-256 |
 |---|---|---|
-| `artifacts/BalaSpeak-1.0.1-release-universal.apk` | 29 MB | `fa6963298d3b72d827b5fc6ee39f101eeb20afa46b62946105ddc07e9b34c055` |
+| `artifacts/BalaSpeak-1.0.1-release-universal.apk` | 29 MB (প্রতি বিল্ডে hash বদলায় — `artifacts/SHA256SUMS.txt` দেখুন) | `7fbeb40a7ced9cc69a2f16fdb3651f7afba28c3be4784607576eb65cc91deacf` |
 
 - GitHub Release (সরাসরি ডাউনলোড): https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.0.1-slim
-- Actions run: https://github.com/yeaminuli7/apk-revarcing/actions/runs/51698816406
+- Actions run: https://github.com/yeaminuli7/apk-revarcing/actions/runs/51699508878
 
 ## APK-তে যা আছে (যাচাই করা)
 
