@@ -1,0 +1,26 @@
+--------- beginning of crash
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: FATAL EXCEPTION: main
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: Process: com.aistudio.balaspeak.ytwqzn, PID: 3009
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: java.lang.RuntimeException: Unable to get provider com.google.mlkit.common.internal.MlKitInitProvider: x40: Unsatisfied dependency for component Component<[class com.google.mlkit.nl.translate.internal.zzae]>{0, type=0, deps=[Dependency{anInterface=class bj1, type=required, injection=direct}, Dependency{anInterface=class com.google.mlkit.nl.translate.internal.zzq, type=required, injection=direct}, Dependency{anInterface=class android.content.Context, type=required, injection=direct}]}: class bj1
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread.installProvider(ActivityThread.java:7519)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread.installContentProviders(ActivityThread.java:7025)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread.handleBindApplication(ActivityThread.java:6796)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread.-$$Nest$mhandleBindApplication(Unknown Source:0)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2133)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:288)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:7924)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:548)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:936)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: Caused by: x40: Unsatisfied dependency for component Component<[class com.google.mlkit.nl.translate.internal.zzae]>{0, type=0, deps=[Dependency{anInterface=class bj1, type=required, injection=direct}, Dependency{anInterface=class com.google.mlkit.nl.translate.internal.zzq, type=required, injection=direct}, Dependency{anInterface=class android.content.Context, type=required, injection=direct}]}: class bj1
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at fv.i(SourceFile:157)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at fv.<init>(SourceFile:257)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at yi1.d(SourceFile:86)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at com.google.mlkit.common.internal.MlKitInitProvider.onCreate(SourceFile:14)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.content.ContentProvider.attachInfo(ContentProvider.java:2451)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.content.ContentProvider.attachInfo(ContentProvider.java:2421)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at com.google.mlkit.common.internal.MlKitInitProvider.attachInfo(SourceFile:16)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	at android.app.ActivityThread.installProvider(ActivityThread.java:7514)
+12-25 06:05:10.390  3009  3009 E AndroidRuntime: 	... 11 more
