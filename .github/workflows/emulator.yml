@@ -106,9 +106,10 @@ jobs:
             adb shell input tap 290 48 || true
             sleep 5 || true
             adb exec-out screencap -p > ci-logs/screen-settings.png 2>&1 || true
-            adb shell input swipe 360 1250 360 450 300 || true
-            adb shell input swipe 360 1250 360 450 300 || true
-            adb shell input swipe 360 1250 360 450 300 || true
+            adb shell input swipe 160 560 160 140 300 || true
+            adb shell input swipe 160 560 160 140 300 || true
+            adb shell input swipe 160 560 160 140 300 || true
+            adb shell input swipe 160 560 160 140 300 || true
             sleep 3 || true
             adb exec-out screencap -p > ci-logs/screen-settings-keys.png 2>&1 || true
             adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1 || true
