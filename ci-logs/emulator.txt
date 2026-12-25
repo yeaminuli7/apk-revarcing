@@ -178,3 +178,48 @@ Complete
       Intent { flg=0x10000000 cmp=com.aistudio.balaspeak.ytwqzn/com.example.MainActivity }
       rootOfTask=true task=Task{243b1f0 #10 type=standard A=10175:com.aistudio.balaspeak.ytwqzn}
       taskAffinity=10175:com.aistudio.balaspeak.ytwqzn
+List of devices attached
+emulator-5554	device
+
+========== VARIANT: minified ==========
+Failure [DELETE_FAILED_INTERNAL_ERROR]
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.aistudio.balaspeak.ytwqzn/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aistudio.balaspeak.ytwqzn/com.example.MainActivity
+TotalTime: 2169
+WaitTime: 2194
+Complete
+-- pid:
+2916
+  * Task{884c8fc #9 type=standard A=10174:com.aistudio.balaspeak.ytwqzn U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{69b03e7 u0 com.aistudio.balaspeak.ytwqzn/com.example.MainActivity} t9}
+    * Hist  #0: ActivityRecord{69b03e7 u0 com.aistudio.balaspeak.ytwqzn/com.example.MainActivity} t9}
+      packageName=com.aistudio.balaspeak.ytwqzn processName=com.aistudio.balaspeak.ytwqzn
+      app=ProcessRecord{9e413f4 2916:com.aistudio.balaspeak.ytwqzn/u0a174}
+      Intent { flg=0x10000000 cmp=com.aistudio.balaspeak.ytwqzn/com.example.MainActivity }
+      rootOfTask=true task=Task{884c8fc #9 type=standard A=10174:com.aistudio.balaspeak.ytwqzn}
+      taskAffinity=10174:com.aistudio.balaspeak.ytwqzn
+========== VARIANT: nominify ==========
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.aistudio.balaspeak.ytwqzn/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aistudio.balaspeak.ytwqzn/com.example.MainActivity
+TotalTime: 1758
+WaitTime: 1772
+Complete
+-- pid:
+6555
+  * Task{6ffd948 #10 type=standard A=10175:com.aistudio.balaspeak.ytwqzn U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{b118506 u0 com.aistudio.balaspeak.ytwqzn/com.example.MainActivity} t10}
+    * Hist  #0: ActivityRecord{b118506 u0 com.aistudio.balaspeak.ytwqzn/com.example.MainActivity} t10}
+      packageName=com.aistudio.balaspeak.ytwqzn processName=com.aistudio.balaspeak.ytwqzn
+      app=ProcessRecord{2115d9c 6555:com.aistudio.balaspeak.ytwqzn/u0a175}
+      Intent { flg=0x10000000 cmp=com.aistudio.balaspeak.ytwqzn/com.example.MainActivity }
+      rootOfTask=true task=Task{6ffd948 #10 type=standard A=10175:com.aistudio.balaspeak.ytwqzn}
+      taskAffinity=10175:com.aistudio.balaspeak.ytwqzn
