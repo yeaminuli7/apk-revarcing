@@ -30,6 +30,13 @@ object SystemTts {
     private var started = false
     private val counter = AtomicInteger(0)
 
+    /**
+     * Consecutive synthesises that produced no audio at all. A device engine that
+     * stops answering (no onDone, no onError — common with network voices when the
+     * phone is offline) would otherwise hang the dubbing queue forever.
+     */
+    private val failureStreak = AtomicInteger(0)
+
     private val _voices = MutableStateFlow<List<FriendlyVoice>>(emptyList())
     /** Every installed voice of the device's TTS engine, ready for the picker. */
     val voicesFlow: StateFlow<List<FriendlyVoice>> = _voices.asStateFlow()
@@ -118,6 +125,37 @@ object SystemTts {
     fun isSystemVoiceId(voiceId: String?): Boolean =
         voiceId != null && voiceId.startsWith("sys:")
 
+    /** How long a single line may take before we assume the engine went silent. */
+    private fun budgetFor(text: String): Long =
+        (12_000L + text.length * 120L).coerceIn(20_000L, 90_000L)
+
+    fun failureStreak(): Int = failureStreak.get()
+
+    fun resetFailureStreak() {
+        failureStreak.set(0)
+    }
+
+    /** Throws the engine away and boots a fresh one — recovers a wedged engine. */
+    @Synchronized
+    fun restart(context: Context) {
+        Log.w(TAG, "restarting the device TTS engine after repeated silence")
+        try { engine?.stop() } catch (_: Throwable) {
+        }
+        try { engine?.shutdown() } catch (_: Throwable) {
+        }
+        engine = null
+        initResult = null
+        started = false
+        failureStreak.set(0)
+        _voices.value = emptyList()
+        ensureStarted(context)
+    }
+
+    /** Restart only when the engine has missed several lines in a row. */
+    fun restartIfWedged(context: Context) {
+        if (failureStreak.get() >= 3) restart(context)
+    }
+
     private suspend fun awaitEngine(): TextToSpeech? {
         val deferred = initResult ?: return engine
         if (!deferred.isCompleted) withTimeoutOrNull(6000) { deferred.await() }
@@ -181,39 +219,62 @@ object SystemTts {
             awaitEngine()
         } catch (t: Throwable) {
             null
-        } ?: return false
-        applyVoice(tts, voiceId)
-        if (voiceId == null && langCode != null) {
-            try { tts.setLanguage(VoiceCast.localeFor(langCode)) } catch (t: Throwable) { /* engine default */ }
+        } ?: run {
+            failureStreak.incrementAndGet()
+            return false
         }
         val utteranceId = "sys-synth-${counter.incrementAndGet()}"
         outFile.parentFile?.mkdirs()
         outFile.delete()
-        return try {
-            tts.setSpeechRate(speed.coerceIn(0.4f, 2.0f))
-            tts.setPitch(pitch.coerceIn(0.5f, 2.0f))
-            val ok = suspendCancellableCoroutine<Boolean> { cont ->
-                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) = Unit
-                    override fun onDone(id: String?) {
-                        if (id == utteranceId && cont.isActive) cont.resume(true)
-                    }
 
-                    override fun onError(id: String?) {
-                        if (cont.isActive) cont.resume(false)
-                    }
+        // Hard per-line deadline: an engine that never answers must not freeze the
+        // dubbing queue (this is what made long jobs stop at e.g. 220/250 cards).
+        val rendered = withTimeoutOrNull(budgetFor(text)) {
+            try {
+                applyVoice(tts, voiceId)
+                if (voiceId == null && langCode != null) {
+                    try { tts.setLanguage(VoiceCast.localeFor(langCode)) } catch (t: Throwable) { /* engine default */ }
+                }
+                tts.setSpeechRate(speed.coerceIn(0.4f, 2.0f))
+                tts.setPitch(pitch.coerceIn(0.5f, 2.0f))
+                suspendCancellableCoroutine<Boolean> { cont ->
+                    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) = Unit
+                        override fun onDone(id: String?) {
+                            if (id == utteranceId && cont.isActive) cont.resume(true)
+                        }
 
-                    override fun onError(id: String?, errorCode: Int) {
-                        if (cont.isActive) cont.resume(false)
+                        override fun onError(id: String?) {
+                            if (cont.isActive) cont.resume(false)
+                        }
+
+                        override fun onError(id: String?, errorCode: Int) {
+                            if (cont.isActive) cont.resume(false)
+                        }
+                    })
+                    // Timed out or cancelled: drop whatever the engine still queued.
+                    cont.invokeOnCancellation {
+                        try { tts.stop() } catch (_: Throwable) {
+                        }
                     }
-                })
-                val queued = tts.synthesizeToFile(text, null, outFile, utteranceId)
-                if (queued != TextToSpeech.SUCCESS && cont.isActive) cont.resume(false)
+                    val queued = tts.synthesizeToFile(text, null, outFile, utteranceId)
+                    if (queued != TextToSpeech.SUCCESS && cont.isActive) cont.resume(false)
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "synthesizeToWav failed: ${t.message}")
+                false
             }
-            ok && outFile.exists() && outFile.length() > 44
-        } catch (t: Throwable) {
-            Log.w(TAG, "synthesizeToWav failed: ${t.message}")
-            false
         }
+
+        val ok = rendered == true && outFile.exists() && outFile.length() > 44
+        if (ok) {
+            failureStreak.set(0)
+        } else {
+            failureStreak.incrementAndGet()
+            try { tts.stop() } catch (_: Throwable) {
+            }
+            outFile.delete()
+        }
+        return ok
     }
 }

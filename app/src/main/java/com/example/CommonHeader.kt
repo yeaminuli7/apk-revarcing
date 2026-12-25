@@ -156,18 +156,24 @@ fun CompactTopHeader(
                         }
                     }
 
-                    IconButton(
+                    // Gear instead of the old hamburger — the menu opened the
+                    // settings sheet anyway, so the icon now says what it does.
+                    Surface(
                         onClick = onOpenSettings,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                         modifier = Modifier
                             .size(36.dp)
-                            .testTag("hamburger_settings_button")
+                            .testTag("settings_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Menu,
-                            contentDescription = "Studio Settings & Performance",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Settings",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }

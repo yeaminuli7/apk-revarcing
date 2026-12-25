@@ -57,6 +57,7 @@ import com.example.ui.OfflineTranslateCard
 import com.example.ui.FilePickerMode
 import androidx.compose.ui.window.DialogProperties
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 
@@ -1032,6 +1033,34 @@ fun BatchDubItemCard(
                                 color = MaterialTheme.colorScheme.secondary,
                                 fontWeight = FontWeight.SemiBold
                             )
+                        }
+
+                        // The progress fields stop changing when the phone's voice
+                        // engine goes silent, so say it out loud instead of leaving
+                        // the user staring at a number that never moves.
+                        var noUpdateFor20s by remember(item.id) { mutableStateOf(false) }
+                        LaunchedEffect(item.id, item.progressPercent, item.progressText, item.stage) {
+                            noUpdateFor20s = false
+                            delay(20_000)
+                            noUpdateFor20s = true
+                        }
+                        if (noUpdateFor20s) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    "No update for 20s — the voice engine looks stuck. It will skip this task or press Stop.",
+                                    fontSize = 9.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
 

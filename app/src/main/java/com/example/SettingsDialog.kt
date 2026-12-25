@@ -1,27 +1,19 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class
+)
 package com.example
 
-import android.content.Intent
-import android.net.Uri
-import android.os.Bundle
-import android.provider.Settings
 import android.widget.Toast
-import java.util.Locale
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
-import androidx.compose.foundation.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
@@ -31,46 +23,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ui.DocumentViewModel
-import com.example.ui.BatchDubItem
-import com.example.ui.DubberV2Screen
-import com.example.ui.VideoTranscribeScreen
-import com.example.ui.MediaTaskHistoryDialog
-import com.example.ui.theme.BalaSpeakTheme
-import com.example.util.SubtitleTranslator
-import com.example.util.LanguageOption
-import com.example.util.SubtitleEntry
-import com.example.ui.InAppFileExplorerDialog
-import com.example.ui.OfflineTranslateCard
-import com.example.ui.FilePickerMode
 import androidx.compose.ui.window.DialogProperties
-import java.io.File
-import kotlinx.coroutines.flow.collectLatest
-
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.tts.VoiceCast
+import com.example.ui.DocumentViewModel
+import com.example.ui.FilePickerMode
+import com.example.ui.InAppFileExplorerDialog
+import com.example.ui.TurboPerformanceProfile
+import com.example.util.ApiKeyHelp
+import java.util.Locale
 
 /**
- * Settings modal dialog (split from MainActivity.kt)
+ * Settings sheet — grouped rows instead of one long column of boxes.
+ *
+ * Every section is a single card made of rows: an icon, a title, a one-line
+ * explanation and one control on the right. Colours come from the app theme, so
+ * dark and light mode both stay consistent.
  */
-
-
 @Composable
 fun SettingsModalDialog(
     viewModel: DocumentViewModel,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val showHiddenFiles by viewModel.showHiddenFiles.collectAsStateWithLifecycle()
     val backgroundProcessing by viewModel.backgroundProcessing.collectAsStateWithLifecycle()
@@ -78,719 +64,417 @@ fun SettingsModalDialog(
 
     val globalPitch by viewModel.globalPitch.collectAsStateWithLifecycle()
     val autoFitEnabled by viewModel.autoFitDuration.collectAsStateWithLifecycle()
-    
+
     val performanceProfile by viewModel.performanceProfile.collectAsStateWithLifecycle()
     val workerThreads by viewModel.workerThreads.collectAsStateWithLifecycle()
     val ramBufferSizeKb by viewModel.ramBufferSizeKb.collectAsStateWithLifecycle()
     val translationConcurrency by viewModel.translationConcurrency.collectAsStateWithLifecycle()
     val hardwareAcceleration by viewModel.hardwareAcceleration.collectAsStateWithLifecycle()
+    val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
 
     var showFolderPicker by remember { mutableStateOf(false) }
+    var tempKey by remember { mutableStateOf(geminiApiKey) }
+    // Keep the field in sync when the stored key changes elsewhere.
+    LaunchedEffect(geminiApiKey) { tempKey = geminiApiKey }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.98f)
-                .fillMaxHeight(0.92f),
-            shape = RoundedCornerShape(20.dp),
+                .fillMaxHeight(0.94f),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            tonalElevation = 6.dp
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = CircleShape,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Rounded.Settings,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                "Settings & Engine Controls",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Dark Mode, Performance & Storage",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
-                    }
-                }
+            Column(modifier = Modifier.fillMaxSize()) {
 
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Spacer(modifier = Modifier.height(10.dp))
+                SettingsSheetHeader(onDismiss = onDismiss)
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 1. App Theme / Dark Mode Setting
+
+                    // ---------------------------------------------------------------
+                    // Appearance
+                    // ---------------------------------------------------------------
                     Column {
-                        Text(
-                            "App Appearance (Theme)",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                Triple("system", "System", Icons.Rounded.BrightnessAuto),
-                                Triple("dark", "Dark Mode", Icons.Rounded.DarkMode),
-                                Triple("light", "Light Mode", Icons.Rounded.LightMode)
-                            ).forEach { (mode, label, icon) ->
-                                val isSelected = themeMode == mode
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { viewModel.setThemeMode(mode) },
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        SectionHeader(Icons.Rounded.Palette, "Appearance", "theme & files")
+                        SettingsGroup {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    "Theme",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        Triple("system", "System", Icons.Rounded.BrightnessAuto),
+                                        Triple("dark", "Dark", Icons.Rounded.DarkMode),
+                                        Triple("light", "Light", Icons.Rounded.LightMode)
+                                    ).forEach { (mode, label, icon) ->
+                                        ChoiceChip(
+                                            label = label,
+                                            icon = icon,
+                                            selected = themeMode == mode,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { viewModel.setThemeMode(mode) }
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-
-                    // 1.5 Show Hidden Files Switch
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Show Hidden Files",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "Display system & hidden files in the explorer.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
+                            RowDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.Visibility,
+                                title = "Show hidden files",
+                                subtitle = "Dot-files appear in the video and folder pickers",
                                 checked = showHiddenFiles,
                                 onCheckedChange = { viewModel.setShowHiddenFiles(it) }
                             )
                         }
                     }
 
-                    // 2. Background Processing Service Switch
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Background Processing Engine",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "Keeps dubbing, translation, and transcription running while the app is minimized. Android can still stop the job if the app is force-closed.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
+                    // ---------------------------------------------------------------
+                    // Engine & timing
+                    // ---------------------------------------------------------------
+                    Column {
+                        SectionHeader(Icons.Rounded.Bolt, "Engine & timing")
+                        SettingsGroup {
+                            SettingsSwitchRow(
+                                icon = Icons.Outlined.PowerOff,
+                                title = "Background engine",
+                                subtitle = "Keep dubbing alive while the app is in the background",
                                 checked = backgroundProcessing,
                                 onCheckedChange = { viewModel.setBackgroundProcessing(it) }
                             )
-                        }
-                    }
-
-                    // 3. Custom Output Directory
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                "Output Video Save Folder",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                if (customOutputPath != null) customOutputPath!! else "Default: Downloads/BalaSpeak",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { showFolderPicker = true },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Change Folder", fontSize = 11.sp)
-                                }
-
-                                if (customOutputPath != null) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.setCustomOutputPath(null) },
-                                        shape = RoundedCornerShape(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(34.dp)
-                                    ) {
-                                        Text("Reset to Downloads", fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 4. Gemini AI API Key Setting
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        "AI Key Pool (Multi-Key & Multi-Provider)",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                val effectiveKeys = viewModel.getEffectiveApiKeys()
-                                Surface(
-                                    color = if (effectiveKeys.isNotEmpty()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text(
-                                        text = if (effectiveKeys.isNotEmpty()) "${effectiveKeys.size} Key(s) Active" else "No Keys",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (effectiveKeys.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                "If rec/api.xml has your own keys, those are used. If that file is empty, paste keys here. File: ${viewModel.apiKeyFile().absolutePath}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val currentKeys = viewModel.getEffectiveApiKeys()
-                            if (currentKeys.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    val hasGemini = currentKeys.any { !it.startsWith("gsk_") }
-                                    val hasGroq = currentKeys.any { it.startsWith("gsk_") }
-                                    if (hasGemini) {
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Text(
-                                                "Google Gemini",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    if (hasGroq) {
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Text(
-                                                "Groq Whisper Large v3",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            val geminiApiKey by viewModel.geminiApiKey.collectAsStateWithLifecycle()
-                            var tempKey by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
-                            OutlinedTextField(
-                                value = tempKey,
-                                onValueChange = {
-                                    tempKey = it
-                                    viewModel.setGeminiApiKey(it)
+                            RowDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.Speed,
+                                title = "Auto-adjust speed",
+                                subtitle = if (autoFitEnabled) {
+                                    "ON — long lines are sped up to stay inside their subtitle"
+                                } else {
+                                    "OFF — every line keeps its natural pace"
                                 },
-                                placeholder = { Text("Paste multiple keys here (AIzaSy..., gsk_...)\nSeparated by commas or newlines") },
-                                minLines = 2,
-                                maxLines = 4,
-                                singleLine = false,
-                                trailingIcon = {
-                                    if (tempKey.isNotBlank()) {
-                                        IconButton(onClick = {
-                                            tempKey = ""
-                                            viewModel.setGeminiApiKey("")
-                                        }) {
-                                            Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp)
+                                checked = autoFitEnabled,
+                                onCheckedChange = { viewModel.setAutoFitDuration(it) },
+                                tag = "settings_auto_adjust_switch"
                             )
-                        }
-                    }
-
-                    // Hardware Live Telemetry Card
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "⚡ System Hardware Telemetry",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text(
-                                        "TURBO ACTIVE",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        fontSize = 9.sp
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    modifier = Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                ) {
-                                    Column(modifier = Modifier.padding(8.dp)) {
-                                        Text("CPU Processors", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("${viewModel.detectedCpuCores} Multi-Cores", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Surface(
-                                    modifier = Modifier.weight(1f),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                ) {
-                                    Column(modifier = Modifier.padding(8.dp)) {
-                                        Text("Max RAM Heap", style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("${viewModel.detectedMaxMemoryMb} MB", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Section: Power & CPU Performance Profile
-                    Text(
-                        "Processor Power & Performance Profile",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    com.example.ui.TurboPerformanceProfile.values().forEach { profile ->
-                        val isSelected = performanceProfile == profile
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { viewModel.setPerformanceProfile(profile) },
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                            border = BorderStroke(
-                                1.5.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            ),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            profile.title,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Surface(
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = RoundedCornerShape(4.dp)
-                                        ) {
-                                            Text(
-                                                profile.cpuTarget,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        profile.description,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (isSelected) {
-                                    Icon(
-                                        Icons.Default.CheckCircle,
-                                        contentDescription = "Active",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Multi-Core CPU Worker Threads Slider
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                "Dedicated Multi-Core Worker Threads",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    "$workerThreads Threads",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Slider(
-                            value = workerThreads.toFloat(),
-                            onValueChange = { viewModel.setWorkerThreads(it.toInt()) },
-                            valueRange = 1f..16f,
-                            steps = 14
-                        )
-                        Text(
-                            "Transcription uses up to 4 of these at once, so API keys are not rate-limited.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    // Online Subtitle Translation Parallel Network Streams Slider
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                "Online Translation Concurrency Streams",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    "$translationConcurrency Parallel Streams",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Slider(
-                            value = translationConcurrency.toFloat(),
-                            onValueChange = { viewModel.setTranslationConcurrency(it.toInt()) },
-                            valueRange = 1f..16f,
-                            steps = 14
-                        )
-                    }
-
-                    // High-Speed RAM Buffer Cache Allocation
-                    Column {
-                        Text(
-                            "Mix Cache Preset",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "A safe slice of this preset is used while mixing audio (64 KB to 1 MB). The full number is not allocated, so long videos do not run out of memory.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(
-                                16384 to "16 MB",
-                                65536 to "64 MB",
-                                131072 to "128 MB",
-                                262144 to "256 MB",
-                                524288 to "512 MB"
-                            ).forEach { (sizeKb, label) ->
-                                val isSelected = ramBufferSizeKb == sizeKb
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { viewModel.setRamBufferSizeKb(sizeKb) },
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(vertical = 8.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Hardware MediaCodec Acceleration Switch
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "GPU & Hardware MediaCodec Acceleration",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "Prefers the device hardware audio codec while mixing. Turn off to use a software codec when the device has one.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
+                            RowDivider()
+                            SettingsSwitchRow(
+                                icon = Icons.Rounded.Movie,
+                                title = "Hardware acceleration",
+                                subtitle = "Use the device audio codec while mixing (turn off for software)",
                                 checked = hardwareAcceleration,
                                 onCheckedChange = { viewModel.setHardwareAcceleration(it) }
                             )
                         }
                     }
 
-                    // Subtitle Synchrony & Timing Info
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Speed,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Auto-Adjust Speed",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                    // ---------------------------------------------------------------
+                    // Performance
+                    // ---------------------------------------------------------------
+                    Column {
+                        SectionHeader(Icons.Outlined.Tune, "Performance", "profiles & threads")
+                        SettingsGroup {
+                            TurboPerformanceProfile.values().forEachIndexed { index, profile ->
+                                if (index > 0) RowDivider()
+                                ProfileRow(
+                                    profile = profile,
+                                    selected = performanceProfile == profile,
+                                    onClick = { viewModel.setPerformanceProfile(profile) }
                                 )
+                            }
+                            RowDivider()
+                            SliderBlock(
+                                title = "Worker threads",
+                                valueText = "$workerThreads",
+                                value = workerThreads.toFloat(),
+                                range = 1f..16f,
+                                steps = 14,
+                                hint = "Transcription uses up to 4 at once so API keys are not rate-limited",
+                                onChange = { viewModel.setWorkerThreads(it.toInt()) }
+                            )
+                            RowDivider()
+                            SliderBlock(
+                                title = "Translation streams",
+                                valueText = "$translationConcurrency",
+                                value = translationConcurrency.toFloat(),
+                                range = 1f..16f,
+                                steps = 14,
+                                hint = "Parallel online translation requests",
+                                onChange = { viewModel.setTranslationConcurrency(it.toInt()) }
+                            )
+                            RowDivider()
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Mix cache preset",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Pill(text = "${ramBufferSizeKb / 1024} MB")
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(
+                                        16384 to "16",
+                                        65536 to "64",
+                                        131072 to "128",
+                                        262144 to "256",
+                                        524288 to "512"
+                                    ).forEach { (sizeKb, label) ->
+                                        ChoiceChip(
+                                            label = label,
+                                            icon = null,
+                                            selected = ramBufferSizeKb == sizeKb,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { viewModel.setRamBufferSizeKb(sizeKb) }
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    if (autoFitEnabled) {
-                                        "ON — a line that is longer than its subtitle is sped up so it stays in sync."
-                                    } else {
-                                        "OFF — every line keeps its natural pace and may run past its subtitle."
-                                    },
+                                    "Only a safe slice (64 KB – 1 MB) is really allocated while mixing, so long videos cannot run out of memory.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
-                                checked = autoFitEnabled,
-                                onCheckedChange = { viewModel.setAutoFitDuration(it) },
-                                modifier = Modifier.testTag("settings_auto_adjust_switch")
+                            RowDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TelemetryTile(
+                                    label = "CPU cores",
+                                    value = "${viewModel.detectedCpuCores}",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TelemetryTile(
+                                    label = "Max heap",
+                                    value = "${viewModel.detectedMaxMemoryMb} MB",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    // ---------------------------------------------------------------
+                    // Storage
+                    // ---------------------------------------------------------------
+                    Column {
+                        SectionHeader(Icons.Rounded.FolderOpen, "Storage", "where files land")
+                        SettingsGroup {
+                            SettingsRow(
+                                icon = Icons.Rounded.Folder,
+                                title = "Output folder",
+                                subtitle = customOutputPath ?: "Default — Downloads/BalaSpeak",
+                                trailing = {
+                                    OutlinedButton(
+                                        onClick = { showFolderPicker = true },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Text("Change", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            )
+                            RowDivider()
+                            SettingsRow(
+                                icon = Icons.Rounded.Restore,
+                                title = "Reset folder",
+                                subtitle = "Go back to the default Downloads folder",
+                                trailing = {
+                                    TextButton(
+                                        onClick = { viewModel.setCustomOutputPath(null) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    ) {
+                                        Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
                             )
                         }
                     }
 
-                    // Global Voice Pitch Slider
+                    // ---------------------------------------------------------------
+                    // AI keys
+                    // ---------------------------------------------------------------
                     Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Fine-tune pitch", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                            Text(String.format(Locale.US, "%.2fx", globalPitch), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        SectionHeader(Icons.Rounded.Key, "AI keys", "free tiers")
+                        SettingsGroup {
+                            val effectiveKeys = viewModel.getEffectiveApiKeys()
+                            SettingsRow(
+                                icon = Icons.Rounded.Security,
+                                title = "Key status",
+                                subtitle = if (effectiveKeys.isEmpty()) {
+                                    "No key yet — transcription and online translation need one"
+                                } else {
+                                    "Active keys: ${effectiveKeys.size}"
+                                },
+                                trailing = {
+                                    Pill(
+                                        text = if (effectiveKeys.isEmpty()) "EMPTY" else "${effectiveKeys.size} OK",
+                                        color = if (effectiveKeys.isEmpty()) MaterialTheme.colorScheme.error
+                                        else MaterialTheme.colorScheme.primary,
+                                        container = if (effectiveKeys.isEmpty()) MaterialTheme.colorScheme.errorContainer
+                                        else MaterialTheme.colorScheme.primaryContainer
+                                    )
+                                }
+                            )
+                            RowDivider()
+
+                            // Free-key providers: tap → real browser → login → copy →
+                            // paste below. Nothing to configure inside the app.
+                            ApiKeyHelp.providers.forEachIndexed { index, provider ->
+                                if (index > 0) RowDivider()
+                                ProviderKeyRow(
+                                    viewModel = viewModel,
+                                    provider = provider
+                                )
+                            }
+                            RowDivider()
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    "Paste your key(s)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedTextField(
+                                    value = tempKey,
+                                    onValueChange = {
+                                        tempKey = it
+                                        viewModel.setGeminiApiKey(it)
+                                    },
+                                    placeholder = {
+                                        Text(
+                                            "AIzaSy… (Gemini) or gsk_… (Groq)\nOne per line for a key pool",
+                                            fontSize = 11.sp
+                                        )
+                                    },
+                                    minLines = 2,
+                                    maxLines = 5,
+                                    shape = RoundedCornerShape(10.dp),
+                                    trailingIcon = {
+                                        if (tempKey.isNotBlank()) {
+                                            IconButton(onClick = {
+                                                tempKey = ""
+                                                viewModel.setGeminiApiKey("")
+                                            }) {
+                                                Icon(
+                                                    Icons.Default.Clear,
+                                                    contentDescription = "Clear keys",
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("api_key_field")
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    "Keys stay on this phone: ${viewModel.apiKeyFile().absolutePath}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Slider(
-                            value = globalPitch,
-                            onValueChange = { viewModel.setGlobalPitch(it) },
-                            valueRange = 0.5f..2.0f
-                        )
                     }
 
-                    // Voices come from the phone's own TTS engine — nothing to
-                    // download or configure here.
+                    // ---------------------------------------------------------------
+                    // Voice
+                    // ---------------------------------------------------------------
+                    Column {
+                        SectionHeader(Icons.Rounded.RecordVoiceOver, "Voice", "phone TTS")
+                        SettingsGroup {
+                            SliderBlock(
+                                title = "Fine-tune pitch",
+                                valueText = String.format(Locale.US, "%.2fx", globalPitch),
+                                value = globalPitch,
+                                range = 0.5f..2.0f,
+                                onChange = { viewModel.setGlobalPitch(it) }
+                            )
+                            RowDivider()
+                            SettingsRow(
+                                icon = Icons.Outlined.RecordVoiceOver,
+                                title = "Phone voice settings",
+                                subtitle = "Install or update Google Speech Services voices",
+                                trailing = {
+                                    OutlinedButton(
+                                        onClick = { VoiceCast.openVoiceSettings(context) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Text("Open", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            )
+                            RowDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    "BalaSpeak has no voices of its own — dubbing always uses the voices installed on this phone.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        "BalaSpeak Studio · all processing stays on this phone unless you add an online key",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                OutlinedButton(
-                    onClick = { com.example.tts.VoiceCast.openVoiceSettings(context) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                // Footer
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Outlined.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("📱 Phone voice settings (Google Speech Services)", fontSize = 12.sp)
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Apply & Close", fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .height(46.dp)
+                            .testTag("settings_done_button"),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Done", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -805,6 +489,438 @@ fun SettingsModalDialog(
                 showFolderPicker = false
             },
             onDismiss = { showFolderPicker = false }
+        )
+    }
+}
+
+// =====================================================================================
+// Building blocks
+// =====================================================================================
+
+@Composable
+private fun SettingsSheetHeader(onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Rounded.Settings,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "Settings",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Appearance, engine, keys & files",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onDismiss) {
+            Icon(Icons.Default.Close, contentDescription = "Close settings")
+        }
+    }
+    HorizontalDivider(
+        thickness = 0.8.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    )
+}
+
+@Composable
+private fun SectionHeader(icon: ImageVector, title: String, subtitle: String? = null) {
+    Row(
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            title.uppercase(Locale.US),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            letterSpacing = 0.6.sp
+        )
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                "· $subtitle",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 12.dp),
+        thickness = 0.7.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    )
+}
+
+@Composable
+private fun RowIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(tint.copy(alpha = 0.13f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowIcon(icon)
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(6.dp))
+            trailing()
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    tag: String? = null
+) {
+    SettingsRow(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        trailing = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = if (tag != null) Modifier.testTag(tag) else Modifier
+            )
+        }
+    )
+}
+
+@Composable
+private fun ChoiceChip(
+    label: String,
+    icon: ImageVector?,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        ),
+        shape = RoundedCornerShape(9.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+                label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun Pill(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.primary,
+    container: Color = MaterialTheme.colorScheme.primaryContainer
+) {
+    Surface(color = container, shape = RoundedCornerShape(7.dp)) {
+        Text(
+            text,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun ProfileRow(
+    profile: TurboPerformanceProfile,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(modifier = Modifier.width(4.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    profile.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Pill(text = profile.cpuTarget)
+            }
+            Text(
+                profile.description,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SliderBlock(
+    title: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    steps: Int = 0,
+    hint: String? = null
+) {
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Pill(text = valueText)
+        }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            steps = steps
+        )
+        if (hint != null) {
+            Text(
+                hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun TelemetryTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/**
+ * One provider card: what the free tier gives you, the exact click-path and a
+ * button that opens the provider page in the phone's browser.
+ */
+@Composable
+private fun ProviderKeyRow(viewModel: DocumentViewModel, provider: ApiKeyHelp.Provider) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val keys = viewModel.getEffectiveApiKeys()
+    val added = keys.any { ApiKeyHelp.providerFor(it)?.id == provider.id }
+
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RowIcon(Icons.Rounded.Key)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        provider.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Pill(text = provider.badge)
+                }
+                Text(
+                    provider.what,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (added) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = "Key added",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                provider.steps,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+                onClick = {
+                    val opened = ApiKeyHelp.open(context, provider.url)
+                    if (!opened) {
+                        clipboard.setText(AnnotatedString(provider.url))
+                        Toast.makeText(
+                            context,
+                            "No browser found — link copied, paste it in Chrome",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                shape = RoundedCornerShape(9.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.height(34.dp)
+            ) {
+                Text("Get free key", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(provider.url))
+                    Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                },
+                shape = RoundedCornerShape(9.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.height(34.dp)
+            ) {
+                Text("Copy link", fontSize = 11.sp)
+            }
+        }
+        Text(
+            provider.url,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 9.sp,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .clickable { ApiKeyHelp.open(context, provider.url) }
         )
     }
 }

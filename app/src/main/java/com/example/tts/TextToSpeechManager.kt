@@ -152,7 +152,9 @@ class TextToSpeechManager(private val context: Context) {
     private fun scoreSystemVoice(v: FriendlyVoice, lang: String?): Int {
         var value = (v.systemVoice?.quality ?: 0) * 10
         // Offline voices first — they always work, network ones only sometimes.
-        if (v.systemVoice?.isNetworkConnectionRequired != true) value += 25
+        // Offline voices synthesise reliably and fast; network voices can stall
+        // forever on a bad connection, so they are only a last resort.
+        if (v.systemVoice?.isNetworkConnectionRequired != true) value += 60
         if (lang != null) {
             val preferred = VoiceCast.preferredCountry(lang)
             val country = v.locale.country.uppercase(Locale.ROOT)
@@ -442,6 +444,7 @@ class TextToSpeechManager(private val context: Context) {
         // Phone TTS only: every segment goes through the device's own voices.
         // "cast:" ids (saved in older builds) are matched to the best system voice
         // for their language + gender and keep the role's pitch/rate shaping.
+        var consecutiveMisses = 0
         for (i in sortedSubtitles.indices) {
             yield()
             val textTrimmed = sortedSubtitles[i].text.trim()
@@ -465,11 +468,30 @@ class TextToSpeechManager(private val context: Context) {
                 effPitch *= profile.pitch
             }
             val segmentWav = File(tempDir, "seg_$i.wav")
-            val ok = SystemTts.synthesizeToWav(
+            var ok = SystemTts.synthesizeToWav(
                 context, textTrimmed, sysId, effSpeed, effPitch, segmentWav, lang
             )
+            if (!ok) {
+                // One silent line must not kill the whole job: bounce the engine when
+                // it looks wedged, then give this line one more try with the engine's
+                // own default voice (a missing network voice is the usual culprit).
+                SystemTts.restartIfWedged(context)
+                ok = SystemTts.synthesizeToWav(
+                    context, textTrimmed, null, effSpeed, effPitch, segmentWav, lang
+                )
+            }
             if (ok && segmentWav.exists() && segmentWav.length() >= 44) {
                 tempFilesList[i] = segmentWav
+                consecutiveMisses = 0
+            } else {
+                consecutiveMisses++
+                if (consecutiveMisses >= 6 && tempFilesList.none { it.exists() && it.length() >= 44 }) {
+                    // The engine is not coming back — fail fast instead of grinding
+                    // through every remaining line for hours.
+                    Log.w("BalaSpeakTTS", "voice engine went silent for 6 lines in a row — aborting this task")
+                    tempDir.deleteRecursively()
+                    return@withContext false
+                }
             }
             onProgress(i + 1, total)
         }

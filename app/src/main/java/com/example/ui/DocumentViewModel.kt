@@ -17,6 +17,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.service.DubbingForegroundService
 import com.example.tts.SpeechState
+import com.example.tts.SystemTts
 import com.example.tts.TextToSpeechManager
 import com.example.tts.FriendlyVoice
 import com.example.tts.VoiceCast
@@ -38,6 +39,7 @@ import com.example.data.DubCueState
 import com.example.data.MediaTaskHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -1470,36 +1472,55 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             val dubPitch = if (item.itemPitch != 1.0f) item.itemPitch else globalPitch.value
             val dubVoice = item.itemVoiceName ?: globalSelectedVoice.value
 
-            val ttsSuccess = ttsManager.compileSubtitlesToWav(
-                subtitles = subtitles,
-                destWavFile = tempTtsWav,
-                speed = dubSpeed,
-                pitch = dubPitch,
-                voiceName = dubVoice,
-                autoFitDuration = autoFitDuration.value
-            ) { completed, total ->
-                // Voice synthesis is the long part of the job, so it owns 5..80 %.
-                val percent = if (total > 0) 5 + (completed * 75 / total) else 5
-                updateBatchItem(itemId) {
-                    it.copy(
-                        progressText = "Synthesizing voice: $completed / $total cards",
-                        progressPercent = percent,
-                        stage = "Voice",
-                        cueDone = completed,
-                        cueTotal = total
-                    )
+            // Whole-task deadline as a last line of defence: ~4 s per card is far
+            // more than the engine ever needs, so hitting it means it is wedged and
+            // the queue must move on instead of looking "frozen" forever.
+            val voiceBudgetMs = 45_000L + subtitles.size.coerceAtLeast(1) * 4_000L
+            var voiceTimedOut = false
+            val ttsSuccess = withTimeoutOrNull(voiceBudgetMs) {
+                ttsManager.compileSubtitlesToWav(
+                    subtitles = subtitles,
+                    destWavFile = tempTtsWav,
+                    speed = dubSpeed,
+                    pitch = dubPitch,
+                    voiceName = dubVoice,
+                    autoFitDuration = autoFitDuration.value
+                ) { completed, total ->
+                    // Voice synthesis is the long part of the job, so it owns 5..80 %.
+                    val percent = if (total > 0) 5 + (completed * 75 / total) else 5
+                    updateBatchItem(itemId) {
+                        it.copy(
+                            progressText = "Synthesizing voice: $completed / $total cards",
+                            progressPercent = percent,
+                            stage = "Voice",
+                            cueDone = completed,
+                            cueTotal = total
+                        )
+                    }
                 }
+            } ?: run {
+                voiceTimedOut = true
+                false
             }
 
             if (!ttsSuccess || !tempTtsWav.exists() || tempTtsWav.length() < 44) {
+                SystemTts.resetFailureStreak()
                 updateBatchItem(itemId) {
                     it.copy(
                         isProcessing = false,
-                        status = "Voice generation failed",
-                        progressText = ""
+                        status = if (voiceTimedOut) "Voice engine stopped responding" else "Voice generation failed",
+                        progressText = if (voiceTimedOut) {
+                            "Skipped — the phone's voice engine stopped answering. Try a different voice."
+                        } else "",
+                        progressPercent = 0,
+                        stage = "",
+                        cueDone = 0
                     )
                 }
-                _toastMessage.emit("Voice synthesis failed. Please check voice language.")
+                _toastMessage.emit(
+                    if (voiceTimedOut) "Voice engine stopped responding — this task was skipped, the queue kept going."
+                    else "Voice synthesis failed. Please check voice language."
+                )
                 return
             }
 
@@ -2949,20 +2970,23 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 startBackgroundEngine("BalaSpeak Dubber V2", "Rendering block voices...")
                 val entries = cues.map { SubtitleEntry(it.index, it.startTimeMs, it.endTimeMs, it.text) }
                 val voices = cues.map { it.voiceName ?: _v2DefaultVoice.value }
-                val spoke = ttsManager.compileSubtitlesToWav(
-                    subtitles = entries,
-                    destWavFile = tempTtsWav,
-                    speed = globalSpeed.value,
-                    pitch = globalPitch.value,
-                    voiceName = _v2DefaultVoice.value,
-                    autoFitDuration = autoFitDuration.value,
-                    perCueVoices = voices
-                ) { done, total ->
-                    _v2ProgressCount.value = done to total
-                    _v2Progress.value = "Speaking block $done / $total"
-                    updateBackgroundEngine("Dubber V2 $done/$total", done, total)
-                }
+                val spoke = withTimeoutOrNull(45_000L + entries.size.coerceAtLeast(1) * 4_000L) {
+                    ttsManager.compileSubtitlesToWav(
+                        subtitles = entries,
+                        destWavFile = tempTtsWav,
+                        speed = globalSpeed.value,
+                        pitch = globalPitch.value,
+                        voiceName = _v2DefaultVoice.value,
+                        autoFitDuration = autoFitDuration.value,
+                        perCueVoices = voices
+                    ) { done, total ->
+                        _v2ProgressCount.value = done to total
+                        _v2Progress.value = "Speaking block $done / $total"
+                        updateBackgroundEngine("Dubber V2 $done/$total", done, total)
+                    }
+                } ?: false
                 if (!spoke || !tempTtsWav.exists() || tempTtsWav.length() < 44) {
+                    SystemTts.resetFailureStreak()
                     _v2Progress.value = "Voice generation failed"
                     _toastMessage.emit("Voice synthesis failed. Check the block voices.")
                     return@launch
