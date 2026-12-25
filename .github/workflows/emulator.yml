@@ -108,6 +108,30 @@ jobs:
             adb exec-out screencap -p > ci-logs/screen-settings.png 2>&1 || true
             adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-scroll-1.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-scroll-2.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-scroll-3.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-scroll-4.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-scroll-5.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb exec-out screencap -p > ci-logs/screen-scroll-6.png 2>&1 || true
+            adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1 || true
+            adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1 || true
+            adb exec-out screencap -p > ci-logs/screen-minified.png 2>&1 || true
+            adb shell input tap 290 48 || true
+            sleep 5 || true
+            adb exec-out screencap -p > ci-logs/screen-settings.png 2>&1 || true
+            adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
             adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
             adb shell input swipe 160 470 160 130 600 >> ci-logs/emulator.txt 2>&1 || true

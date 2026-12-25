@@ -4,3 +4,4 @@ run 2026-12-25T10:18:00Z
 2026-12-25T13:57:57Z emulator verify v1.0.4 gear+settings
 2026-12-25T14:06:12Z emulator verify v1.0.4 keys section
 2026-12-25T14:21:10Z emulator verify v1.0.4 keys scroll
+2026-12-25T14:34:32Z emulator verify v1.0.4 scroll steps
