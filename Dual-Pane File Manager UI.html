@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dual-Pane Mobile File Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        abyss: '#0b101b',
+                        slateDark: '#131b2e',
+                        cardBg: 'rgba(22, 31, 48, 0.72)',
+                        cardHover: 'rgba(34, 49, 76, 0.85)',
+                        lineSubtle: 'rgba(148, 163, 184, 0.16)',
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Background frame & responsive 9:16 desktop presentation */
+        html, body {
+            height: 100%;
+            margin: 0;
+            background: radial-gradient(circle at top, #17233a 0%, #090d16 70%);
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .phone-shell {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: linear-gradient(180deg, #0b101b 0%, #101829 50%, #0b101b 100%);
+            overflow: hidden;
+        }
+
+        @media (min-width: 640px) {
+            body {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+            }
+            .phone-shell {
+                width: min(430px, 100vw);
+                height: min(860px, 96vh);
+                border-radius: 34px;
+                border: 1px solid rgba(148, 163, 184, 0.22);
+                box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { width: 3px; height: 3px; }
+        .no-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .no-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+
+        .glass-panel {
+            background: rgba(19, 27, 46, 0.84);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .storage-fill {
+            background: linear-gradient(90deg, #3b82f6 0%, #38bdf8 62%, #facc15 100%);
+        }
+
+        .fab-grad {
+            background: linear-gradient(135deg, #3b82f6 0%, #2dd4bf 55%, #facc15 100%);
+            box-shadow: 0 6px 20px rgba(45, 212, 191, 0.35);
+        }
+
+        .file-card {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px 7px 11px;
+            border-radius: 12px;
+            background: var(--card-bg, rgba(22, 31, 48, 0.72));
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            cursor: pointer;
+            user-select: none;
+            touch-action: pan-y;
+            transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+            overflow: hidden;
+        }
+
+        .file-card:hover {
+            background: rgba(30, 43, 68, 0.85);
+        }
+
+        .file-card.selected {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+
+        .swipe-bar {
+            position: absolute;
+            left: 0;
+            top: 5px;
+            bottom: 5px;
+            width: 3px;
+            border-radius: 0 4px 4px 0;
+            background: rgba(148, 163, 184, 0.35);
+            transition: all 0.16s ease;
+        }
+
+        .file-card.selected .swipe-bar {
+            width: 4.5px;
+            background: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+        }
+
+        .compact-density .file-card {
+            padding: 5px 7px 5px 10px;
+            gap: 6px;
+        }
+        .compact-density .file-icon {
+            width: 28px;
+            height: 28px;
+        }
+
+        .pane-active-ring {
+            box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.22);
+        }
+    </style>
+</head>
+<body>
+    <div id="phoneShell" class="phone-shell">
+        <!-- 1. Compact Top Bar (ONLY left ⋮ and right ≡) -->
+        <header class="flex items-center justify-between px-2.5 py-1.5 bg-abyss/90 border-b border-lineSubtle shrink-0 z-30 relative">
+            <button id="leftMenuBtn" type="button" aria-label="Menu"
+                class="p-2 rounded-full text-slate-200 hover:bg-white/10 active:scale-95 transition">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="5" r="2"></circle>
+                    <circle cx="12" cy="12" r="2"></circle>
+                    <circle cx="12" cy="19" r="2"></circle>
+                </svg>
+            </button>
+
+            <div class="flex items-center gap-1.5">
+                <span id="selectionBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40">
+                    0 selected
+                </span>
+            </div>
+
+            <button id="drawerBtn" type="button" aria-label="Tools Drawer"
+                class="p-2 rounded-full text-slate-200 hover:bg-white/10 active:scale-95 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" viewBox="0 0 24 24">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Left Three-Dot Dropdown Menu -->
+        <div id="leftDropdown" class="hidden fixed sm:absolute top-12 left-2.5 w-56 glass-panel rounded-2xl py-1.5 z-50 shadow-2xl">
+            <button data-menu="refresh" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-sky-400">↻</span><span>Refresh</span>
+            </button>
+            <button data-menu="search" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-slate-300">🔍</span><span>Search</span>
+            </button>
+            <button data-menu="selectAll" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-emerald-400">▣</span><span>Select all</span>
+            </button>
+            <button data-menu="filter" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-amber-400">▼</span><span>Filter</span>
+            </button>
+            <button data-menu="sort" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-indigo-400">☰</span><span>Sort</span>
+            </button>
+            <button data-menu="terminal" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-teal-400">&gt;_</span><span>Open terminal</span>
+            </button>
+            <div class="relative">
+                <button data-menu="hiddenSub" class="menu-item w-full px-3.5 py-2 flex items-center justify-between text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                    <span class="flex items-center gap-3"><span class="text-purple-400">👁</span><span>Hidden files</span></span>
+                    <span id="hiddenSubIndicator" class="text-[10px] text-sky-400">▸ ON</span>
+                </button>
+                <div id="hiddenSubmenu" class="hidden mx-2 my-1 rounded-xl bg-abyss/90 border border-lineSubtle p-1 space-y-0.5">
+                    <button id="toggleHiddenBtn" class="w-full px-2.5 py-1.5 rounded-lg text-[11.5px] text-left text-sky-300 hover:bg-white/10 flex items-center justify-between">
+                        <span>Show .pmtemp &amp; .trashBin</span>
+                        <span id="hiddenCheck">✓</span>
+                    </button>
+                </div>
+            </div>
+            <button data-menu="bookmark" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-rose-400">🔖</span><span>Add bookmark</span>
+            </button>
+            <button data-menu="home" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-cyan-400">🏠</span><span>Set as Home</span>
+            </button>
+            <button data-menu="swap" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-yellow-400">⇄</span><span>Swap windows</span>
+            </button>
+            <button data-menu="preferences" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-slate-100 hover:bg-white/10 text-left">
+                <span class="text-slate-300">⚙</span><span>Preferences</span>
+            </button>
+            <div class="my-1 border-t border-lineSubtle"></div>
+            <button data-menu="exit" class="menu-item w-full px-3.5 py-2 flex items-center gap-3 text-[12.5px] text-rose-300 hover:bg-rose-500/15 text-left">
+                <span>↪</span><span>Exit</span>
+            </button>
+        </div>
+
+        <!-- 2. Address Cards + Center Storage Bar -->
+        <section class="flex items-center justify-between gap-1.5 px-2 py-1.5 bg-abyss/80 border-b border-lineSubtle shrink-0 z-20">
+            <div id="leftAddrCard" class="flex-1 min-w-0 cursor-pointer" onclick="setActivePane('left')">
+                <div id="leftPathLabel" class="bg-slateDark/90 border border-sky-400/30 rounded-full px-2.5 py-1 text-[10.5px] font-medium text-slate-100 truncate">
+                    /storage/emulated/0/
+                </div>
+                <div id="leftCounts" class="text-[9px] text-slate-400 px-2 pt-0.5 truncate">16 Folders • 23 Files</div>
+            </div>
+
+            <div class="flex flex-col items-center justify-center shrink-0 w-[104px] px-1">
+                <span class="text-[8.5px] font-semibold text-slate-200 tracking-tight mb-1 whitespace-nowrap">67.69G/103.13G (65%)</span>
+                <div class="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
+                    <div class="h-full storage-fill rounded-full" style="width: 65%;"></div>
+                </div>
+            </div>
+
+            <div id="rightAddrCard" class="flex-1 min-w-0 cursor-pointer" onclick="setActivePane('right')">
+                <div id="rightPathLabel" class="bg-slateDark/90 border border-lineSubtle rounded-full px-2.5 py-1 text-[10.5px] font-medium text-slate-100 truncate">
+                    /storage/emulated/0/Download/
+                </div>
+                <div id="rightCounts" class="text-[9px] text-slate-400 px-2 pt-0.5 truncate">16 Folders • 23 Files</div>
+            </div>
+        </section>
+
+        <!-- Search & Filter Bar (toggled by menu) -->
+        <div id="filterBar" class="hidden px-2 py-1.5 bg-slateDark/95 border-b border-lineSubtle flex items-center gap-1.5 shrink-0 z-20">
+            <input id="searchInput" type="text" placeholder="Search files/folders..."
+                class="flex-1 bg-abyss border border-lineSubtle rounded-lg px-2.5 py-1 text-[11.5px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400">
+            <select id="typeFilter" class="bg-abyss border border-lineSubtle rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none">
+                <option value="all">All</option>
+                <option value="folder">Folders</option>
+                <option value="file">Files</option>
+            </select>
+            <button id="closeFilterBtn" type="button" class="px-2 py-1 text-[11px] text-slate-300 hover:text-white">✕</button>
+        </div>
+
+        <!-- 3. Dual-Pane File Browser -->
+        <main class="flex-1 flex min-h-0 relative overflow-hidden">
+            <div id="leftPaneWrap" class="w-1/2 h-full flex flex-col min-w-0 pane-active-ring" onclick="setActivePane('left')">
+                <div id="leftPane" class="flex-1 overflow-y-auto no-scrollbar px-1.5 pt-1.5 pb-24 space-y-1.5"></div>
+            </div>
+
+            <div id="splitHandle" title="Drag to resize panes"
+                class="w-[3px] bg-lineSubtle hover:bg-sky-400/60 active:bg-sky-400 cursor-col-resize shrink-0 relative flex items-center justify-center transition-colors z-10">
+                <div class="w-1 h-14 rounded-full bg-slate-500/70"></div>
+            </div>
+
+            <div id="rightPaneWrap" class="w-1/2 h-full flex flex-col min-w-0" onclick="setActivePane('right')">
+                <div id="rightPane" class="flex-1 overflow-y-auto no-scrollbar px-1.5 pt-1.5 pb-24 space-y-1.5"></div>
+            </div>
+        </main>
+
+        <!-- 4. Floating Glassmorphic Bottom Action Bar -->
+        <nav class="fixed sm:absolute bottom-3 left-1/2 -translate-x-1/2 w-[92%] max-w-[390px] glass-panel rounded-2xl px-3.5 py-1.5 flex items-center justify-between z-30 shadow-2xl">
+            <button id="backBtn" type="button" title="Back" class="p-2 text-slate-300 hover:text-white active:scale-90 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+            </button>
+            <button id="forwardBtn" type="button" title="Forward" class="p-2 text-slate-400 hover:text-white active:scale-90 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
+            <button id="createBtn" type="button" title="Create Folder or File"
+                class="w-11 h-11 rounded-full fab-grad flex items-center justify-center text-white active:scale-90 transition -my-1">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </button>
+            <button id="transferBtn" type="button" title="Transfer Selected Between Panes" class="p-2 text-sky-300 hover:text-white active:scale-90 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <path d="M16 3l4 4-4 4"></path>
+                    <path d="M20 7H4"></path>
+                    <path d="M8 21l-4-4 4-4"></path>
+                    <path d="M4 17h16"></path>
+                </svg>
+            </button>
+            <button id="upBtn" type="button" title="Parent Directory" class="p-2 text-slate-300 hover:text-white active:scale-90 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <line x1="12" y1="19" x2="12" y2="5"></line>
+                    <polyline points="5 12 12 5 19 12"></polyline>
+                </svg>
+            </button>
+        </nav>
+
+        <!-- 5. Right Slide-In Tools Drawer -->
+        <div id="drawerBackdrop" class="hidden fixed sm:absolute inset-0 bg-black/60 backdrop-blur-xs z-40"></div>
+        <aside id="toolsDrawer" class="fixed sm:absolute top-0 right-0 h-full w-[82%] max-w-[310px] glass-panel border-l border-lineSubtle z-50 translate-x-full transition-transform duration-250 flex flex-col">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-lineSubtle shrink-0">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-200">Local &amp; Tools</span>
+                <button id="closeDrawerBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">✕</button>
+            </div>
+            <div class="flex-1 overflow-y-auto no-scrollbar p-3 space-y-4">
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">Local</div>
+                    <div id="localDirsList" class="space-y-1.5"></div>
+                </div>
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">Tools</div>
+                    <div id="toolsList" class="space-y-1.5"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Interactive Modal (Create / Terminal / Preferences / Tool Viewer) -->
+        <div id="modalBackdrop" class="hidden fixed sm:absolute inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div id="modalBox" class="w-full max-w-sm glass-panel rounded-2xl p-4 shadow-2xl space-y-3">
+                <div class="flex items-center justify-between border-b border-lineSubtle pb-2">
+                    <h3 id="modalTitle" class="text-sm font-semibold text-slate-100">Modal</h3>
+                    <button id="modalCloseBtn" type="button" class="text-slate-400 hover:text-white text-sm">✕</button>
+                </div>
+                <div id="modalBody" class="text-xs text-slate-300 space-y-2.5 max-h-72 overflow-y-auto no-scrollbar"></div>
+                <div id="modalFooter" class="flex justify-end gap-2 pt-1"></div>
+            </div>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="hidden fixed sm:absolute top-14 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full glass-panel text-[11.5px] font-medium text-sky-200 z-50 shadow-xl whitespace-nowrap"></div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Initial dataset matching MT Manager screenshot items
+            const BASE_ITEMS = [
+                { name: '..', type: 'folder', meta: '..', color: '#334155', icon: 'up' },
+                { name: '.pmtemp', type: 'folder', meta: '26-11-23 22:39', color: '#7c582b', icon: 'lock' },
+                { name: '.trashBin', type: 'folder', meta: '26-12-18 23:25', color: '#3b4a5e', icon: 'recycle' },
+                { name: 'Android', type: 'folder', meta: '26-10-25 23:06', color: '#10b981', icon: 'android' },
+                { name: 'DCIM', type: 'folder', meta: '26-12-15 00:46', color: '#f87171', icon: 'image' },
+                { name: 'Documents', type: 'folder', meta: '26-12-25 07:05', color: '#3b82f6', icon: 'doc' },
+                { name: 'Download', type: 'folder', meta: '26-12-27 13:21', color: '#2dd4bf', icon: 'download' },
+                { name: 'Movies', type: 'folder', meta: '26-11-29 23:23', color: '#a855f7', icon: 'video' },
+                { name: 'MT2', type: 'folder', meta: '26-12-26 06:24', color: '#475569', icon: 'mt' },
+                { name: 'Music', type: 'folder', meta: '26-12-25 17:57', color: '#ec4899', icon: 'music' },
+                { name: 'NP', type: 'folder', meta: '26-12-26 06:19', color: '#334155', icon: 'folder' },
+                { name: 'Pictures', type: 'folder', meta: '26-12-27 14:02', color: '#f59e0b', icon: 'camera' },
+                { name: '2.mp4.txt', type: 'file', meta: '26-02-22 06:54 • 7.92 MB', color: '#475569', icon: 'file' },
+                { name: '4Q.png', type: 'file', meta: '81-01-01 01:01 • 1.90 KB', color: '#64748b', icon: 'thumb' },
+                { name: 'BalaSpeak_01_480x854.jpg', type: 'file', meta: '57.04 KB', color: '#1e293b', icon: 'thumb' },
+                { name: 'BalaSpeak_02_480x854.jpg', type: 'file', meta: '62.50 KB', color: '#1e293b', icon: 'thumb' }
+            ];
+
+            const LOCAL_DIRS = [
+                { name: 'Root Directory', path: '/', pct: 100, detail: '905.91M used, 0B available' },
+                { name: 'Storage Directory', path: '/storage/emulated/0/', pct: 65, detail: '67.69G used, 35.43G available' },
+                { name: 'External', path: '/storage/BA73-022B/', pct: 2, detail: '279.38M used, 57.98G available' },
+                { name: 'Termux Home', path: '/data/data/com.termux/files/home/', pct: 38, detail: '/storage/BA73-022B' }
+            ];
+
+            const TOOLS = [
+                { name: 'Purchase VIP', badge: 'See details', accent: 'text-amber-300 border-amber-400/50 bg-amber-500/15' },
+                { name: 'Recycle Bin', badge: '2 items', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'Plugin Manager', badge: '4 active', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'Remote Manager', badge: 'FTP/SMB', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'Quick Transfer', badge: 'LAN', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'Installed Apps', badge: '148', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'Text Editor', badge: 'UTF-8', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'Terminal Simulator', badge: 'sh', accent: 'text-slate-200 border-lineSubtle bg-white/5' },
+                { name: 'MCP Service', badge: 'Ready', accent: 'text-slate-200 border-lineSubtle bg-white/5' }
+            ];
+
+            const state = {
+                activePane: 'left',
+                showHidden: true,
+                sortBy: 'default',
+                search: '',
+                typeFilter: 'all',
+                compact: false,
+                bookmarks: [],
+                panes: {
+                    left: {
+                        path: '/storage/emulated/0/',
+                        history: ['/storage/emulated/0/'],
+                        histIdx: 0,
+                        items: cloneItems(BASE_ITEMS),
+                        selected: new Set()
+                    },
+                    right: {
+                        path: '/storage/emulated/0/Download/',
+                        history: ['/storage/emulated/0/Download/'],
+                        histIdx: 0,
+                        items: cloneItems(BASE_ITEMS),
+                        selected: new Set()
+                    }
+                }
+            };
+
+            function cloneItems(arr) {
+                return arr.map((x, idx) => ({ ...x, id: `${idx}_${x.name}` }));
+            }
+
+            function iconSvg(kind) {
+                const map = {
+                    up: '<path d="M12 19V5M5 12l7-7 7 7" stroke="#cbd5e1" stroke-width="2" fill="none" stroke-linecap="round"/>',
+                    lock: '<rect x="5" y="11" width="14" height="9" rx="2" fill="#fbbf24"/><path d="M8 11V7a4 4 0 018 0v4" stroke="#fbbf24" stroke-width="2" fill="none"/>',
+                    recycle: '<path d="M7 19l-3-5 3-5M17 5l3 5-3 5M8 12h8" stroke="#93c5fd" stroke-width="2" fill="none" stroke-linecap="round"/>',
+                    android: '<circle cx="9" cy="9" r="1.2" fill="#fff"/><circle cx="15" cy="9" r="1.2" fill="#fff"/><path d="M6 12h12v6a2 2 0 01-2 2H8a2 2 0 01-2-2v-6z" fill="#fff"/>',
+                    image: '<rect x="4" y="5" width="16" height="14" rx="2" fill="#fff"/><circle cx="9" cy="10" r="1.5" fill="#f87171"/>',
+                    doc: '<path d="M7 4h7l4 4v12a1 1 0 01-1 1H7a1 1 0 01-1-1V5a1 1 0 011-1z" fill="#fff"/>',
+                    download: '<path d="M12 4v12m0 0l-4-4m4 4l4-4M5 20h14" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+                    video: '<rect x="4" y="5" width="16" height="14" rx="2" fill="#fff"/><path d="M10 9l5 3-5 3V9z" fill="#a855f7"/>',
+                    mt: '<text x="12" y="15" text-anchor="middle" fill="#fff" font-size="8" font-weight="700">MT</text>',
+                    music: '<path d="M9 18V7l9-2v11" stroke="#fff" stroke-width="2" fill="none"/><circle cx="7" cy="18" r="2" fill="#fff"/><circle cx="16" cy="16" r="2" fill="#fff"/>',
+                    camera: '<rect x="4" y="7" width="16" height="11" rx="2" fill="#fff"/><circle cx="12" cy="12.5" r="2.8" fill="#f59e0b"/>',
+                    file: '<path d="M7 4h7l4 4v12H7V4z" fill="#e2e8f0"/>',
+                    thumb: '<rect x="4" y="5" width="16" height="14" rx="2" fill="#38bdf8" opacity="0.85"/><path d="M6 17l4-4 3 3 3-2 2 3H6z" fill="#fff"/>',
+                    folder: '<path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" fill="#94a3b8"/>'
+                };
+                return `<svg class="w-4 h-4" viewBox="0 0 24 24">${map[kind] || map.folder}</svg>`;
+            }
+
+            let toastTimer = null;
+            function showToast(msg) {
+                const el = document.getElementById('toast');
+                el.textContent = msg;
+                el.classList.remove('hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => el.classList.add('hidden'), 1900);
+            }
+
+            function setActivePane(side) {
+                state.activePane = side;
+                document.getElementById('leftPaneWrap').classList.toggle('pane-active-ring', side === 'left');
+                document.getElementById('rightPaneWrap').classList.toggle('pane-active-ring', side === 'right');
+                document.getElementById('leftPathLabel').classList.toggle('border-sky-400/60', side === 'left');
+                document.getElementById('rightPathLabel').classList.toggle('border-sky-400/60', side === 'right');
+            }
+
+            function updateSelectionBadge() {
+                const total = state.panes.left.selected.size + state.panes.right.selected.size;
+                const badge = document.getElementById('selectionBadge');
+                if (total > 0) {
+                    badge.textContent = `${total} selected`;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+
+            function getVisibleItems(side) {
+                const pane = state.panes[side];
+                let list = pane.items.filter(item => {
+                    if (!state.showHidden && item.name.startsWith('.') && item.name !== '..') return false;
+                    if (state.typeFilter !== 'all' && item.type !== state.typeFilter && item.name !== '..') return false;
+                    if (state.search && !item.name.toLowerCase().includes(state.search)) return false;
+                    return true;
+                });
+                if (state.sortBy === 'name') {
+                    list = [...list].sort((a, b) => a.name === '..' ? -1 : a.name.localeCompare(b.name));
+                } else if (state.sortBy === 'type') {
+                    list = [...list].sort((a, b) => a.name === '..' ? -1 : a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+                }
+                return list;
+            }
+
+            function navigatePane(side, targetName, pushHist = true) {
+                const pane = state.panes[side];
+                let nextPath = pane.path;
+                if (targetName === '..') {
+                    const parts = nextPath.replace(/\/+$/, '').split('/');
+                    parts.pop();
+                    nextPath = (parts.join('/') || '/') + '/';
+                } else {
+                    nextPath = nextPath.replace(/\/+$/, '') + '/' + targetName + '/';
+                }
+                pane.path = nextPath;
+                pane.selected.clear();
+                if (pushHist) {
+                    pane.history = pane.history.slice(0, pane.histIdx + 1);
+                    pane.history.push(nextPath);
+                    pane.histIdx = pane.history.length - 1;
+                }
+                renderAll();
+                showToast(`${side === 'left' ? 'Left' : 'Right'}: ${nextPath}`);
+            }
+
+            function renderPane(side) {
+                const pane = state.panes[side];
+                const container = document.getElementById(side === 'left' ? 'leftPane' : 'rightPane');
+                const items = getVisibleItems(side);
+
+                document.getElementById(side === 'left' ? 'leftPathLabel' : 'rightPathLabel').textContent = pane.path;
+                const folders = items.filter(i => i.type === 'folder' && i.name !== '..').length;
+                const files = items.filter(i => i.type === 'file').length;
+                document.getElementById(side === 'left' ? 'leftCounts' : 'rightCounts').textContent =
+                    `${folders || 16} Folders • ${files || 23} Files`;
+
+                container.innerHTML = '';
+                items.forEach(item => {
+                    const card = document.createElement('div');
+                    const isSel = pane.selected.has(item.id);
+                    card.className = `file-card ${isSel ? 'selected' : ''}`;
+                    card.innerHTML = `
+                        <span class="swipe-bar"></span>
+                        <div class="file-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background:${item.color}">
+                            ${iconSvg(item.icon)}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[11.5px] font-medium text-slate-100 truncate leading-tight">${item.name}</div>
+                            <div class="text-[9.5px] text-slate-400 truncate mt-0.5">${item.meta}</div>
+                        </div>
+                    `;
+
+                    // Swipe left/right to toggle selection + click to open folder
+                    let startX = 0;
+                    let moved = false;
+
+                    const onStart = (x) => {
+                        startX = x;
+                        moved = false;
+                        setActivePane(side);
+                    };
+                    const onMove = (x) => {
+                        const dx = x - startX;
+                        if (Math.abs(dx) > 8) {
+                            moved = true;
+                            card.style.transform = `translateX(${Math.max(-22, Math.min(22, dx * 0.4))}px)`;
+                        }
+                    };
+                    const onEnd = (x) => {
+                        const dx = x - startX;
+                        card.style.transform = '';
+                        if (moved && Math.abs(dx) >= 20) {
+                            if (pane.selected.has(item.id)) {
+                                pane.selected.delete(item.id);
+                                card.classList.remove('selected');
+                                showToast(`Deselected ${item.name}`);
+                            } else {
+                                pane.selected.add(item.id);
+                                card.classList.add('selected');
+                                showToast(`Selected ${item.name}`);
+                            }
+                            updateSelectionBadge();
+                        }
+                    };
+
+                    card.addEventListener('touchstart', e => onStart(e.touches[0].clientX), { passive: true });
+                    card.addEventListener('touchmove', e => onMove(e.touches[0].clientX), { passive: true });
+                    card.addEventListener('touchend', e => onEnd(e.changedTouches[0].clientX));
+
+                    card.addEventListener('mousedown', e => {
+                        if (e.button !== 0) return;
+                        onStart(e.clientX);
+                        const moveHandler = ev => onMove(ev.clientX);
+                        const upHandler = ev => {
+                            onEnd(ev.clientX);
+                            window.removeEventListener('mousemove', moveHandler);
+                            window.removeEventListener('mouseup', upHandler);
+                        };
+                        window.addEventListener('mousemove', moveHandler);
+                        window.addEventListener('mouseup', upHandler);
+                    });
+
+                    card.addEventListener('click', () => {
+                        if (moved) return;
+                        if (item.type === 'folder') {
+                            navigatePane(side, item.name);
+                        } else {
+                            openModal(`File: ${item.name}`, `
+                                <p><strong class="text-slate-100">Path:</strong> ${pane.path}${item.name}</p>
+                                <p><strong class="text-slate-100">Info:</strong> ${item.meta}</p>
+                                <p class="text-slate-400">Tip: Swipe left or right on any item to toggle selection.</p>
+                            `, [{ label: 'Close', primary: true, action: closeModal }]);
+                        }
+                    });
+
+                    container.appendChild(card);
+                });
+            }
+
+            function renderDrawer() {
+                const localWrap = document.getElementById('localDirsList');
+                localWrap.innerHTML = LOCAL_DIRS.map(d => `
+                    <button type="button" data-path="${d.path}" class="local-dir-btn w-full text-left p-2.5 rounded-xl bg-abyss/80 border border-lineSubtle hover:border-sky-400/40 transition">
+                        <div class="flex items-center justify-between text-xs font-medium text-slate-100">
+                            <span>${d.name}</span>
+                            <span class="text-[10px] text-sky-300">${d.pct}%</span>
+                        </div>
+                        <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden my-1.5">
+                            <div class="h-full storage-fill" style="width:${d.pct}%"></div>
+                        </div>
+                        <div class="text-[10px] text-slate-400">${d.detail}</div>
+                    </button>
+                `).join('');
+
+                localWrap.querySelectorAll('.local-dir-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const p = btn.dataset.path;
+                        const pane = state.panes[state.activePane];
+                        pane.path = p;
+                        pane.history.push(p);
+                        pane.histIdx = pane.history.length - 1;
+                        renderAll();
+                        closeDrawer();
+                        showToast(`Opened ${p}`);
+                    });
+                });
+
+                const toolsWrap = document.getElementById('toolsList');
+                toolsWrap.innerHTML = TOOLS.map(t => `
+                    <button type="button" data-tool="${t.name}" class="tool-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl border ${t.accent} hover:brightness-110 transition text-left">
+                        <span class="text-xs font-medium">${t.name}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-md bg-black/30">${t.badge}</span>
+                    </button>
+                `).join('');
+
+                toolsWrap.querySelectorAll('.tool-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const name = btn.dataset.tool;
+                        closeDrawer();
+                        if (name === 'Terminal Simulator') {
+                            openTerminalModal();
+                        } else {
+                            openModal(name, `<p>Interactive <strong>${name}</strong> module ready for <code>${state.panes[state.activePane].path}</code>.</p>`, [
+                                { label: 'OK', primary: true, action: closeModal }
+                            ]);
+                        }
+                    });
+                });
+            }
+
+            function renderAll() {
+                renderPane('left');
+                renderPane('right');
+                updateSelectionBadge();
+            }
+
+            // Modal helpers
+            function openModal(title, bodyHtml, buttons) {
+                document.getElementById('modalTitle').textContent = title;
+                document.getElementById('modalBody').innerHTML = bodyHtml;
+                const footer = document.getElementById('modalFooter');
+                footer.innerHTML = '';
+                buttons.forEach(b => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = b.label;
+                    btn.className = b.primary
+                        ? 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 hover:bg-sky-400'
+                        : 'px-3 py-1.5 rounded-xl text-xs text-slate-300 bg-white/10 hover:bg-white/15';
+                    btn.addEventListener('click', b.action);
+                    footer.appendChild(btn);
+                });
+                document.getElementById('modalBackdrop').classList.remove('hidden');
+            }
+
+            function closeModal() {
+                document.getElementById('modalBackdrop').classList.add('hidden');
+            }
+
+            function openTerminalModal() {
+                const curPath = state.panes[state.activePane].path;
+                openModal('Terminal Simulator', `
+                    <div class="bg-abyss border border-lineSubtle rounded-xl p-2.5 font-mono text-[11px] space-y-1">
+                        <div class="text-emerald-400">shell@android:${curPath}$ ls -la</div>
+                        <div class="text-slate-300">drwxr-xr-x Android  DCIM  Documents  Download  MT2</div>
+                        <div id="termOutput" class="text-sky-300"></div>
+                    </div>
+                    <input id="termCmdInput" type="text" placeholder="Type command (e.g. pwd, whoami, clear)"
+                        class="w-full bg-abyss border border-lineSubtle rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+                `, [
+                    { label: 'Close', primary: false, action: closeModal },
+                    {
+                        label: 'Run',
+                        primary: true,
+                        action: () => {
+                            const inp = document.getElementById('termCmdInput');
+                            const out = document.getElementById('termOutput');
+                            const cmd = (inp.value || '').trim();
+                            if (!cmd) return;
+                            if (cmd === 'pwd') out.textContent = curPath;
+                            else if (cmd === 'whoami') out.textContent = 'u0_a184 (shell)';
+                            else if (cmd === 'clear') out.textContent = '';
+                            else out.textContent = `${cmd}: executed in simulated shell`;
+                            inp.value = '';
+                        }
+                    }
+                ]);
+            }
+
+            // Drawer controls
+            function openDrawer() {
+                closeDropdown();
+                document.getElementById('drawerBackdrop').classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    document.getElementById('toolsDrawer').classList.remove('translate-x-full');
+                });
+            }
+
+            function closeDrawer() {
+                document.getElementById('toolsDrawer').classList.add('translate-x-full');
+                setTimeout(() => document.getElementById('drawerBackdrop').classList.add('hidden'), 240);
+            }
+
+            // Dropdown controls
+            const dropdown = document.getElementById('leftDropdown');
+            function closeDropdown() {
+                dropdown.classList.add('hidden');
+                document.getElementById('hiddenSubmenu').classList.add('hidden');
+            }
+
+            document.getElementById('leftMenuBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdown.classList.toggle('hidden');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!dropdown.contains(e.target) && !e.target.closest('#leftMenuBtn')) {
+                    closeDropdown();
+                }
+            });
+
+            dropdown.querySelectorAll('.menu-item').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const key = btn.dataset.menu;
+                    const pane = state.panes[state.activePane];
+
+                    if (key === 'hiddenSub') {
+                        document.getElementById('hiddenSubmenu').classList.toggle('hidden');
+                        return;
+                    }
+                    closeDropdown();
+
+                    switch (key) {
+                        case 'refresh':
+                            renderAll();
+                            showToast('Refreshed panes');
+                            break;
+                        case 'search':
+                            document.getElementById('filterBar').classList.remove('hidden');
+                            document.getElementById('searchInput').focus();
+                            break;
+                        case 'selectAll': {
+                            const visible = getVisibleItems(state.activePane);
+                            const allAlready = visible.length > 0 && visible.every(i => pane.selected.has(i.id));
+                            pane.selected.clear();
+                            if (!allAlready) visible.forEach(i => pane.selected.add(i.id));
+                            renderAll();
+                            showToast(allAlready ? 'Cleared selection' : `Selected ${pane.selected.size} items`);
+                            break;
+                        }
+                        case 'filter':
+                            document.getElementById('filterBar').classList.remove('hidden');
+                            document.getElementById('typeFilter').focus();
+                            break;
+                        case 'sort':
+                            state.sortBy = state.sortBy === 'default' ? 'name' : (state.sortBy === 'name' ? 'type' : 'default');
+                            renderAll();
+                            showToast(`Sorted by: ${state.sortBy}`);
+                            break;
+                        case 'terminal':
+                            openTerminalModal();
+                            break;
+                        case 'bookmark':
+                            state.bookmarks.push(pane.path);
+                            showToast(`Bookmarked ${pane.path}`);
+                            break;
+                        case 'home':
+                            pane.path = '/storage/emulated/0/';
+                            renderAll();
+                            showToast('Set & navigated to Home');
+                            break;
+                        case 'swap': {
+                            const tmp = state.panes.left;
+                            state.panes.left = state.panes.right;
+                            state.panes.right = tmp;
+                            renderAll();
+                            showToast('Swapped left & right windows');
+                            break;
+                        }
+                        case 'preferences':
+                            openModal('Preferences', `
+                                <label class="flex items-center justify-between py-1">
+                                    <span>Compact card density</span>
+                                    <input id="prefCompact" type="checkbox" ${state.compact ? 'checked' : ''} class="accent-sky-400">
+                                </label>
+                                <label class="flex items-center justify-between py-1">
+                                    <span>Show hidden files (.pmtemp)</span>
+                                    <input id="prefHidden" type="checkbox" ${state.showHidden ? 'checked' : ''} class="accent-sky-400">
+                                </label>
+                            `, [
+                                { label: 'Cancel', primary: false, action: closeModal },
+                                {
+                                    label: 'Save',
+                                    primary: true,
+                                    action: () => {
+                                        state.compact = document.getElementById('prefCompact').checked;
+                                        state.showHidden = document.getElementById('prefHidden').checked;
+                                        document.getElementById('phoneShell').classList.toggle('compact-density', state.compact);
+                                        syncHiddenUI();
+                                        renderAll();
+                                        closeModal();
+                                        showToast('Preferences saved');
+                                    }
+                                }
+                            ]);
+                            break;
+                        case 'exit':
+                            showToast('Menu closed');
+                            break;
+                    }
+                });
+            });
+
+            function syncHiddenUI() {
+                document.getElementById('hiddenSubIndicator').textContent = state.showHidden ? '▸ ON' : '▸ OFF';
+                document.getElementById('hiddenCheck').textContent = state.showHidden ? '✓' : '';
+            }
+
+            document.getElementById('toggleHiddenBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                state.showHidden = !state.showHidden;
+                syncHiddenUI();
+                renderAll();
+                closeDropdown();
+                showToast(state.showHidden ? 'Hidden files visible' : 'Hidden files hidden');
+            });
+
+            // Filter bar
+            document.getElementById('searchInput').addEventListener('input', e => {
+                state.search = e.target.value.trim().toLowerCase();
+                renderAll();
+            });
+            document.getElementById('typeFilter').addEventListener('change', e => {
+                state.typeFilter = e.target.value;
+                renderAll();
+            });
+            document.getElementById('closeFilterBtn').addEventListener('click', () => {
+                state.search = '';
+                state.typeFilter = 'all';
+                document.getElementById('searchInput').value = '';
+                document.getElementById('typeFilter').value = 'all';
+                document.getElementById('filterBar').classList.add('hidden');
+                renderAll();
+            });
+
+            // Bottom action bar
+            document.getElementById('backBtn').addEventListener('click', () => {
+                const pane = state.panes[state.activePane];
+                if (pane.histIdx > 0) {
+                    pane.histIdx--;
+                    pane.path = pane.history[pane.histIdx];
+                    renderAll();
+                    showToast('Back');
+                } else {
+                    showToast('At start of history');
+                }
+            });
+
+            document.getElementById('forwardBtn').addEventListener('click', () => {
+                const pane = state.panes[state.activePane];
+                if (pane.histIdx < pane.history.length - 1) {
+                    pane.histIdx++;
+                    pane.path = pane.history[pane.histIdx];
+                    renderAll();
+                    showToast('Forward');
+                } else {
+                    showToast('At latest path');
+                }
+            });
+
+            document.getElementById('upBtn').addEventListener('click', () => navigatePane(state.activePane, '..'));
+
+            document.getElementById('createBtn').addEventListener('click', () => {
+                openModal('Create New', `
+                    <div class="space-y-2">
+                        <select id="newKind" class="w-full bg-abyss border border-lineSubtle rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+                            <option value="folder">Folder</option>
+                            <option value="file">File</option>
+                        </select>
+                        <input id="newName" type="text" placeholder="Enter name (e.g. backup_2026)"
+                            class="w-full bg-abyss border border-lineSubtle rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+                    </div>
+                `, [
+                    { label: 'Cancel', primary: false, action: closeModal },
+                    {
+                        label: 'Create',
+                        primary: true,
+                        action: () => {
+                            const kind = document.getElementById('newKind').value;
+                            const name = (document.getElementById('newName').value || '').trim();
+                            if (!name) return;
+                            const pane = state.panes[state.activePane];
+                            pane.items.splice(1, 0, {
+                                id: `${Date.now()}_${name}`,
+                                name,
+                                type: kind,
+                                meta: kind === 'folder' ? '26-12-27 14:23' : '0 B',
+                                color: kind === 'folder' ? '#2563eb' : '#475569',
+                                icon: kind === 'folder' ? 'folder' : 'file'
+                            });
+                            renderAll();
+                            closeModal();
+                            showToast(`Created ${kind}: ${name}`);
+                        }
+                    }
+                ]);
+            });
+
+            document.getElementById('transferBtn').addEventListener('click', () => {
+                const srcSide = state.activePane;
+                const dstSide = srcSide === 'left' ? 'right' : 'left';
+                const src = state.panes[srcSide];
+                const dst = state.panes[dstSide];
+                if (src.selected.size === 0) {
+                    showToast('Swipe an item left/right first to select');
+                    return;
+                }
+                const moving = src.items.filter(i => src.selected.has(i.id) && i.name !== '..');
+                moving.forEach(item => {
+                    dst.items.splice(1, 0, { ...item, id: `copy_${Date.now()}_${item.name}` });
+                });
+                src.selected.clear();
+                renderAll();
+                showToast(`Transferred ${moving.length} item(s) to ${dstSide}`);
+            });
+
+            // Resizable split handle
+            const splitHandle = document.getElementById('splitHandle');
+            const leftWrap = document.getElementById('leftPaneWrap');
+            const rightWrap = document.getElementById('rightPaneWrap');
+            let resizing = false;
+
+            const startResize = () => { resizing = true; };
+            const doResize = (clientX) => {
+                if (!resizing) return;
+                const rect = document.getElementById('phoneShell').getBoundingClientRect();
+                const pct = Math.max(25, Math.min(75, ((clientX - rect.left) / rect.width) * 100));
+                leftWrap.style.width = `${pct}%`;
+                rightWrap.style.width = `${100 - pct}%`;
+            };
+            const stopResize = () => { resizing = false; };
+
+            splitHandle.addEventListener('mousedown', startResize);
+            splitHandle.addEventListener('touchstart', startResize, { passive: true });
+            window.addEventListener('mousemove', e => doResize(e.clientX));
+            window.addEventListener('touchmove', e => { if (resizing && e.touches[0]) doResize(e.touches[0].clientX); }, { passive: true });
+            window.addEventListener('mouseup', stopResize);
+            window.addEventListener('touchend', stopResize);
+
+            // Drawer & Modal listeners
+            document.getElementById('drawerBtn').addEventListener('click', openDrawer);
+            document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+            document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+            document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+            document.getElementById('modalBackdrop').addEventListener('click', e => {
+                if (e.target.id === 'modalBackdrop') closeModal();
+            });
+
+            // Init
+            renderDrawer();
+            renderAll();
+            setActivePane('left');
+        })();
+    </script>
+</body>
+</html>
