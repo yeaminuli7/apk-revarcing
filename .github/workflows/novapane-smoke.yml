@@ -237,15 +237,17 @@ jobs:
           tap(require(dump(), text="Jump to path", label="path jump menu item"))
           time.sleep(1)
           tap(require(dump(), description="Folder path input", label="path input"))
+          time.sleep(0.5)
           adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-          for _ in range(150):
+          for _ in range(40):
               adb("shell", "input", "keyevent", "KEYCODE_DEL")
-          adb("shell", "input", "text", "/sdcard/NovaPaneSmoke")
+              time.sleep(0.1)
+          adb("shell", "input", "text", "/storage/emulated/0/NovaPaneSmoke")
           time.sleep(1)
           tap(require(dump(), text="Open", label="path jump Open button"))
-          time.sleep(2)
+          time.sleep(3)
           require(dump(), text="note.txt", label="path jump destination file")
-          print("STORAGE_PATH_JUMP_OK: overflow menu -> /sdcard/NovaPaneSmoke -> note.txt")
+          print("STORAGE_PATH_JUMP_OK: overflow menu -> /storage/emulated/0/NovaPaneSmoke -> note.txt")
           PY
                 then
                   RESULT=1
