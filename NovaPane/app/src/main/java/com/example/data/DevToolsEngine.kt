@@ -218,29 +218,9 @@ object DevToolsEngine {
     }
 
     // --- Folder Compare ---
-    suspend fun compareFolders(leftDir: String, rightDir: String): List<FolderCompareItem> =
+    suspend fun compareFolders(leftDir: String, rightDir: String): Result<List<FolderCompareItem>> =
         withContext(Dispatchers.IO) {
-            val leftFiles = File(leftDir).listFiles()?.associateBy { it.name }.orEmpty()
-            val rightFiles = File(rightDir).listFiles()?.associateBy { it.name }.orEmpty()
-            val allNames = (leftFiles.keys + rightFiles.keys).sortedBy { it.lowercase() }
-            allNames.map { name ->
-                val l = leftFiles[name]
-                val r = rightFiles[name]
-                val le = l?.let {
-                    FileEntry(it.name, it.absolutePath, it.isDirectory, if (it.isDirectory) 0 else it.length(), it.lastModified(), "")
-                }
-                val re = r?.let {
-                    FileEntry(it.name, it.absolutePath, it.isDirectory, if (it.isDirectory) 0 else it.length(), it.lastModified(), "")
-                }
-                val status = when {
-                    l != null && r == null -> CompareStatus.ONLY_LEFT
-                    l == null && r != null -> CompareStatus.ONLY_RIGHT
-                    l != null && r != null && l.isDirectory && r.isDirectory -> CompareStatus.SAME
-                    l != null && r != null && l.length() == r.length() && (l.lastModified() / 1000 == r.lastModified() / 1000) -> CompareStatus.SAME
-                    else -> CompareStatus.MODIFIED
-                }
-                FolderCompareItem(name, l?.isDirectory ?: r!!.isDirectory, le, re, status)
-            }.sortedWith(compareByDescending<FolderCompareItem> { it.isDirectory }.thenBy { it.relativeName.lowercase() })
+            runCatching { FolderComparator.compare(File(leftDir), File(rightDir)) }
         }
 
     // --- Archive & APK Inspector ---

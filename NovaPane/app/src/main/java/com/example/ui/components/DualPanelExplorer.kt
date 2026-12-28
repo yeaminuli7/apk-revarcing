@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +49,9 @@ fun DualPanelExplorerScreen(
     onOpenSearch: (PanelSide) -> Unit,
     onSelectAll: (PanelSide) -> Unit,
     onClearSelection: (PanelSide) -> Unit,
+    onInvertSelection: (PanelSide) -> Unit,
+    onSelectSameType: (PanelSide) -> Unit,
+    onToggleDualPanel: () -> Unit,
     onOpenFilter: (PanelSide) -> Unit,
     onOpenSort: (PanelSide) -> Unit,
     onToggleHidden: () -> Unit,
@@ -126,8 +130,20 @@ fun DualPanelExplorerScreen(
                         OverflowMenuItem(Icons.Rounded.Search, "Search") {
                             menuExpanded = false; onOpenSearch(state.activeSide)
                         }
-                        OverflowMenuItem(Icons.Rounded.SelectAll, "Select all") {
+                        OverflowMenuItem(Icons.Rounded.SelectAll, "Select visible items") {
                             menuExpanded = false; onSelectAll(state.activeSide)
+                        }
+                        OverflowMenuItem(Icons.Rounded.Close, "Invert selection") {
+                            menuExpanded = false; onInvertSelection(state.activeSide)
+                        }
+                        OverflowMenuItem(Icons.Rounded.Check, "Select same type") {
+                            menuExpanded = false; onSelectSameType(state.activeSide)
+                        }
+                        OverflowMenuItem(
+                            Icons.Rounded.SwapHoriz,
+                            if (state.splitMode == SplitLayoutMode.SINGLE) "Show both panels" else "Single panel"
+                        ) {
+                            menuExpanded = false; onToggleDualPanel()
                         }
                         OverflowMenuItem(
                             Icons.Rounded.FilterAlt,
@@ -219,7 +235,10 @@ fun DualPanelExplorerScreen(
                         val diskText = if (primaryDisk != null) {
                             "Disk: ${formatCompactDisk(primaryDisk.usedBytes)}/${formatCompactDisk(primaryDisk.totalBytes)}"
                         } else ""
-                        val filterTag = if (active.filter != PanelFilter.ALL) " · ${active.filter.label}" else ""
+                        val filterTag = buildString {
+                            if (active.filter != PanelFilter.ALL) append(" · ${active.filter.label}")
+                            if (active.textFilter.isNotEmpty()) append(" · ${active.textFilter}")
+                        }
                         Text(
                             text = "Folders: $folderCount  Files: $fileCount  $diskText$filterTag",
                             fontFamily = JetBrainsMonoFamily,
@@ -228,6 +247,18 @@ fun DualPanelExplorerScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    if (state.splitMode == SplitLayoutMode.SINGLE) {
+                        IconButton(
+                            onClick = onToggleDualPanel,
+                            modifier = Modifier.testTag("show_dual_panels_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.SwapHoriz,
+                                contentDescription = "Show both panels",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                     // Hamburger 3-line Menu on the RIGHT
                     IconButton(
@@ -252,69 +283,61 @@ fun DualPanelExplorerScreen(
             )
         }
 
-        // --- Edge-to-Edge Flush 50/50 Dual Panel Area (Matches Reference Screenshot 2!) ---
+        // The saved layout preference controls the actual panel arrangement.
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
         ) {
             val totalW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-            Row(modifier = Modifier.fillMaxSize()) {
+            val totalH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
+            @Composable
+            fun panel(side: PanelSide, modifier: Modifier) {
+                val panelState = if (side == PanelSide.LEFT) state.leftPanel else state.rightPanel
                 FlushFilePane(
-                    panel = state.leftPanel,
-                    isActive = state.activeSide == PanelSide.LEFT,
-                    isRecycleBin = state.leftPanel.currentPath == recycleBinPath,
+                    panel = panelState,
+                    isActive = state.activeSide == side,
+                    isRecycleBin = panelState.currentPath == recycleBinPath,
                     rootPath = rootPath,
                     extPath = extPath,
-                    modifier = Modifier.weight(state.splitRatio).fillMaxHeight(),
-                    onActivate = { onSelectPanel(PanelSide.LEFT) },
-                    onNavigateUp = { onNavigateUp(PanelSide.LEFT) },
-                    onNavigatePath = { onSelectPanel(PanelSide.LEFT) },
-                    onEntryClick = { onEntryClick(PanelSide.LEFT, it) },
-                    onEntryLongClick = { onEntryLongClick(PanelSide.LEFT, it) },
-                    onToggleSelect = { onToggleSelect(PanelSide.LEFT, it) },
+                    modifier = modifier,
+                    showPermissions = state.showPermissions,
+                    compactDensity = state.compactDensity,
+                    onActivate = { onSelectPanel(side) },
+                    onNavigateUp = { onNavigateUp(side) },
+                    onNavigatePath = { onSelectPanel(side) },
+                    onEntryClick = { onEntryClick(side, it) },
+                    onEntryLongClick = { onEntryLongClick(side, it) },
+                    onToggleSelect = { onToggleSelect(side, it) },
                     onEmptyRecycleBin = onEmptyRecycleBin,
                     onExtractArchiveAll = onExtractArchiveAll,
                     onInspectArchive = onInspectArchive
                 )
+            }
 
-                // Hairline resizable split divider (1dp visible line inside 3dp drag zone)
-                Box(
-                    modifier = Modifier
-                        .width(3.dp)
-                        .fillMaxHeight()
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures { _, dragAmount ->
-                                onUpdateSplitRatio(state.splitRatio + dragAmount / totalW)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(nova.divider)
+            when (state.splitMode) {
+                SplitLayoutMode.VERTICAL -> Row(modifier = Modifier.fillMaxSize()) {
+                    panel(PanelSide.LEFT, Modifier.weight(state.splitRatio).fillMaxHeight())
+                    PanelDivider(
+                        horizontal = true,
+                        totalSize = totalW,
+                        ratio = state.splitRatio,
+                        onRatioChange = onUpdateSplitRatio
                     )
+                    panel(PanelSide.RIGHT, Modifier.weight(1f - state.splitRatio).fillMaxHeight())
                 }
-
-                FlushFilePane(
-                    panel = state.rightPanel,
-                    isActive = state.activeSide == PanelSide.RIGHT,
-                    isRecycleBin = state.rightPanel.currentPath == recycleBinPath,
-                    rootPath = rootPath,
-                    extPath = extPath,
-                    modifier = Modifier.weight(1f - state.splitRatio).fillMaxHeight(),
-                    onActivate = { onSelectPanel(PanelSide.RIGHT) },
-                    onNavigateUp = { onNavigateUp(PanelSide.RIGHT) },
-                    onNavigatePath = { onSelectPanel(PanelSide.RIGHT) },
-                    onEntryClick = { onEntryClick(PanelSide.RIGHT, it) },
-                    onEntryLongClick = { onEntryLongClick(PanelSide.RIGHT, it) },
-                    onToggleSelect = { onToggleSelect(PanelSide.RIGHT, it) },
-                    onEmptyRecycleBin = onEmptyRecycleBin,
-                    onExtractArchiveAll = onExtractArchiveAll,
-                    onInspectArchive = onInspectArchive
-                )
+                SplitLayoutMode.HORIZONTAL -> Column(modifier = Modifier.fillMaxSize()) {
+                    panel(PanelSide.LEFT, Modifier.weight(state.splitRatio).fillMaxWidth())
+                    PanelDivider(
+                        horizontal = false,
+                        totalSize = totalH,
+                        ratio = state.splitRatio,
+                        onRatioChange = onUpdateSplitRatio
+                    )
+                    panel(PanelSide.RIGHT, Modifier.weight(1f - state.splitRatio).fillMaxWidth())
+                }
+                SplitLayoutMode.SINGLE -> panel(state.activeSide, Modifier.fillMaxSize())
             }
         }
 
@@ -478,6 +501,47 @@ private fun ActionIconSlot(
 }
 
 @Composable
+private fun PanelDivider(
+    horizontal: Boolean,
+    totalSize: Float,
+    ratio: Float,
+    onRatioChange: (Float) -> Unit
+) {
+    val nova = LocalNovaColors.current
+    val currentRatio by rememberUpdatedState(ratio)
+    Box(
+        modifier = if (horizontal) {
+            Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .pointerInput(totalSize) {
+                    detectHorizontalDragGestures { _, dragAmount ->
+                        onRatioChange(currentRatio + dragAmount / totalSize)
+                    }
+                }
+        } else {
+            Modifier
+                .height(3.dp)
+                .fillMaxWidth()
+                .pointerInput(totalSize) {
+                    detectVerticalDragGestures { _, dragAmount ->
+                        onRatioChange(currentRatio + dragAmount / totalSize)
+                    }
+                }
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = if (horizontal) {
+                Modifier.width(1.dp).fillMaxHeight().background(nova.divider)
+            } else {
+                Modifier.height(1.dp).fillMaxWidth().background(nova.divider)
+            }
+        )
+    }
+}
+
+@Composable
 private fun FlushFilePane(
     panel: PanelState,
     isActive: Boolean,
@@ -493,7 +557,9 @@ private fun FlushFilePane(
     onToggleSelect: (FileEntry) -> Unit,
     onEmptyRecycleBin: () -> Unit,
     onExtractArchiveAll: (String) -> Unit,
-    onInspectArchive: (String, String) -> Unit
+    onInspectArchive: (String, String) -> Unit,
+    showPermissions: Boolean = true,
+    compactDensity: Boolean = true
 ) {
     val nova = LocalNovaColors.current
     val bgColor by animateColorAsState(
@@ -653,6 +719,8 @@ private fun FlushFilePane(
                             entry = entry,
                             isActivePane = isActive,
                             selected = entry.uniqueKey in panel.selectedKeys,
+                            showPermissions = showPermissions,
+                            compactDensity = compactDensity,
                             onClick = { onEntryClick(entry) },
                             onLongClick = { onEntryLongClick(entry) },
                             onToggleSelect = { onToggleSelect(entry) }
@@ -670,6 +738,8 @@ private fun CleanFileRow(
     entry: FileEntry,
     isActivePane: Boolean,
     selected: Boolean,
+    showPermissions: Boolean = true,
+    compactDensity: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onToggleSelect: () -> Unit
@@ -693,16 +763,16 @@ private fun CleanFileRow(
             .fillMaxWidth()
             .background(if (selected) nova.selectedRowBg else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .heightIn(min = 50.dp)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .heightIn(min = if (compactDensity) 42.dp else 58.dp)
+            .padding(horizontal = 8.dp, vertical = if (compactDensity) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Option A crisp rounded-square tile with emerald/slate folder or bordered format badge
         Box(
             modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .size(34.dp)
-                .clip(RoundedCornerShape(8.dp))
+            .minimumInteractiveComponentSize()
+            .size(if (compactDensity) 30.dp else 38.dp)
+            .clip(RoundedCornerShape(8.dp))
                 .background(tileBg)
                 .then(
                     if (tileBorderColor != Color.Transparent) {
@@ -752,15 +822,16 @@ private fun CleanFileRow(
                 ),
                 color = if (entry.isHidden) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                 else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = if (compactDensity) 1 else 2,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(1.dp))
-            val meta = if (entry.isDirectory) {
+            val details = if (entry.isDirectory) {
                 formatTimestamp(entry.lastModifiedMs)
             } else {
                 "${formatTimestamp(entry.lastModifiedMs)}  ${formatFileSize(entry.sizeBytes)}"
             }
+            val meta = if (showPermissions) "${entry.permissions} · $details" else details
             Text(
                 text = meta,
                 fontFamily = JetBrainsMonoFamily,

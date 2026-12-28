@@ -138,6 +138,13 @@ private fun NovaPaneApp(
                         onOpenSearch = { side -> showSearchForSide = side },
                         onSelectAll = viewModel::selectAll,
                         onClearSelection = viewModel::clearSelection,
+                        onInvertSelection = viewModel::invertSelection,
+                        onSelectSameType = viewModel::selectSameType,
+                        onToggleDualPanel = {
+                            viewModel.setSplitMode(
+                                if (state.splitMode == SplitLayoutMode.SINGLE) SplitLayoutMode.VERTICAL else SplitLayoutMode.SINGLE
+                            )
+                        },
                         onOpenFilter = { side -> showFilterForSide = side },
                         onOpenSort = { side -> showSortForSide = side },
                         onToggleHidden = viewModel::toggleShowHidden,
@@ -401,8 +408,9 @@ private fun NovaPaneApp(
         val p = if (side == PanelSide.LEFT) state.leftPanel else state.rightPanel
         FilterOptionsDialog(
             currentFilter = p.filter,
+            currentQuery = p.textFilter,
             onDismiss = { showFilterForSide = null },
-            onApply = { f -> viewModel.setFilter(side, f) }
+            onApply = { filter, query -> viewModel.setFilter(side, filter, query) }
         )
     }
 

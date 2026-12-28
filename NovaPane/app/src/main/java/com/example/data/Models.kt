@@ -86,6 +86,7 @@ data class PanelState(
     val sortField: SortField = SortField.NAME,
     val sortOrder: SortOrder = SortOrder.ASC,
     val filter: PanelFilter = PanelFilter.ALL,
+    val textFilter: String = "",
     val history: List<String> = listOf(currentPath),
     val historyIndex: Int = 0,
     val isLoading: Boolean = false,
@@ -100,14 +101,17 @@ data class PanelState(
     val canGoForward: Boolean get() = historyIndex < history.lastIndex
     val selectedEntries: List<FileEntry> get() = entries.filter { it.uniqueKey in selectedKeys }
     val filteredEntries: List<FileEntry>
-        get() = when (filter) {
-            PanelFilter.ALL -> entries
-            PanelFilter.FOLDERS -> entries.filter { it.isDirectory }
-            PanelFilter.ARCHIVES -> entries.filter { it.isDirectory || it.category == FileCategory.APK || it.category == FileCategory.ARCHIVE }
-            PanelFilter.CODE -> entries.filter { it.isDirectory || it.category == FileCategory.CODE }
-            PanelFilter.MEDIA -> entries.filter { it.isDirectory || it.category == FileCategory.IMAGE || it.category == FileCategory.AUDIO || it.category == FileCategory.VIDEO }
-            PanelFilter.DATABASE -> entries.filter { it.isDirectory || it.category == FileCategory.DATABASE }
-            PanelFilter.TEXT -> entries.filter { it.isDirectory || it.category == FileCategory.TEXT || it.category == FileCategory.PDF }
+        get() {
+            val categoryEntries = when (filter) {
+                PanelFilter.ALL -> entries
+                PanelFilter.FOLDERS -> entries.filter { it.isDirectory }
+                PanelFilter.ARCHIVES -> entries.filter { it.isDirectory || it.category == FileCategory.APK || it.category == FileCategory.ARCHIVE }
+                PanelFilter.CODE -> entries.filter { it.isDirectory || it.category == FileCategory.CODE }
+                PanelFilter.MEDIA -> entries.filter { it.isDirectory || it.category == FileCategory.IMAGE || it.category == FileCategory.AUDIO || it.category == FileCategory.VIDEO }
+                PanelFilter.DATABASE -> entries.filter { it.isDirectory || it.category == FileCategory.DATABASE }
+                PanelFilter.TEXT -> entries.filter { it.isDirectory || it.category == FileCategory.TEXT || it.category == FileCategory.PDF }
+            }
+            return categoryEntries.filter { NameFilter.matches(it.name, textFilter) }
         }
 }
 

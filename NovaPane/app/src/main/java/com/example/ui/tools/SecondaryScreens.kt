@@ -43,11 +43,15 @@ fun FolderCompareScreen(
     var items by remember { mutableStateOf<List<FolderCompareItem>>(emptyList()) }
     var filterDiffOnly by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(leftPath, rightPath) {
         loading = true
+        errorMessage = null
         scope.launch {
-            items = DevToolsEngine.compareFolders(leftPath, rightPath)
+            DevToolsEngine.compareFolders(leftPath, rightPath)
+                .onSuccess { items = it }
+                .onFailure { errorMessage = it.message ?: "Folder comparison failed" }
             loading = false
         }
     }
@@ -85,7 +89,11 @@ fun FolderCompareScreen(
             )
         }
     ) { innerPadding ->
-        if (loading) {
+        if (errorMessage != null) {
+            Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                Text(errorMessage!!, color = nova.danger, modifier = Modifier.padding(16.dp))
+            }
+        } else if (loading) {
             Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }

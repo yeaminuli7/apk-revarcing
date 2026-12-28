@@ -233,9 +233,16 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setFilter(side: PanelSide, filter: PanelFilter) {
-        updatePanel(side) { it.copy(filter = filter) }
-        toast(if (filter == PanelFilter.ALL) "Filter cleared" else "Filter: ${filter.label}")
+    fun setFilter(side: PanelSide, filter: PanelFilter, textFilter: String? = null) {
+        val query = (textFilter ?: getPanel(side).textFilter).trim()
+        val validation = runCatching { NameFilter.validate(query) }
+        if (validation.isFailure) {
+            toast(validation.exceptionOrNull()?.message ?: "Invalid name filter")
+            return
+        }
+        updatePanel(side) { it.copy(filter = filter, textFilter = query) }
+        val categoryLabel = if (filter == PanelFilter.ALL) "All types" else filter.label
+        toast(if (query.isEmpty()) categoryLabel else "$categoryLabel · $query")
     }
 
     fun setAsHome(path: String) {
@@ -315,7 +322,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectAll(side: PanelSide) {
-        updatePanel(side) { p -> p.copy(selectedKeys = p.entries.map { it.uniqueKey }.toSet()) }
+        updatePanel(side) { p -> p.copy(selectedKeys = p.filteredEntries.map { it.uniqueKey }.toSet()) }
     }
 
     fun clearSelection(side: PanelSide) {
@@ -324,9 +331,24 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun invertSelection(side: PanelSide) {
         updatePanel(side) { p ->
-            val all = p.entries.map { it.uniqueKey }.toSet()
+            val all = p.filteredEntries.map { it.uniqueKey }.toSet()
             p.copy(selectedKeys = all - p.selectedKeys)
         }
+    }
+
+    fun selectSameType(side: PanelSide) {
+        val panel = getPanel(side)
+        val selected = panel.selectedEntries
+        if (selected.isEmpty()) {
+            toast("Select an item first")
+            return
+        }
+        val category = selected.first().category
+        val matching = panel.filteredEntries.filter { it.category == category }
+        updatePanel(side) { p ->
+            p.copy(selectedKeys = matching.map { it.uniqueKey }.toSet())
+        }
+        toast("Selected ${matching.size} ${category.name.lowercase()} item(s)")
     }
 
     fun onEntryClick(side: PanelSide, entry: FileEntry) {
@@ -452,19 +474,35 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (selected.any { it.isArchiveEntry }) {
-            val archivePath = selected.first().archiveFilePath!!
+            if (selected.any { !it.isArchiveEntry }) {
+                toast("Extract archive items separately from local files")
+                return
+            }
+            if (opposite.isInsideArchive) {
+                toast("Choose a local folder as the extraction destination")
+                return
+            }
+            val archiveGroups = selected.groupBy { it.archiveFilePath }
             viewModelScope.launch {
                 _uiState.update { it.copy(isBusy = true) }
-                repository.extractFromArchive(
-                    archivePath,
-                    selected.mapNotNull { it.archiveEntryPath },
-                    opposite.currentPath
-                ).onSuccess { count ->
-                    toast("Extracted $count file(s) → ${File(opposite.currentPath).name}")
+                try {
+                    var total = 0
+                    archiveGroups.forEach { (archivePath, entries) ->
+                        repository.extractFromArchive(
+                            archivePath!!,
+                            entries.mapNotNull { it.archiveEntryPath },
+                            opposite.currentPath
+                        ).onSuccess { count -> total += count }
+                            .onFailure { throw it }
+                    }
+                    toast("Extracted $total file(s) → ${File(opposite.currentPath).name}")
                     clearSelection(active.side)
                     refreshBothPanels()
-                }.onFailure { toast(it.message ?: "Extract failed") }
-                _uiState.update { it.copy(isBusy = false) }
+                } catch (error: Exception) {
+                    toast(error.message ?: "Extract failed")
+                } finally {
+                    _uiState.update { it.copy(isBusy = false) }
+                }
             }
             return
         }
@@ -491,17 +529,21 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun performCopyOrMove(paths: List<String>, targetDir: String, isMove: Boolean, action: ConflictAction) {
+        val sourceSide = _uiState.value.activeSide
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
-            repository.copyOrMove(paths, targetDir, isMove, action)
-                .onSuccess { count ->
-                    val verb = if (isMove) "Moved" else "Copied"
-                    toast("$verb $count item(s) → ${File(targetDir).name}")
-                    clearSelection(_uiState.value.activeSide)
-                    refreshBothPanels()
-                }
-                .onFailure { toast(it.message ?: "Operation failed") }
-            _uiState.update { it.copy(isBusy = false) }
+            try {
+                repository.copyOrMove(paths, targetDir, isMove, action)
+                    .onSuccess { count ->
+                        val verb = if (isMove) "Moved" else "Copied"
+                        toast("$verb $count item(s) → ${File(targetDir).name}")
+                        clearSelection(sourceSide)
+                        refreshBothPanels()
+                    }
+                    .onFailure { toast(it.message ?: "Operation failed") }
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
@@ -569,16 +611,24 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun extractAllArchiveToOpposite(archivePath: String) {
-        val target = _uiState.value.oppositePanel.currentPath
+        val opposite = _uiState.value.oppositePanel
+        if (opposite.isInsideArchive) {
+            toast("Choose a local folder as the extraction destination")
+            return
+        }
+        val target = opposite.currentPath
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
-            repository.extractFromArchive(archivePath, null, target)
-                .onSuccess { count ->
-                    toast("Extracted $count file(s) → ${File(target).name}")
-                    refreshBothPanels()
-                }
-                .onFailure { toast(it.message ?: "Extract failed") }
-            _uiState.update { it.copy(isBusy = false) }
+            try {
+                repository.extractFromArchive(archivePath, null, target)
+                    .onSuccess { count ->
+                        toast("Extracted $count file(s) → ${File(target).name}")
+                        refreshBothPanels()
+                    }
+                    .onFailure { toast(it.message ?: "Extract failed") }
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
         }
     }
 
@@ -594,7 +644,12 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun importUri(uri: Uri) {
-        val targetDir = _uiState.value.activePanel.currentPath
+        val active = _uiState.value.activePanel
+        if (active.isInsideArchive) {
+            toast("Exit the archive before importing files")
+            return
+        }
+        val targetDir = active.currentPath
         viewModelScope.launch {
             repository.importContentUri(getApplication<Application>().contentResolver, uri, targetDir)
                 .onSuccess { f ->
@@ -606,7 +661,12 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveTextContentToActivePanel(fileName: String, content: String) {
-        val dir = _uiState.value.activePanel.currentPath
+        val active = _uiState.value.activePanel
+        if (active.isInsideArchive) {
+            toast("Exit the archive before saving files")
+            return
+        }
+        val dir = active.currentPath
         val safeName = runCatching { WorkspaceRepository.requireSafeFileName(fileName) }
             .getOrElse {
                 toast(it.message ?: "Invalid file name")

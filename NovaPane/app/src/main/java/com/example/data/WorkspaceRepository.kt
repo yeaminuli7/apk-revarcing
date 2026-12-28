@@ -444,11 +444,11 @@ class WorkspaceRepository(private val context: Context) {
     }
 
     suspend fun findCollisions(sourcePaths: List<String>, targetDir: String): List<String> = withContext(Dispatchers.IO) {
-        val target = File(targetDir)
+        val target = File(targetDir).canonicalFile
         sourcePaths.mapNotNull { sp ->
-            val src = File(sp)
-            if (File(target, src.name).exists() && src.parentFile?.absolutePath != target.absolutePath) src.name
-            else null
+            val src = File(sp).canonicalFile
+            val destination = File(target, src.name)
+            if (destination.exists() && destination.canonicalFile != src) src.name else null
         }
     }
 
@@ -460,34 +460,10 @@ class WorkspaceRepository(private val context: Context) {
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val target = File(targetDir)
-            if (!target.exists()) target.mkdirs()
-            var count = 0
-            var totalBytes = 0L
-            for (sp in sourcePaths) {
-                val src = File(sp)
-                if (!src.exists()) continue
-                var dst = File(target, src.name)
-                if (src.absolutePath == dst.absolutePath) continue
-                if (src.isDirectory && dst.absolutePath.startsWith(src.absolutePath + File.separator)) {
-                    throw IllegalStateException("Cannot copy folder into itself: ${src.name}")
-                }
-                if (dst.exists()) {
-                    when (conflictAction) {
-                        ConflictAction.SKIP -> continue
-                        ConflictAction.OVERWRITE -> dst.deleteRecursively()
-                        ConflictAction.KEEP_BOTH -> dst = uniqueSibling(target, src.name)
-                    }
-                }
-                val bytes = copyRecursive(src, dst)
-                totalBytes += bytes
-                if (isMove) {
-                    if (src.isDirectory) src.deleteRecursively() else src.delete()
-                }
-                count++
-            }
+            val summary = FileTransfer.execute(sourcePaths, target, isMove, conflictAction)
             val op = if (isMove) "MOVE" else "COPY"
-            appendLog(log(op, "$count item(s) → ${target.name}", totalBytes))
-            count
+            appendLog(log(op, "${summary.count} item(s) → ${target.name}", summary.bytes))
+            summary.count
         }
     }
 
@@ -601,34 +577,63 @@ class WorkspaceRepository(private val context: Context) {
         level: Int = Deflater.DEFAULT_COMPRESSION
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val outFile = File(outputZipPath)
-            outFile.parentFile?.mkdirs()
-            var totalBytes = 0L
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(outFile))).use { zos ->
-                zos.setLevel(level)
-                sourcePaths.forEach { sp ->
-                    val src = File(sp)
-                    if (src.exists()) {
-                        totalBytes += zipRecursive(zos, src, src.name)
+            val outFile = File(outputZipPath).canonicalFile
+            val parent = outFile.parentFile ?: throw IllegalArgumentException("Archive has no parent folder")
+            if (!parent.exists() && !parent.mkdirs()) {
+                throw IllegalStateException("Could not create archive folder")
+            }
+            require(parent.isDirectory) { "Archive destination is not a folder" }
+            val sources = sourcePaths.map { File(it).canonicalFile }.distinct()
+            require(sources.isNotEmpty()) { "Select at least one item" }
+            sources.forEach { source ->
+                require(source.exists()) { "Source missing: ${source.name}" }
+                require(source != outFile) { "An archive cannot contain itself" }
+            }
+
+            // Write beside the destination and install only after a complete ZIP
+            // has been produced. The temporary file is excluded if the destination
+            // directory is also one of the source folders.
+            val temp = File(parent, ".novapane-archive-${UUID.randomUUID()}.zip")
+            try {
+                val excludedPaths = setOf(outFile.path, temp.canonicalPath)
+                val seenEntries = mutableSetOf<String>()
+                ZipOutputStream(BufferedOutputStream(FileOutputStream(temp))).use { zos ->
+                    zos.setLevel(level)
+                    sources.forEach { source ->
+                        zipRecursive(zos, source, source.name, excludedPaths, seenEntries)
                     }
                 }
+                FileTransfer.installStaging(temp, outFile)
+                appendLog(log("ZIP", "Created ${outFile.name} (${sources.size} source(s))", outFile.length()))
+                outFile
+            } finally {
+                if (temp.exists()) temp.delete()
             }
-            appendLog(log("ZIP", "Created ${outFile.name} (${sourcePaths.size} source(s))", outFile.length()))
-            outFile
         }
     }
 
-    private fun zipRecursive(zos: ZipOutputStream, file: File, entryName: String): Long {
+    private fun zipRecursive(
+        zos: ZipOutputStream,
+        file: File,
+        entryName: String,
+        excludedPaths: Set<String>,
+        seenEntries: MutableSet<String>
+    ): Long {
+        if (file.canonicalPath in excludedPaths) return 0L
         if (file.isDirectory) {
             val dirName = if (entryName.endsWith("/")) entryName else "$entryName/"
-            zos.putNextEntry(ZipEntry(dirName))
-            zos.closeEntry()
+            if (seenEntries.add(dirName)) {
+                zos.putNextEntry(ZipEntry(dirName))
+                zos.closeEntry()
+            }
             var total = 0L
-            file.listFiles()?.forEach { child ->
-                total += zipRecursive(zos, child, "$dirName${child.name}")
+            val children = file.listFiles() ?: throw IllegalStateException("Cannot read folder: ${file.name}")
+            children.forEach { child ->
+                total += zipRecursive(zos, child, "$dirName${child.name}", excludedPaths, seenEntries)
             }
             return total
         } else {
+            if (!seenEntries.add(entryName)) return 0L
             val entry = ZipEntry(entryName)
             zos.putNextEntry(entry)
             val bytes = BufferedInputStream(FileInputStream(file)).use { it.copyTo(zos) }
@@ -643,29 +648,41 @@ class WorkspaceRepository(private val context: Context) {
         targetDir: String
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val destRoot = File(targetDir).apply { mkdirs() }
-            val destCanonical = destRoot.canonicalPath + File.separator
+            val archive = File(archivePath)
+            require(archive.isFile) { "Archive not found" }
+            val destRoot = File(targetDir)
+            if (!destRoot.exists() && !destRoot.mkdirs()) {
+                throw IllegalStateException("Could not create extraction folder")
+            }
+            require(destRoot.isDirectory) { "Extraction destination is not a folder" }
             var extracted = 0
             var bytes = 0L
-            ZipFile(File(archivePath)).use { zip ->
-                val enum = zip.entries()
-                while (enum.hasMoreElements()) {
-                    val entry = enum.nextElement()
-                    val name = entry.name.trimStart('/')
-                    val matches = entryPaths == null || entryPaths.any { filter ->
+            ZipFile(archive).use { zip ->
+                val entries = java.util.Collections.list(zip.entries()).filter { entry ->
+                    entryPaths == null || entryPaths.any { filter ->
                         val normalized = filter.trimStart('/')
-                        name == normalized || (normalized.endsWith("/") && name.startsWith(normalized))
+                        entry.name == normalized ||
+                            (normalized.endsWith("/") && entry.name.startsWith(normalized))
                     }
-                    if (!matches) continue
-                    val outFile = File(destRoot, name)
-                    // Zip Slip protection
-                    if (!outFile.canonicalPath.startsWith(destCanonical) && outFile.canonicalPath != destRoot.canonicalPath) {
-                        throw SecurityException("Blocked unsafe ZIP path: $name")
-                    }
+                }
+                // Validate every selected entry before writing the first file.
+                // This prevents a bad entry near the end of a ZIP from leaving a
+                // partially extracted archive behind.
+                entries.forEach { entry ->
+                    ArchivePathValidator.extractionTarget(destRoot, entry.name)
+                }
+                entries.forEach { entry ->
+                    val outFile = ArchivePathValidator.extractionTarget(destRoot, entry.name)
                     if (entry.isDirectory) {
-                        outFile.mkdirs()
+                        if (!outFile.exists() && !outFile.mkdirs()) {
+                            throw IllegalStateException("Could not create folder: ${outFile.name}")
+                        }
                     } else {
-                        outFile.parentFile?.mkdirs()
+                        outFile.parentFile?.let { parent ->
+                            if (!parent.exists() && !parent.mkdirs()) {
+                                throw IllegalStateException("Could not create parent folder")
+                            }
+                        }
                         zip.getInputStream(entry).use { input ->
                             BufferedOutputStream(FileOutputStream(outFile)).use { out ->
                                 bytes += input.copyTo(out)

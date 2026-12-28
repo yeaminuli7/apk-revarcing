@@ -273,10 +273,12 @@ fun SortOptionsDialog(
 @Composable
 fun FilterOptionsDialog(
     currentFilter: PanelFilter,
+    currentQuery: String = "",
     onDismiss: () -> Unit,
-    onApply: (PanelFilter) -> Unit
+    onApply: (PanelFilter, String) -> Unit
 ) {
     var selected by remember { mutableStateOf(currentFilter) }
+    var query by remember { mutableStateOf(currentQuery) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Filter Active Panel") },
@@ -286,7 +288,7 @@ fun FilterOptionsDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { selected = pf }
                             .padding(horizontal = 8.dp),
@@ -297,9 +299,21 @@ fun FilterOptionsDialog(
                         Text(pf.label)
                     }
                 }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Name filter") },
+                    placeholder = { Text("text, !exclude, /regex/") },
+                    supportingText = { Text("Plain text, !exclude, /regex/, or !/negated-regex/") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
-        confirmButton = { Button(onClick = { onApply(selected); onDismiss() }) { Text("Apply") } },
+        confirmButton = {
+            Button(onClick = { onApply(selected, query.trim()); onDismiss() }) { Text("Apply") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
