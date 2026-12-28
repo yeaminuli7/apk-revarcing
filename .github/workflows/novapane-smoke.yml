@@ -34,57 +34,69 @@ jobs:
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
 
-      - name: Set up Android SDK
-        run: |
-          set -euo pipefail
-          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SM" --licenses > /dev/null 2>&1 || true
-          "$SM" "platform-tools"
-          "$SM" "platforms;android-36"
-
       - name: Install, launch and inspect NovaPane
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: >-
-            -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-            -camera-back none -camera-front none
-          script: |
-            set -u
-            mkdir -p ci-logs
+        run: |
+          set -u
+          mkdir -p ci-logs
+          exec > >(tee ci-logs/novapane-smoke.log) 2>&1
+          set -x
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export PATH="$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          AVD_NAME="novapane-smoke"
+          IMAGE="system-images;android-33;google_apis;x86_64"
+          RESULT=0
+          EMULATOR_PID=""
+          cleanup() {
+            if [ -n "$EMULATOR_PID" ]; then
+              kill "$EMULATOR_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "emulator" "platform-tools" "platforms;android-33" "$IMAGE" || RESULT=1
+          if [ "$RESULT" -eq 0 ]; then
+            echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD_NAME" -k "$IMAGE" --device "pixel_6" --force || RESULT=1
+          fi
+          if [ "$RESULT" -eq 0 ]; then
+            "$SDK/emulator/emulator" -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot -wipe-data > ci-logs/emulator.log 2>&1 &
+            EMULATOR_PID=$!
+          fi
+          if [ "$RESULT" -eq 0 ]; then
+            BOOTED=0
+            for i in $(seq 1 90); do
+              if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
+                BOOTED=1
+                break
+              fi
+              sleep 2
+            done
+            adb devices
+            if [ "$BOOTED" -ne 1 ]; then RESULT=1; fi
+          fi
+          if [ "$RESULT" -eq 0 ]; then
             PKG="com.aistudio.novapane.mgrxkv"
             ACT="com.example.MainActivity"
             APK="artifacts/NovaPane-1.0-debug.apk"
-            RESULT=0
-            {
-              echo "=== devices ==="
-              adb devices
-              echo "=== install ==="
-              adb uninstall "$PKG" || true
-              adb install -r "$APK" || RESULT=1
-              if [ "$RESULT" -eq 0 ]; then
-                adb logcat -c
-                echo "=== launch ==="
-                adb shell am start -W -n "$PKG/$ACT" || RESULT=1
-                sleep 20
-                echo "=== process ==="
-                adb shell pidof "$PKG" || RESULT=1
-                echo "=== logcat ==="
-                adb logcat -d
-              fi
-            } > ci-logs/novapane-smoke.log 2>&1
-            cat ci-logs/novapane-smoke.log
-            if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then
-              RESULT=1
+            adb uninstall "$PKG" || true
+            adb install -r "$APK" || RESULT=1
+            if [ "$RESULT" -eq 0 ]; then
+              adb logcat -c
+              adb shell am start -W -n "$PKG/$ACT" || RESULT=1
+              sleep 20
+              PID=$(adb shell pidof "$PKG" | tr -d '\r')
+              echo "NovaPane PID=$PID"
+              if [ -z "$PID" ]; then RESULT=1; fi
+              adb logcat -d -t 500
             fi
-            if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then
-              RESULT=1
-            fi
-            exit "$RESULT"
+          fi
+          if [ -f ci-logs/emulator.log ]; then
+            echo "=== emulator output ==="
+            cat ci-logs/emulator.log
+          fi
+          if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          exit "$RESULT"
 
       - name: Publish smoke log to this branch
         if: always() && github.ref == 'refs/heads/arena/44b9edb3-apk-revarcing'
