@@ -1,9 +1,13 @@
 package com.example.data
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.StatFs
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +48,26 @@ class WorkspaceRepository(private val context: Context) {
     val rootDir: File = File(context.filesDir, "workspace").apply { mkdirs() }
     val recycleBinDir: File = File(rootDir, ".recycle_bin").apply { mkdirs() }
     val externalAppDir: File? = context.getExternalFilesDir(null)?.apply { mkdirs() }
+    val packageName: String = context.packageName
+
+    /** Shared storage is exposed only after the user grants the appropriate access. */
+    val deviceStorageDir: File? = run {
+        val state = Environment.getExternalStorageState()
+        if (state == Environment.MEDIA_MOUNTED || state == Environment.MEDIA_MOUNTED_READ_ONLY) {
+            @Suppress("DEPRECATION")
+            Environment.getExternalStorageDirectory()
+        } else null
+    }
+    val publicStorageDirectories: List<File> = deviceStorageDir?.let { root ->
+        listOf(
+            File(root, Environment.DIRECTORY_DOWNLOADS),
+            File(root, Environment.DIRECTORY_DOCUMENTS),
+            File(root, Environment.DIRECTORY_PICTURES),
+            File(root, Environment.DIRECTORY_MUSIC),
+            File(root, Environment.DIRECTORY_MOVIES),
+            File(root, Environment.DIRECTORY_DCIM)
+        ).filter { it.exists() }
+    }.orEmpty()
 
     private val prefs = context.getSharedPreferences("novapane_prefs", Context.MODE_PRIVATE)
 
@@ -72,6 +96,7 @@ class WorkspaceRepository(private val context: Context) {
 
             ## Key Capabilities
             - **Dual-Panel Explorer**: Tap either panel header (`L` / `R`) to focus it. Copy or move files straight to the opposite panel in one tap.
+            - **Device Storage**: Open the drawer to browse shared storage after granting the Android storage permission.
             - **Archive Browsing**: Tap any `.zip`, `.apk`, or `.jar` to browse entries inside the panel or inspect DEX/manifest details.
             - **Built-in Editors & Viewers**: Syntax-highlighted Code Editor, Hex Dump Inspector, SQLite DB Browser, Image Zoom Viewer, and LCS Diff Viewer.
             - **Developer Toolbox**: Base64 / Hex / Unicode / URL codecs, MD5 / SHA-256 checksums, JSON formatter, Regex tester, and live HTTP client.
@@ -257,6 +282,7 @@ class WorkspaceRepository(private val context: Context) {
         sortOrder: SortOrder
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(dirPath)
             val dir = File(dirPath)
             if (!dir.exists() || !dir.isDirectory) {
                 throw IllegalStateException("Directory not accessible: $dirPath")
@@ -285,6 +311,7 @@ class WorkspaceRepository(private val context: Context) {
         sortOrder: SortOrder
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(archivePath)
             val prefix = internalPath.trim('/').let { if (it.isEmpty()) "" else "$it/" }
             val folderMap = mutableMapOf<String, FileEntry>()
             val files = mutableListOf<FileEntry>()
@@ -412,6 +439,7 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun createFolder(parentPath: String, name: String): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(parentPath)
             val target = childFile(File(parentPath), name)
             if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
             if (!target.mkdirs()) throw IllegalStateException("Could not create folder")
@@ -422,6 +450,7 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun createFile(parentPath: String, name: String, content: String = ""): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(parentPath)
             val target = childFile(File(parentPath), name)
             if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
             target.writeText(content)
@@ -432,6 +461,7 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun rename(path: String, newName: String): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(path)
             val src = File(path)
             val parent = src.parentFile ?: throw IllegalStateException("Source has no parent folder")
             val dst = childFile(parent, newName)
@@ -459,6 +489,8 @@ class WorkspaceRepository(private val context: Context) {
         conflictAction: ConflictAction = ConflictAction.KEEP_BOTH
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(targetDir)
+            sourcePaths.forEach(::ensureStorageAccess)
             val target = File(targetDir)
             val summary = FileTransfer.execute(sourcePaths, target, isMove, conflictAction)
             val op = if (isMove) "MOVE" else "COPY"
@@ -489,6 +521,7 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun deleteOrTrash(paths: List<String>, permanent: Boolean): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
+            paths.forEach(::ensureStorageAccess)
             if (!recycleBinDir.exists() && !recycleBinDir.mkdirs()) {
                 throw IllegalStateException("Could not create Recycle Bin")
             }
@@ -543,6 +576,7 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun restoreFromTrash(trashPaths: List<String>): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
+            trashPaths.forEach(::ensureStorageAccess)
             val files = trashPaths.map { File(it).canonicalFile }.distinct()
             require(files.isNotEmpty()) { "Select at least one item" }
             files.forEach { file -> require(file.exists()) { "Trashed item missing: ${file.name}" } }
@@ -553,6 +587,7 @@ class WorkspaceRepository(private val context: Context) {
                     val meta = metaList.find { it.trashName == file.name }
                     val restoreTarget = if (meta != null) File(meta.originalPath)
                     else File(rootDir, file.name.substringAfter('_'))
+                    ensureStorageAccess(restoreTarget.absolutePath)
                     val parent = restoreTarget.parentFile ?: throw IllegalStateException("Restore target has no parent")
                     if (!parent.exists() && !parent.mkdirs()) {
                         throw IllegalStateException("Could not create restore folder")
@@ -589,6 +624,8 @@ class WorkspaceRepository(private val context: Context) {
         level: Int = Deflater.DEFAULT_COMPRESSION
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(outputZipPath)
+            sourcePaths.forEach(::ensureStorageAccess)
             val outFile = File(outputZipPath).canonicalFile
             val parent = outFile.parentFile ?: throw IllegalArgumentException("Archive has no parent folder")
             if (!parent.exists() && !parent.mkdirs()) {
@@ -660,6 +697,8 @@ class WorkspaceRepository(private val context: Context) {
         targetDir: String
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(archivePath)
+            ensureStorageAccess(targetDir)
             val archive = File(archivePath)
             require(archive.isFile) { "Archive not found" }
             val destRoot = File(targetDir)
@@ -717,6 +756,7 @@ class WorkspaceRepository(private val context: Context) {
         maxBytes: Int = 2_000_000
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(archiveFilePath ?: filePath)
             if (archiveFilePath != null && archiveEntryPath != null) {
                 ZipFile(File(archiveFilePath)).use { zip ->
                     val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
@@ -741,6 +781,7 @@ class WorkspaceRepository(private val context: Context) {
         maxBytes: Int = 131_072
     ): Result<ByteArray> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(archiveFilePath ?: filePath)
             if (archiveFilePath != null && archiveEntryPath != null) {
                 ZipFile(File(archiveFilePath)).use { zip ->
                     val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
@@ -755,6 +796,7 @@ class WorkspaceRepository(private val context: Context) {
     suspend fun writeTextFile(filePath: String, content: String, charset: Charset = Charsets.UTF_8): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
+                ensureStorageAccess(filePath)
                 val f = File(filePath)
                 f.parentFile?.mkdirs()
                 f.writeText(content, charset)
@@ -765,6 +807,7 @@ class WorkspaceRepository(private val context: Context) {
     suspend fun importContentUri(resolver: ContentResolver, uri: Uri, targetDir: String): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
+                ensureStorageAccess(targetDir)
                 val displayName = requireSafeFileName(
                     resolveUriDisplayName(resolver, uri) ?: "imported_${System.currentTimeMillis()}"
                 )
@@ -795,24 +838,57 @@ class WorkspaceRepository(private val context: Context) {
         return file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
 
-    fun getStorageStats(): List<StorageStats> {
-        val list = mutableListOf<StorageStats>()
-        runCatching {
-            val s = StatFs(rootDir.absolutePath)
-            val total = s.totalBytes
-            val free = s.availableBytes
-            list.add(StorageStats("Internal Workspace", rootDir.absolutePath, total, total - free, free))
+    fun hasStorageAccess(): Boolean {
+        if (deviceStorageDir == null) return false
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
+                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            else -> true
         }
-        externalAppDir?.let { ext ->
-            runCatching {
-                val s = StatFs(ext.absolutePath)
-                val total = s.totalBytes
-                val free = s.availableBytes
-                if (ext.absolutePath != rootDir.absolutePath) {
-                    list.add(StorageStats("App External Storage", ext.absolutePath, total, total - free, free))
-                }
+    }
+
+    fun isSharedStoragePath(path: String): Boolean {
+        val root = deviceStorageDir?.canonicalFile ?: return false
+        val candidate = File(path).canonicalFile
+        externalAppDir?.canonicalFile?.let { appExternal ->
+            if (candidate == appExternal || candidate.path.startsWith(appExternal.path + File.separator)) {
+                return false
             }
         }
+        return candidate == root || candidate.path.startsWith(root.path + File.separator)
+    }
+
+    fun canAccessPath(path: String): Boolean = !isSharedStoragePath(path) || hasStorageAccess()
+
+    fun isNavigationRoot(path: String): Boolean {
+        val candidate = File(path).canonicalFile
+        if (candidate == rootDir.canonicalFile) return true
+        if (externalAppDir?.canonicalFile == candidate) return true
+        return deviceStorageDir?.canonicalFile == candidate
+    }
+
+    private fun ensureStorageAccess(path: String) {
+        if (!canAccessPath(path)) {
+            throw SecurityException("Allow device storage access in system settings, then try again")
+        }
+    }
+
+    fun getStorageStats(): List<StorageStats> {
+        val list = mutableListOf<StorageStats>()
+        fun add(label: String, file: File) {
+            runCatching {
+                if (!file.exists()) return@runCatching
+                val stats = StatFs(file.absolutePath)
+                val total = stats.totalBytes
+                val free = stats.availableBytes
+                list.add(StorageStats(label, file.absolutePath, total, total - free, free))
+            }
+        }
+        add("App Workspace", rootDir)
+        externalAppDir?.let { add("App External Storage", it) }
+        deviceStorageDir?.let { add("Device Storage", it) }
+        publicStorageDirectories.forEach { add(it.name, it) }
         return list
     }
 

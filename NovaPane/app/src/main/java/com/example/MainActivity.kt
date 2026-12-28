@@ -1,6 +1,13 @@
 package com.example
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +51,13 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning from the all-files-access settings screen must refresh the
+        // drawer and the pending storage destination.
+        viewModel.refreshStorageAccess()
+    }
 }
 
 @Composable
@@ -59,6 +73,7 @@ private fun NovaPaneApp(
     val rootPath = viewModel.repository.rootDir.absolutePath
     val extPath = viewModel.repository.externalAppDir?.absolutePath
     val recycleBinPath = viewModel.repository.recycleBinDir.absolutePath
+    val deviceStoragePath = viewModel.repository.deviceStorageDir?.absolutePath
 
     // Modal UI states
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -77,6 +92,73 @@ private fun NovaPaneApp(
         if (uri != null) viewModel.importUri(uri)
     }
 
+    var pendingStoragePath by remember { mutableStateOf<String?>(null) }
+    val storageSettingsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshStorageAccess()
+    }
+    val legacyStoragePermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        viewModel.refreshStorageAccess()
+    }
+
+    fun requestStorageAccess() {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                if (Environment.isExternalStorageManager()) {
+                    viewModel.refreshStorageAccess()
+                    return
+                }
+                val packageUri = Uri.parse("package:${viewModel.repository.packageName}")
+                val intents = listOf(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri),
+                    Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                )
+                for (intent in intents) {
+                    try {
+                        storageSettingsLauncher.launch(intent)
+                        return
+                    } catch (_: ActivityNotFoundException) {
+                        // Try the generic system-settings action on devices with
+                        // a different settings implementation.
+                    }
+                }
+                viewModel.toastExternal("Unable to open storage access settings")
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
+                legacyStoragePermissionsLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE
+                    )
+                )
+            }
+            else -> viewModel.refreshStorageAccess()
+        }
+    }
+
+    fun navigateToPlace(path: String) {
+        if (!viewModel.repository.canAccessPath(path)) {
+            pendingStoragePath = path
+            requestStorageAccess()
+            return
+        }
+        viewModel.switchRootScreen(AppScreen.Explorer)
+        viewModel.navigatePanel(state.activeSide, path)
+    }
+
+    LaunchedEffect(state.storageAccessGranted) {
+        if (state.storageAccessGranted) {
+            pendingStoragePath?.let { path ->
+                pendingStoragePath = null
+                viewModel.switchRootScreen(AppScreen.Explorer)
+                viewModel.navigatePanel(state.activeSide, path)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { msg ->
             snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
@@ -89,7 +171,9 @@ private fun NovaPaneApp(
             state.activePanel.hasSelection ||
             state.activePanel.isInsideArchive ||
             state.activePanel.searchQuery != null ||
-            (state.activePanel.currentPath != rootPath && state.activePanel.currentPath != extPath)
+            (state.activePanel.currentPath != rootPath &&
+                state.activePanel.currentPath != extPath &&
+                (deviceStoragePath == null || state.activePanel.currentPath != deviceStoragePath))
     ) {
         if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
@@ -111,11 +195,10 @@ private fun NovaPaneApp(
                             recycleBinPath = recycleBinPath,
                             bookmarks = state.bookmarks,
                             storageStats = state.storageStats,
+                            storageAccessGranted = state.storageAccessGranted,
                             darkTheme = state.darkTheme,
-                            onNavigatePlace = { path ->
-                                viewModel.switchRootScreen(AppScreen.Explorer)
-                                viewModel.navigatePanel(state.activeSide, path)
-                            },
+                            onNavigatePlace = ::navigateToPlace,
+                            onRequestStorageAccess = ::requestStorageAccess,
                             onRemoveBookmark = viewModel::removeBookmark,
                             onOpenScreen = viewModel::openScreen,
                             onToggleTheme = viewModel::toggleDarkTheme,
@@ -131,6 +214,7 @@ private fun NovaPaneApp(
                         state = state,
                         rootPath = rootPath,
                         extPath = extPath,
+                        deviceStoragePath = deviceStoragePath,
                         recycleBinPath = recycleBinPath,
                         onOpenDrawer = { scope.launch { drawerState.open() } },
                         onSelectPanel = viewModel::setActivePanel,

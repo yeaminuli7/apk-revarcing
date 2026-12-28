@@ -55,7 +55,9 @@ The file manager has its own Kotlin implementation; it does not copy MT Manager'
 - Hex decoding now validates input and only removes a leading `0x` prefix.
 - Unused Firebase, Google Services, Room, Moshi, Retrofit, and KSP dependencies were removed from the app build because the source does not use them.
 - Incomplete V1 signing, signature-scheme detection, and zipalign fixing code is not exposed in the APK Lab UI. Reliable versions require the platform `apksigner` and `zipalign` tools.
-- The app uses internal/app-specific storage and the Android Storage Access Framework. It does not request broad shared-storage access.
+- The app workspace remains the default location. The drawer also exposes Device Storage and existing public folders such as Download, Documents, Pictures, Music, Movies, and DCIM.
+- On Android 11+, device-storage browsing requests **All files access** through system settings. On older supported versions it requests legacy read/write storage permissions. Grant access only if you want to manage shared storage; app-specific folders continue to work without it.
+- Shared-storage writes remain subject to Android platform restrictions (for example, some `Android/data` locations). If access is denied, the app shows a permission message instead of pretending the operation succeeded.
 - The HTTP tester should use HTTPS on modern Android versions; cleartext HTTP is not enabled by default for this target SDK.
 - Installed-app discovery is subject to Android package-visibility rules and the app's launcher-activity query.
 

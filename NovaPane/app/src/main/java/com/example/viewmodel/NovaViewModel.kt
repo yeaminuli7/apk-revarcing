@@ -30,6 +30,7 @@ data class NovaUiState(
     val bookmarks: List<BookmarkEntry> = emptyList(),
     val logs: List<OperationLogEntry> = emptyList(),
     val storageStats: List<StorageStats> = emptyList(),
+    val storageAccessGranted: Boolean = true,
     val currentScreen: AppScreen = AppScreen.Explorer,
     val screenStack: List<AppScreen> = emptyList(),
     val pendingConflict: PendingConflict? = null,
@@ -63,7 +64,8 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             }.getOrDefault(SplitLayoutMode.VERTICAL),
             bookmarks = repository.getBookmarks(),
             logs = repository.getLogs(),
-            storageStats = repository.getStorageStats()
+            storageStats = repository.getStorageStats(),
+            storageAccessGranted = repository.hasStorageAccess()
         )
     )
     val uiState: StateFlow<NovaUiState> = _uiState.asStateFlow()
@@ -84,6 +86,16 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 bookmarks = repository.getBookmarks(),
                 logs = repository.getLogs(),
+                storageStats = repository.getStorageStats(),
+                storageAccessGranted = repository.hasStorageAccess()
+            )
+        }
+    }
+
+    fun refreshStorageAccess() {
+        _uiState.update {
+            it.copy(
+                storageAccessGranted = repository.hasStorageAccess(),
                 storageStats = repository.getStorageStats()
             )
         }
@@ -183,6 +195,13 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigatePanel(side: PanelSide, path: String, keepSelection: Boolean = false, recordHistory: Boolean = true) {
+        if (!repository.canAccessPath(path)) {
+            updatePanel(side) {
+                it.copy(isLoading = false, errorMessage = "Device storage access is required for this folder")
+            }
+            toast("Allow device storage access in system settings")
+            return
+        }
         updatePanel(side) { it.copy(isLoading = true, errorMessage = null, searchQuery = null, isContentSearch = false) }
         val panel = getPanel(side)
         val showHidden = _uiState.value.showHidden
@@ -293,13 +312,9 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         val curr = File(panel.currentPath)
-        val rootPath = repository.rootDir.absolutePath
-        val extPath = repository.externalAppDir?.absolutePath
-        if (curr.absolutePath == rootPath || (extPath != null && curr.absolutePath == extPath)) {
-            return false
-        }
+        if (repository.isNavigationRoot(curr.absolutePath)) return false
         val parent = curr.parentFile
-        return if (parent != null && parent.canRead()) {
+        return if (parent != null && repository.canAccessPath(parent.absolutePath)) {
             navigatePanel(side, parent.absolutePath)
             true
         } else {

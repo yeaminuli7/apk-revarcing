@@ -36,8 +36,10 @@ fun NavDrawerContent(
     recycleBinPath: String,
     bookmarks: List<BookmarkEntry>,
     storageStats: List<StorageStats>,
+    storageAccessGranted: Boolean,
     darkTheme: Boolean,
     onNavigatePlace: (String) -> Unit,
+    onRequestStorageAccess: () -> Unit,
     onRemoveBookmark: (String) -> Unit,
     onOpenScreen: (AppScreen) -> Unit,
     onToggleTheme: () -> Unit,
@@ -117,13 +119,19 @@ fun NavDrawerContent(
             CollapsibleHeader("Local", localExpanded) { localExpanded = !localExpanded }
             AnimatedVisibility(visible = localExpanded) {
                 Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                    if (!storageAccessGranted) {
+                        DrawerSimpleRow(Icons.Rounded.Lock, "Allow device storage access", nova.warning) {
+                            onRequestStorageAccess()
+                            onCloseDrawer()
+                        }
+                    }
                     storageStats.forEachIndexed { idx, st ->
                         val ratio = if (st.totalBytes > 0) (st.usedBytes.toFloat() / st.totalBytes).coerceIn(0f, 1f) else 0f
                         val pct = (ratio * 100).toInt()
                         StoragePlaceRow(
                             icon = if (idx == 0) Icons.Rounded.PhoneAndroid else Icons.Rounded.SdStorage,
-                            title = if (idx == 0) "Storage Directory" else "External Directory",
-                            subtitle = "${formatFileSize(st.usedBytes)} used, ${formatFileSize(st.freeBytes)} available",
+                            title = st.label,
+                            subtitle = "${formatFileSize(st.usedBytes)} used, ${formatFileSize(st.freeBytes)} available · ${st.path}",
                             progress = ratio,
                             percentText = "$pct%",
                             onClick = {

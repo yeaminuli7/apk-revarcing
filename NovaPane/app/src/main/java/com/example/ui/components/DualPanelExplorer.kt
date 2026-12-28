@@ -42,6 +42,7 @@ fun DualPanelExplorerScreen(
     state: NovaUiState,
     rootPath: String,
     extPath: String?,
+    deviceStoragePath: String?,
     recycleBinPath: String,
     onOpenDrawer: () -> Unit,
     onSelectPanel: (PanelSide) -> Unit,
@@ -301,6 +302,7 @@ fun DualPanelExplorerScreen(
                     isRecycleBin = panelState.currentPath == recycleBinPath,
                     rootPath = rootPath,
                     extPath = extPath,
+                    deviceStoragePath = deviceStoragePath,
                     modifier = modifier,
                     showPermissions = state.showPermissions,
                     compactDensity = state.compactDensity,
@@ -548,6 +550,7 @@ private fun FlushFilePane(
     isRecycleBin: Boolean,
     rootPath: String,
     extPath: String?,
+    deviceStoragePath: String? = null,
     modifier: Modifier = Modifier,
     onActivate: () -> Unit,
     onNavigateUp: () -> Unit,
@@ -655,7 +658,9 @@ private fun FlushFilePane(
 
             else -> {
                 val canGoUp = panel.isInsideArchive || panel.searchQuery != null ||
-                    (panel.currentPath != rootPath && panel.currentPath != extPath)
+                    (panel.currentPath != rootPath &&
+                        panel.currentPath != extPath &&
+                        (deviceStoragePath == null || panel.currentPath != deviceStoragePath))
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
