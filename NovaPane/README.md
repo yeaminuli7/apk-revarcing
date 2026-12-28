@@ -13,7 +13,7 @@ Requirements:
 From this directory:
 
 ```bash
-./gradlew :app:assembleDebug :app:testDebugUnitTest
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
 ```
 
 The debug APK is automatically signed with the standard Android debug key:
@@ -46,6 +46,15 @@ The file manager has its own Kotlin implementation; it does not copy MT Manager'
 - Folder comparison is recursive and compares file bytes, with a 5,000-entry safety limit.
 - ZIP creation writes to a temporary file, excludes the output/temp files from the archive, and installs the completed archive atomically where the filesystem supports it.
 - ZIP extraction validates every selected entry before writing, rejecting absolute paths, traversal, ambiguous backslashes, and drive paths.
+- The drawer exposes the device storage root and existing public folders such as Download, Documents, Pictures, Music, Movies, and DCIM. The same checked file operations work in those locations after storage access is granted.
+
+## Shared storage use
+
+1. Open the drawer and choose **Device Storage**, **Download**, **Documents**, or another public folder.
+2. If Android asks for access, choose **Allow device storage access**. On Android 11+, allow **All files access** in system settings; on older versions, allow the legacy storage permission.
+3. Return to NovaPane. The selected folder opens automatically, and create, rename, copy/move, trash/restore, and delete operations use the checked repository paths.
+
+The app workspace remains the default location. App-specific folders continue to work without broad storage access. Shared-storage writes remain subject to Android platform restrictions, including protected `Android/data` and `Android/obb` locations. If access is denied, the app reports the permission problem instead of reporting a successful operation.
 
 ## Audit notes
 
@@ -55,22 +64,20 @@ The file manager has its own Kotlin implementation; it does not copy MT Manager'
 - Hex decoding now validates input and only removes a leading `0x` prefix.
 - Unused Firebase, Google Services, Room, Moshi, Retrofit, and KSP dependencies were removed from the app build because the source does not use them.
 - Incomplete V1 signing, signature-scheme detection, and zipalign fixing code is not exposed in the APK Lab UI. Reliable versions require the platform `apksigner` and `zipalign` tools.
-- The app workspace remains the default location. The drawer also exposes Device Storage and existing public folders such as Download, Documents, Pictures, Music, Movies, and DCIM.
-- On Android 11+, device-storage browsing requests **All files access** through system settings. On older supported versions it requests legacy read/write storage permissions. Grant access only if you want to manage shared storage; app-specific folders continue to work without it.
-- Shared-storage writes remain subject to Android platform restrictions (for example, some `Android/data` locations). If access is denied, the app shows a permission message instead of pretending the operation succeeded.
 - The HTTP tester should use HTTPS on modern Android versions; cleartext HTTP is not enabled by default for this target SDK.
 - Installed-app discovery is subject to Android package-visibility rules and the app's launcher-activity query.
 
 ## CI
 
-`.github/workflows/novapane.yml` in the repository root builds the debug APK, runs unit tests, and publishes the APK, SHA-256 checksum, and build logs to this session's branch under `artifacts/` and `ci-logs/`. The `novapane-smoke.yml` workflow also installs and launches the APK on an Android emulator and publishes its logcat output.
+`.github/workflows/novapane.yml` in the repository root builds the debug app and instrumentation-test APKs, runs unit tests, and publishes the app APK, SHA-256 checksum, and build logs to this session's branch under `artifacts/` and `ci-logs/`. The `novapane-smoke.yml` workflow verifies the published APK checksum, builds matching app/test APKs, grants all-files access in an emulator, runs the shared-storage instrumentation test, exercises the drawer UI, and publishes its log.
 
 ## Verification performed
 
-- Debug APK assembly and `:app:testDebugUnitTest` completed successfully in GitHub Actions.
+- Debug app assembly, instrumentation-test assembly, and `:app:testDebugUnitTest` completed successfully in GitHub Actions.
 - Regression tests cover safe names, name filters, archive path traversal, staged transfers, recursive content comparison, ZIP self-exclusion, extraction safety, and trash/restore.
 - The APK ZIP structure, manifest, checksum, and Android v2 signing block were checked.
-- The emulator smoke workflow verifies the APK checksum before installing it, launches `MainActivity`, and confirms a running process without a fatal exception.
+- Emulator instrumentation passed `OK (1 test)` and `STORAGE_OPERATIONS_OK` for device-root and Download/Documents/Pictures create, read, move, trash/restore, and delete operations.
+- Emulator drawer UI passed `STORAGE_BROWSE_OK` for Device Storage and `STORAGE_PUBLIC_BROWSE_OK` for Download, Documents, and Pictures.
 
 ## Original-feature boundary
 
