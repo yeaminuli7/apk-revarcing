@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - arena/44b9edb3-apk-revarcing
+    paths:
+      - ".github/workflows/novapane-smoke.yml"
 
 permissions:
   contents: write
