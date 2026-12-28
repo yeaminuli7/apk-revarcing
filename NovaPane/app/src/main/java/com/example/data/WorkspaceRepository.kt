@@ -294,7 +294,7 @@ class WorkspaceRepository(private val context: Context) {
 
             val children = dir.listFiles()?.toList()
                 ?: throw IllegalStateException("Cannot read folder: $dirPath")
-            children
+            val entries = children
                 .filter { file ->
                     if (file.name == ".novapane_initialized") return@filter false
                     showHidden || !file.name.startsWith(".") || file.absolutePath == recycleBinDir.absolutePath
@@ -303,7 +303,7 @@ class WorkspaceRepository(private val context: Context) {
                     val meta = trashMetaMap[file.name]
                     file.toFileEntry(originalPathForTrash = meta?.originalPath)
                 }
-            sortEntries(children, sortField, sortOrder)
+            sortEntries(entries, sortField, sortOrder)
         }
     }
 
