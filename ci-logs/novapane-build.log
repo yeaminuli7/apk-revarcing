@@ -12,43 +12,43 @@ For more details see https://docs.gradle.org/9.3.1/release-notes.html
 
 Starting a Gradle Daemon (subsequent builds will be faster)
 Calculating task graph as no cached configuration is available for tasks: :app:assembleDebug :app:testDebugUnitTest
-> Task :app:preBuild UP-TO-DATE
 > Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:generateDebugResources
 > Task :app:generateDebugBuildConfig
-> Task :app:packageDebugResources
 > Task :app:javaPreCompileDebug
+> Task :app:packageDebugResources
 > Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
 > Task :app:processDebugNavigationResources
 > Task :app:mergeDebugAssets
 > Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:compressDebugAssets
-> Task :app:compileDebugNavigationResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:checkDebugDuplicateClasses
-> Task :app:extractDeepLinksDebug
+> Task :app:mergeExtDexDebug
 > Task :app:parseDebugLocalResources
-> Task :app:mergeDebugResources
+> Task :app:compressDebugAssets
+> Task :app:mapDebugSourceSetPaths
+> Task :app:compileDebugNavigationResources
 > Task :app:generateDebugRFile
 > Task :app:mergeLibDexDebug
-> Task :app:mergeExtDexDebug
-> Task :app:processDebugMainManifest
-> Task :app:compileDebugKotlin
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
 > Task :app:mergeDebugJniLibFolders
+> Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:processDebugUnitTestManifest
 > Task :app:generateDebugUnitTestConfig
+> Task :app:compileDebugKotlin
 > Task :app:mergeDebugNativeLibs
 
 > Task :app:stripDebugDebugSymbols
@@ -59,10 +59,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:138:56 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:339:58 'val Icons.Rounded.CompareArrows: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.CompareArrows.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/NavDrawerContent.kt:171:51 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:39:40 'val Icons.Rounded.AlignHorizontalLeft: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.AlignHorizontalLeft.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:262:107 'val Icons.Rounded.AlignHorizontalLeft: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.AlignHorizontalLeft.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:272:105 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:428:82 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:117:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:255:105 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ToolsHubScreen.kt:45:79 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ToolsHubScreen.kt:55:77 'val Icons.Rounded.ManageSearch: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ManageSearch.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/viewers/ArchiveInspectorScreen.kt:199:103 'val Icons.Rounded.InsertDriveFile: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.InsertDriveFile.
@@ -70,8 +68,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 > Task :app:processDebugJavaRes
 > Task :app:mergeDebugJavaResource
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
@@ -84,6 +82,6 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 3m 7s
+BUILD SUCCESSFUL in 3m 36s
 46 actionable tasks: 45 executed, 1 from cache
 Configuration cache entry stored.
