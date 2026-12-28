@@ -58,7 +58,9 @@ jobs:
           IMAGE="system-images;android-33;google_apis;x86_64"
           RESULT=0
           EMULATOR_PID=""
+          STORAGE_TEST_DIR="/sdcard/NovaPaneSmoke"
           cleanup() {
+            adb shell rm -rf "$STORAGE_TEST_DIR" 2>/dev/null || true
             if [ -n "$EMULATOR_PID" ]; then
               kill "$EMULATOR_PID" 2>/dev/null || true
             fi
@@ -94,6 +96,14 @@ jobs:
             adb uninstall "$PKG" || true
             adb install -r "$APK" || RESULT=1
             if [ "$RESULT" -eq 0 ]; then
+              adb shell mkdir -p "$STORAGE_TEST_DIR" || RESULT=1
+              adb shell sh -c 'echo storage-ok > /sdcard/NovaPaneSmoke/note.txt' || RESULT=1
+              # Android's documented testing command for all-files access.
+              adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || RESULT=1
+              adb shell appops get --uid "$PKG" MANAGE_EXTERNAL_STORAGE || true
+              adb shell am force-stop "$PKG" || true
+            fi
+            if [ "$RESULT" -eq 0 ]; then
               adb shell pm path "$PKG" | grep -q 'base.apk' || RESULT=1
             fi
             if [ "$RESULT" -eq 0 ]; then
@@ -103,8 +113,65 @@ jobs:
               PID=$(adb shell pidof "$PKG" | tr -d '\r')
               echo "NovaPane PID=$PID"
               if [ -z "$PID" ]; then RESULT=1; fi
+              if [ "$RESULT" -eq 0 ]; then
+                if ! python3 - <<'PY'
+          import re
+          import subprocess
+          import time
+          import xml.etree.ElementTree as ET
+
+          DUMP = "/data/local/tmp/novapane-ui.xml"
+
+          def adb(*args):
+              return subprocess.run(["adb", *args], capture_output=True, text=True, check=True)
+
+          def dump():
+              adb("shell", "uiautomator", "dump", DUMP)
+              raw = adb("shell", "cat", DUMP).stdout.replace("\r", "")
+              return ET.fromstring(raw)
+
+          def find(root, text=None, description=None):
+              for node in root.iter("node"):
+                  if text is not None and node.attrib.get("text") == text:
+                      return node
+                  if description is not None and node.attrib.get("content-desc") == description:
+                      return node
+              return None
+
+          def tap(node):
+              match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib["bounds"])
+              if not match:
+                  raise RuntimeError("Invalid UI bounds: " + node.attrib["bounds"])
+              x1, y1, x2, y2 = map(int, match.groups())
+              x, y = (x1 + x2) // 2, (y1 + y2) // 2
+              print(f"Tap {node.attrib.get('text') or node.attrib.get('content-desc')} at {x},{y}")
+              adb("shell", "input", "tap", str(x), str(y))
+
+          def require(root, text=None, description=None, label=""):
+              node = find(root, text, description)
+              if node is None:
+                  visible = [n.attrib.get("text") for n in root.iter("node") if n.attrib.get("text")]
+                  raise RuntimeError(f"Missing {label or text or description}; visible={visible}")
+              return node
+
+          # Open the real drawer and browse the shared-storage test directory through
+          # the same UI a user touches, rather than testing only a repository method.
+          tap(require(dump(), description="Open navigation drawer", label="drawer button"))
+          time.sleep(1.5)
+          tap(require(dump(), text="Device Storage", label="Device Storage row"))
+          time.sleep(2)
+          tap(require(dump(), text="NovaPaneSmoke", label="shared test folder"))
+          time.sleep(2)
+          require(dump(), text="note.txt", label="shared test file")
+          print("STORAGE_BROWSE_OK: Device Storage -> NovaPaneSmoke -> note.txt")
+          PY
+                then
+                  RESULT=1
+                fi
+              fi
               adb logcat -d -t 500
             fi
+            adb shell rm -rf "$STORAGE_TEST_DIR" || true
           fi
           if [ -f ci-logs/emulator.log ]; then
             echo "=== emulator output ==="
@@ -113,6 +180,7 @@ jobs:
           set +x
           if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'STORAGE_BROWSE_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           exit "$RESULT"
 
       - name: Publish smoke log to this branch
