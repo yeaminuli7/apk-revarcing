@@ -182,8 +182,8 @@ private fun NovaPaneApp(
         viewModel.navigatePanel(state.activeSide, path)
     }
 
-    LaunchedEffect(state.storageAccessGranted) {
-        if (state.storageAccessGranted) {
+    LaunchedEffect(state.storageAccessGranted, state.isInitializing) {
+        if (state.storageAccessGranted && !state.isInitializing) {
             startupPermissionFlow = false
             val pendingPath = pendingStoragePath
             if (pendingPath != null) {
@@ -540,6 +540,8 @@ private fun NovaPaneApp(
                 onAllow = { requestStorageAccess(startup = true) },
                 onExit = onExitApp
             )
+        } else if (state.isInitializing) {
+            StartupLoadingScreen()
         }
     }
 

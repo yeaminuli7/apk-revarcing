@@ -32,6 +32,7 @@ data class NovaUiState(
     val logs: List<OperationLogEntry> = emptyList(),
     val storageStats: List<StorageStats> = emptyList(),
     val storageAccessGranted: Boolean = true,
+    val isInitializing: Boolean = true,
     val currentScreen: AppScreen = AppScreen.Explorer,
     val screenStack: List<AppScreen> = emptyList(),
     val pendingConflict: PendingConflict? = null,
@@ -68,7 +69,8 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             bookmarks = emptyList(),
             logs = emptyList(),
             storageStats = emptyList(),
-            storageAccessGranted = repository.hasStorageAccess()
+            storageAccessGranted = repository.hasStorageAccess(),
+            isInitializing = true
         )
     )
     val uiState: StateFlow<NovaUiState> = _uiState.asStateFlow()
@@ -78,7 +80,25 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.ensureWorkspaceInitialized()
+            runCatching {
+                repository.ensureWorkspaceInitialized()
+                val bookmarks = repository.getBookmarks()
+                val logs = repository.getLogs()
+                val stats = repository.getStorageStats()
+                val accessGranted = repository.hasStorageAccess()
+                _uiState.update {
+                    it.copy(
+                        bookmarks = bookmarks,
+                        logs = logs,
+                        storageStats = stats,
+                        storageAccessGranted = accessGranted
+                    )
+                }
+            }.onFailure { error ->
+                android.util.Log.w("NovaViewModel", "Initial metadata load failed", error)
+            }
+            // Do not expose a drawer whose rows change as metadata arrives.
+            _uiState.update { it.copy(isInitializing = false) }
             refreshBothPanels()
         }
     }
