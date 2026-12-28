@@ -36,6 +36,12 @@ jobs:
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
 
+      - name: Verify debug APK checksum
+        run: |
+          set -euo pipefail
+          cd artifacts
+          sha256sum -c NovaPane-1.0-debug.apk.sha256
+
       - name: Install, launch and inspect NovaPane
         run: |
           set -u
