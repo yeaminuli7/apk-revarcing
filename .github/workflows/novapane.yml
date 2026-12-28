@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - arena/44b9edb3-apk-revarcing
+    paths:
+      - "NovaPane/**"
+      - ".github/workflows/novapane.yml"
   workflow_dispatch:
 
 permissions:
@@ -48,7 +51,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ../ci-logs
-          ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace 2>&1 | tee ../ci-logs/novapane-build.log
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2 2>&1 | tee ../ci-logs/novapane-build.log
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
