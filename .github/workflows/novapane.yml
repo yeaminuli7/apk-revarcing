@@ -79,3 +79,23 @@ jobs:
             git pull --rebase --autostash origin "$GITHUB_REF_NAME"
             git push origin "HEAD:$GITHUB_REF_NAME"
           fi
+
+      - name: Publish NovaPane GitHub release
+        if: success() && github.ref == 'refs/heads/arena/44b9edb3-apk-revarcing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="novapane-v1.0-debug"
+          APK="artifacts/NovaPane-1.0-debug.apk"
+          SUM="artifacts/NovaPane-1.0-debug.apk.sha256"
+          test -f "$APK"
+          test -f "$SUM"
+          SHA=$(cut -d' ' -f1 "$SUM")
+          NOTES="NovaPane debug build with source audit fixes and CI verification. Android 7.0+ (minSdk 24). Debug-signed with Android v2 signing. Unit tests and emulator install/launch smoke test completed. SHA-256: $SHA. This is a debug build, not a Play Store release."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$SUM" --clobber
+            gh release edit "$TAG" --title "NovaPane v1.0 Debug APK" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK" "$SUM" --target "$(git rev-parse HEAD)" --title "NovaPane v1.0 Debug APK" --notes "$NOTES"
+          fi
