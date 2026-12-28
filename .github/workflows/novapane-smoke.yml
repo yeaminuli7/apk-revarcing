@@ -2,6 +2,9 @@ name: NovaPane Emulator Smoke
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/44b9edb3-apk-revarcing
 
 permissions:
   contents: write
