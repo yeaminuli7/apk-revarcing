@@ -304,8 +304,8 @@ fun FilterOptionsDialog(
                     value = query,
                     onValueChange = { query = it },
                     label = { Text("Name filter") },
-                    placeholder = { Text("text, !exclude, /regex/") },
-                    supportingText = { Text("Plain text, !exclude, /regex/, or !/negated-regex/") },
+                    placeholder = { Text("text, !exclude, /regex") },
+                    supportingText = { Text("Use / for regex and !/ for negated regex") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -35,6 +35,18 @@ export KEY_PASSWORD='your-key-password'
 
 Do not commit a release keystore or its passwords. If no keystore is present, the release variant is unsigned; use the debug variant for an installable test build. The debug APK and a release APK are not interchangeable: installing an update requires the same signing certificate.
 
+## File-manager improvements
+
+The file manager has its own Kotlin implementation; it does not copy MT Manager's source or UI.
+
+- Side-by-side, stacked, and single-panel layouts now apply the saved preference. Permission badges and compact density also affect real rows.
+- Both panels support visible-item selection, invert selection, same-type selection, category filters, and name filters. Name filters support plain text, `!exclude`, `/regex`, and `!/negated-regex`.
+- Copy/move operations validate the whole batch, protect folders from transfers into themselves, stage copies beside the destination, and preserve an existing destination until replacement is ready.
+- Delete, trash, restore, and empty-bin operations check filesystem failures instead of reporting false success.
+- Folder comparison is recursive and compares file bytes, with a 5,000-entry safety limit.
+- ZIP creation writes to a temporary file, excludes the output/temp files from the archive, and installs the completed archive atomically where the filesystem supports it.
+- ZIP extraction validates every selected entry before writing, rejecting absolute paths, traversal, ambiguous backslashes, and drive paths.
+
 ## Audit notes
 
 - File creation, rename, URI import, ZIP export, and text saving now reject path separators and traversal names instead of allowing writes outside the selected folder.
@@ -53,6 +65,11 @@ Do not commit a release keystore or its passwords. If no keystore is present, th
 
 ## Verification performed
 
-- Debug APK assembly and the unit-test task completed successfully in GitHub Actions.
-- The APK ZIP structure and Android v2 signing block were checked.
-- The emulator smoke test installed the APK, launched `MainActivity`, and confirmed a running process without a fatal exception.
+- Debug APK assembly and `:app:testDebugUnitTest` completed successfully in GitHub Actions.
+- Regression tests cover safe names, name filters, archive path traversal, staged transfers, recursive content comparison, ZIP self-exclusion, extraction safety, and trash/restore.
+- The APK ZIP structure, manifest, checksum, and Android v2 signing block were checked.
+- The emulator smoke workflow verifies the APK checksum before installing it, launches `MainActivity`, and confirms a running process without a fatal exception.
+
+## Original-feature boundary
+
+The app provides dual-panel file management, archives, viewers/editors, comparison, hashing, and developer tools. It does not claim to be a complete MT Manager clone: DEX/ARSC editing, root-only system access, network mounts, plugins, and advanced signing are separate or future work.

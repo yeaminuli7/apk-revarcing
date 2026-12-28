@@ -467,20 +467,12 @@ class WorkspaceRepository(private val context: Context) {
         }
     }
 
-    private fun copyRecursive(src: File, dst: File): Long {
-        if (src.isDirectory) {
-            dst.mkdirs()
-            var bytes = 0L
-            src.listFiles()?.forEach { child ->
-                bytes += copyRecursive(child, File(dst, child.name))
-            }
-            return bytes
-        } else {
-            src.inputStream().use { input ->
-                dst.outputStream().use { output ->
-                    return input.copyTo(output)
-                }
-            }
+    private fun copyRecursive(src: File, dst: File): Long = FileTransfer.copyTree(src, dst)
+
+    private fun deleteRecursivelyChecked(file: File) {
+        val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
+        if (!deleted && file.exists()) {
+            throw IllegalStateException("Could not delete ${file.name}")
         }
     }
 
@@ -497,39 +489,52 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun deleteOrTrash(paths: List<String>, permanent: Boolean): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            recycleBinDir.mkdirs()
+            if (!recycleBinDir.exists() && !recycleBinDir.mkdirs()) {
+                throw IllegalStateException("Could not create Recycle Bin")
+            }
+            val files = paths.map { File(it).canonicalFile }.distinct()
+            require(files.isNotEmpty()) { "Select at least one item" }
+            files.forEach { file ->
+                require(file.exists()) { "Item missing: ${file.name}" }
+                require(file != rootDir.canonicalFile && file != recycleBinDir.canonicalFile) {
+                    "The workspace root cannot be deleted"
+                }
+            }
             val metaList = getRecycleMetadata().toMutableList()
             var count = 0
             var bytes = 0L
-            for (p in paths) {
-                val f = File(p)
-                if (!f.exists()) continue
-                val size = folderSize(f)
-                bytes += size
-                val isAlreadyInTrash = f.parentFile?.absolutePath == recycleBinDir.absolutePath
-                if (permanent || isAlreadyInTrash) {
-                    if (f.isDirectory) f.deleteRecursively() else f.delete()
-                    metaList.removeAll { it.trashName == f.name }
-                } else {
-                    val trashName = "${System.currentTimeMillis()}_${f.name}"
-                    val dst = File(recycleBinDir, trashName)
-                    if (!f.renameTo(dst)) {
-                        copyRecursive(f, dst)
-                        if (f.isDirectory) f.deleteRecursively() else f.delete()
-                    }
-                    metaList.add(
-                        RecycleMetadata(
-                            trashName = trashName,
-                            originalPath = f.absolutePath,
-                            deletedAtMs = System.currentTimeMillis(),
-                            isDirectory = dst.isDirectory,
-                            sizeBytes = size
+            try {
+                for (file in files) {
+                    val size = folderSize(file)
+                    val isAlreadyInTrash = file.parentFile?.canonicalFile == recycleBinDir.canonicalFile
+                    if (permanent || isAlreadyInTrash) {
+                        deleteRecursivelyChecked(file)
+                        metaList.removeAll { it.trashName == file.name }
+                    } else {
+                        val trashName = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}_${file.name}"
+                        val destination = File(recycleBinDir, trashName)
+                        if (!file.renameTo(destination)) {
+                            copyRecursive(file, destination)
+                            deleteRecursivelyChecked(file)
+                        }
+                        metaList.add(
+                            RecycleMetadata(
+                                trashName = trashName,
+                                originalPath = file.absolutePath,
+                                deletedAtMs = System.currentTimeMillis(),
+                                isDirectory = destination.isDirectory,
+                                sizeBytes = size
+                            )
                         )
-                    )
+                    }
+                    bytes += size
+                    count++
                 }
-                count++
+            } finally {
+                // Preserve metadata for any items completed before a later item
+                // failed, so they can still be restored from the bin.
+                saveRecycleMetadata(metaList)
             }
-            saveRecycleMetadata(metaList)
             val action = if (permanent) "DELETE" else "TRASH"
             appendLog(log(action, "$count item(s)", bytes))
             count
@@ -538,24 +543,31 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun restoreFromTrash(trashPaths: List<String>): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
+            val files = trashPaths.map { File(it).canonicalFile }.distinct()
+            require(files.isNotEmpty()) { "Select at least one item" }
+            files.forEach { file -> require(file.exists()) { "Trashed item missing: ${file.name}" } }
             val metaList = getRecycleMetadata().toMutableList()
             var count = 0
-            for (tp in trashPaths) {
-                val f = File(tp)
-                if (!f.exists()) continue
-                val meta = metaList.find { it.trashName == f.name }
-                val restoreTarget = if (meta != null) File(meta.originalPath)
-                else File(rootDir, f.name.substringAfter('_'))
-                restoreTarget.parentFile?.mkdirs()
-                val finalTarget = if (restoreTarget.exists()) uniqueSibling(restoreTarget.parentFile!!, restoreTarget.name) else restoreTarget
-                if (!f.renameTo(finalTarget)) {
-                    copyRecursive(f, finalTarget)
-                    if (f.isDirectory) f.deleteRecursively() else f.delete()
+            try {
+                for (file in files) {
+                    val meta = metaList.find { it.trashName == file.name }
+                    val restoreTarget = if (meta != null) File(meta.originalPath)
+                    else File(rootDir, file.name.substringAfter('_'))
+                    val parent = restoreTarget.parentFile ?: throw IllegalStateException("Restore target has no parent")
+                    if (!parent.exists() && !parent.mkdirs()) {
+                        throw IllegalStateException("Could not create restore folder")
+                    }
+                    val finalTarget = if (restoreTarget.exists()) uniqueSibling(parent, restoreTarget.name) else restoreTarget
+                    if (!file.renameTo(finalTarget)) {
+                        copyRecursive(file, finalTarget)
+                        deleteRecursivelyChecked(file)
+                    }
+                    metaList.removeAll { it.trashName == file.name }
+                    count++
                 }
-                metaList.removeAll { it.trashName == f.name }
-                count++
+            } finally {
+                saveRecycleMetadata(metaList)
             }
-            saveRecycleMetadata(metaList)
             appendLog(log("RESTORE", "Restored $count item(s) from Recycle Bin"))
             count
         }
@@ -564,7 +576,7 @@ class WorkspaceRepository(private val context: Context) {
     suspend fun emptyRecycleBin(): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val items = recycleBinDir.listFiles()?.toList().orEmpty()
-            items.forEach { if (it.isDirectory) it.deleteRecursively() else it.delete() }
+            items.forEach { deleteRecursivelyChecked(it) }
             saveRecycleMetadata(emptyList())
             appendLog(log("EMPTY_BIN", "Cleared ${items.size} item(s)"))
             items.size

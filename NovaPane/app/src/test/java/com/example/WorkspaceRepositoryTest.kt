@@ -54,6 +54,28 @@ class WorkspaceRepositoryTest {
     }
 
     @Test
+    fun trashAndRestoreRoundTripPreservesContent() {
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val repository = WorkspaceRepository(context)
+            val base = File(context.filesDir, "repository-trash-${UUID.randomUUID()}").apply { mkdirs() }
+            try {
+                val original = File(base, "note.txt").apply { writeText("restore me") }
+                assertEquals(1, repository.deleteOrTrash(listOf(original.absolutePath), false).getOrThrow())
+                assertFalse(original.exists())
+                val trashed = repository.recycleBinDir.listFiles().orEmpty().single { it.name.endsWith("_note.txt") }
+                assertEquals("restore me", trashed.readText())
+
+                assertEquals(1, repository.restoreFromTrash(listOf(trashed.absolutePath)).getOrThrow())
+                assertEquals("restore me", original.readText())
+                assertFalse(trashed.exists())
+            } finally {
+                base.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun unsafeArchiveIsRejectedBeforeAnyEntryIsWritten() {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
