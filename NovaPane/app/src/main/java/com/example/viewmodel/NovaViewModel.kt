@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -62,9 +63,11 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             splitMode = runCatching {
                 SplitLayoutMode.valueOf(repository.getStringPref("split_mode", SplitLayoutMode.VERTICAL.name))
             }.getOrDefault(SplitLayoutMode.VERTICAL),
-            bookmarks = repository.getBookmarks(),
-            logs = repository.getLogs(),
-            storageStats = repository.getStorageStats(),
+            // Meta data is loaded asynchronously after the first frame; avoid
+            // preference and StatFs reads in the Activity creation path.
+            bookmarks = emptyList(),
+            logs = emptyList(),
+            storageStats = emptyList(),
             storageAccessGranted = repository.hasStorageAccess()
         )
     )
@@ -74,7 +77,10 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
 
     init {
-        refreshBothPanels()
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.ensureWorkspaceInitialized()
+            refreshBothPanels()
+        }
     }
 
     private fun toast(msg: String) {
@@ -82,22 +88,34 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun refreshMeta() {
-        _uiState.update {
-            it.copy(
-                bookmarks = repository.getBookmarks(),
-                logs = repository.getLogs(),
-                storageStats = repository.getStorageStats(),
-                storageAccessGranted = repository.hasStorageAccess()
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.ensureWorkspaceInitialized()
+            val bookmarks = repository.getBookmarks()
+            val logs = repository.getLogs()
+            val stats = repository.getStorageStats()
+            val accessGranted = repository.hasStorageAccess()
+            _uiState.update {
+                it.copy(
+                    bookmarks = bookmarks,
+                    logs = logs,
+                    storageStats = stats,
+                    storageAccessGranted = accessGranted
+                )
+            }
         }
     }
 
     fun refreshStorageAccess() {
-        _uiState.update {
-            it.copy(
-                storageAccessGranted = repository.hasStorageAccess(),
-                storageStats = repository.getStorageStats()
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.ensureWorkspaceInitialized()
+            val accessGranted = repository.hasStorageAccess()
+            val stats = repository.getStorageStats()
+            _uiState.update {
+                it.copy(
+                    storageAccessGranted = accessGranted,
+                    storageStats = stats
+                )
+            }
         }
     }
 

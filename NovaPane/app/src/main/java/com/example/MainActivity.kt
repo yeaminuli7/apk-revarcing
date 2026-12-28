@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
             NovaPaneTheme(darkTheme = state.darkTheme) {
                 NovaPaneApp(
                     viewModel = viewModel,
-                    onExitApp = { finish() }
+                    onExitApp = { finishAffinity() }
                 )
             }
         }
@@ -96,21 +97,46 @@ private fun NovaPaneApp(
     }
 
     var pendingStoragePath by remember { mutableStateOf<String?>(null) }
+    var startupPermissionFlow by rememberSaveable { mutableStateOf(!viewModel.repository.hasStorageAccess()) }
+    var startupRequestInFlight by rememberSaveable { mutableStateOf(false) }
+    var startupRootPending by rememberSaveable { mutableStateOf(true) }
+
+    fun handleStoragePermissionResult() {
+        val wasStartupRequest = startupRequestInFlight
+        startupRequestInFlight = false
+        viewModel.refreshStorageAccess()
+        if (wasStartupRequest && !viewModel.repository.hasStorageAccess()) {
+            // The requested first-run flow intentionally closes when access is
+            // denied. A later launch will show the gate and ask again.
+            startupPermissionFlow = true
+            onExitApp()
+        }
+    }
+
     val storageSettingsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
-        viewModel.refreshStorageAccess()
+        handleStoragePermissionResult()
     }
     val legacyStoragePermissionsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        viewModel.refreshStorageAccess()
+        handleStoragePermissionResult()
     }
 
-    fun requestStorageAccess() {
+    fun requestStorageAccess(startup: Boolean = false) {
+        startupRequestInFlight = startup
+        if (viewModel.repository.hasStorageAccess()) {
+            startupRequestInFlight = false
+            startupPermissionFlow = false
+            viewModel.refreshStorageAccess()
+            return
+        }
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                 if (Environment.isExternalStorageManager()) {
+                    startupRequestInFlight = false
+                    startupPermissionFlow = false
                     viewModel.refreshStorageAccess()
                     return
                 }
@@ -128,6 +154,7 @@ private fun NovaPaneApp(
                         // a different settings implementation.
                     }
                 }
+                startupRequestInFlight = false
                 viewModel.toastExternal("Unable to open storage access settings")
             }
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
@@ -138,7 +165,10 @@ private fun NovaPaneApp(
                     )
                 )
             }
-            else -> viewModel.refreshStorageAccess()
+            else -> {
+                startupRequestInFlight = false
+                viewModel.refreshStorageAccess()
+            }
         }
     }
 
@@ -154,11 +184,31 @@ private fun NovaPaneApp(
 
     LaunchedEffect(state.storageAccessGranted) {
         if (state.storageAccessGranted) {
-            pendingStoragePath?.let { path ->
+            startupPermissionFlow = false
+            val pendingPath = pendingStoragePath
+            if (pendingPath != null) {
                 pendingStoragePath = null
+                startupRootPending = false
                 viewModel.switchRootScreen(AppScreen.Explorer)
-                viewModel.navigatePanel(state.activeSide, path)
+                viewModel.navigatePanel(state.activeSide, pendingPath)
+            } else if (startupRootPending) {
+                // MT Manager opens the primary shared-storage root after access
+                // is granted. Keep this as the cold-start destination, while
+                // rememberSaveable prevents rotation from forcing it again.
+                startupRootPending = false
+                val target = deviceStoragePath ?: rootPath
+                viewModel.switchRootScreen(AppScreen.Explorer)
+                viewModel.navigatePanel(state.activeSide, target)
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (viewModel.repository.hasStorageAccess()) {
+            startupPermissionFlow = false
+        } else if (!startupRequestInFlight) {
+            startupPermissionFlow = true
+            requestStorageAccess(startup = true)
         }
     }
 
@@ -169,7 +219,8 @@ private fun NovaPaneApp(
     }
 
     BackHandler(
-        enabled = drawerState.isOpen ||
+        enabled = (startupPermissionFlow && !state.storageAccessGranted) ||
+            drawerState.isOpen ||
             state.currentScreen != AppScreen.Explorer ||
             state.activePanel.hasSelection ||
             state.activePanel.isInsideArchive ||
@@ -178,7 +229,9 @@ private fun NovaPaneApp(
                 state.activePanel.currentPath != extPath &&
                 (deviceStoragePath == null || state.activePanel.currentPath != deviceStoragePath))
     ) {
-        if (drawerState.isOpen) {
+        if (startupPermissionFlow && !state.storageAccessGranted) {
+            onExitApp()
+        } else if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
         } else {
             viewModel.navigateBack()
@@ -201,7 +254,7 @@ private fun NovaPaneApp(
                             storageAccessGranted = state.storageAccessGranted,
                             darkTheme = state.darkTheme,
                             onNavigatePlace = ::navigateToPlace,
-                            onRequestStorageAccess = ::requestStorageAccess,
+                            onRequestStorageAccess = { requestStorageAccess() },
                             onRemoveBookmark = viewModel::removeBookmark,
                             onOpenScreen = viewModel::openScreen,
                             onToggleTheme = viewModel::toggleDarkTheme,
@@ -481,6 +534,13 @@ private fun NovaPaneApp(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 64.dp, start = 16.dp, end = 16.dp)
         )
+
+        if (startupPermissionFlow && !state.storageAccessGranted) {
+            StoragePermissionGate(
+                onAllow = { requestStorageAccess(startup = true) },
+                onExit = onExitApp
+            )
+        }
     }
 
     // --- Dialogs & Bottom Sheets ---

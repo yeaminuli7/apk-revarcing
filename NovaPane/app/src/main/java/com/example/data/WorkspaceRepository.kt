@@ -72,8 +72,22 @@ class WorkspaceRepository(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("novapane_prefs", Context.MODE_PRIVATE)
 
-    init {
-        bootstrapWorkspaceIfNeeded()
+    private val workspaceInitLock = Any()
+
+    @Volatile
+    private var workspaceInitialized = false
+
+    /** Runs the optional sample-workspace bootstrap once, off the UI thread. */
+    fun ensureWorkspaceInitialized() {
+        if (workspaceInitialized) return
+        synchronized(workspaceInitLock) {
+            if (workspaceInitialized) return
+            runCatching { bootstrapWorkspaceIfNeeded() }
+                .onFailure { error ->
+                    android.util.Log.w("WorkspaceRepository", "Sample workspace initialization failed", error)
+                }
+            workspaceInitialized = true
+        }
     }
 
     private fun bootstrapWorkspaceIfNeeded() {
@@ -282,6 +296,7 @@ class WorkspaceRepository(private val context: Context) {
         sortField: SortField,
         sortOrder: SortOrder
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
+        ensureWorkspaceInitialized()
         runCatching {
             ensureStorageAccess(dirPath)
             val dir = File(dirPath)
@@ -313,6 +328,7 @@ class WorkspaceRepository(private val context: Context) {
         sortField: SortField,
         sortOrder: SortOrder
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
+        ensureWorkspaceInitialized()
         runCatching {
             ensureStorageAccess(archivePath)
             val prefix = internalPath.trim('/').let { if (it.isEmpty()) "" else "$it/" }

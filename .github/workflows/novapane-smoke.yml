@@ -66,7 +66,7 @@ jobs:
           export ANDROID_SDK_HOME="${ANDROID_SDK_HOME:-$HOME/.android}"
           mkdir -p "$ANDROID_AVD_HOME"
           AVD_NAME="novapane-smoke"
-          IMAGE="system-images;android-33;google_apis;x86_64"
+          IMAGE="system-images;android-36;google_apis;x86_64"
           RESULT=0
           EMULATOR_PID=""
           STORAGE_TEST_DIR="/sdcard/NovaPaneSmoke"
@@ -78,7 +78,7 @@ jobs:
           }
           trap cleanup EXIT
           yes | "$SM" --licenses > /dev/null 2>&1 || true
-          "$SM" "emulator" "platform-tools" "platforms;android-33" "$IMAGE" || RESULT=1
+          "$SM" "emulator" "platform-tools" "platforms;android-36" "$IMAGE" || RESULT=1
           if [ "$RESULT" -eq 0 ]; then
             echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n "$AVD_NAME" --package "$IMAGE" --device "pixel_6" || RESULT=1
             "$SDK/cmdline-tools/latest/bin/avdmanager" list avd || true
@@ -121,6 +121,23 @@ jobs:
               adb shell sh -c 'echo public-ok > /sdcard/Download/novapane-smoke.txt' || RESULT=1
               adb shell sh -c 'echo public-ok > /sdcard/Documents/novapane-smoke.txt' || RESULT=1
               adb shell sh -c 'echo public-ok > /sdcard/Pictures/novapane-smoke.txt' || RESULT=1
+              # First-run denial path: back out of the request and ensure the
+              # app (or its settings screen) is not left resumed.
+              adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE deny || RESULT=1
+              adb shell am force-stop "$PKG" || true
+              if [ "$RESULT" -eq 0 ]; then
+                adb shell am start -n "$PKG/$ACT" || RESULT=1
+                sleep 6
+                adb shell input keyevent KEYCODE_BACK || RESULT=1
+                sleep 3
+                if adb shell dumpsys activity activities | grep -q "mResumedActivity.*$PKG" || \
+                   adb shell dumpsys activity activities | grep -q "mResumedActivity.*com.android.settings"; then
+                  echo "STARTUP_DENY_CLOSE_FAILED: app or storage settings remained open"
+                  RESULT=1
+                else
+                  echo "STARTUP_DENY_CLOSE_OK: denial closed the app"
+                fi
+              fi
               # Android's documented testing command for all-files access.
               adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || RESULT=1
               adb shell appops get --uid "$PKG" MANAGE_EXTERNAL_STORAGE || true
@@ -191,6 +208,11 @@ jobs:
                   raise RuntimeError(f"Missing {label or text or description}; visible={visible}")
               return node
 
+          # A granted first launch must open the primary shared-storage root,
+          # not NovaPane's private workspace.
+          require(dump(), text="NovaPaneSmoke", label="startup shared-storage root")
+          print("STORAGE_STARTUP_ROOT_OK: /storage/emulated/0/ -> NovaPaneSmoke")
+
           # Open the real drawer and browse the shared-storage test directory through
           # the same UI a user touches, rather than testing only a repository method.
           tap(require(dump(), description="Open navigation drawer", label="drawer button"))
@@ -240,6 +262,8 @@ jobs:
           set +x
           if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'STARTUP_DENY_CLOSE_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'STORAGE_STARTUP_ROOT_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_BROWSE_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_PUBLIC_BROWSE_OK: Pictures' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_OPERATIONS_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
