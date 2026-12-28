@@ -51,7 +51,7 @@ jobs:
           yes | "$SM" --licenses > /dev/null 2>&1 || true
           "$SM" "platforms;android-36" "build-tools;36.0.0"
           chmod +x gradlew
-          ./gradlew :app:assembleDebugAndroidTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2
 
       - name: Install, launch and inspect NovaPane
         run: |
@@ -103,12 +103,13 @@ jobs:
           if [ "$RESULT" -eq 0 ]; then
             PKG="com.aistudio.novapane.mgrxkv"
             ACT="com.example.MainActivity"
-            APK="artifacts/NovaPane-1.0-debug.apk"
+            # Build app and test together so their debug signatures match.
+            APK="NovaPane/app/build/outputs/apk/debug/app-debug.apk"
             TEST_APK="NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             adb uninstall "$PKG" || true
             adb install -r "$APK" || RESULT=1
             if [ "$RESULT" -eq 0 ]; then
-              if [ ! -f "$TEST_APK" ]; then RESULT=1; fi
+              if [ ! -f "$APK" ] || [ ! -f "$TEST_APK" ]; then RESULT=1; fi
             fi
             if [ "$RESULT" -eq 0 ]; then
               adb install -r "$TEST_APK" || RESULT=1
