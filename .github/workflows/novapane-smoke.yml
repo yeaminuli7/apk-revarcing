@@ -42,6 +42,17 @@ jobs:
           cd artifacts
           sha256sum -c NovaPane-1.0-debug.apk.sha256
 
+      - name: Build shared storage instrumentation test
+        working-directory: NovaPane
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "platforms;android-36" "build-tools;36.0.0"
+          chmod +x gradlew
+          ./gradlew :app:assembleDebugAndroidTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2
+
       - name: Install, launch and inspect NovaPane
         run: |
           set -u
@@ -93,8 +104,15 @@ jobs:
             PKG="com.aistudio.novapane.mgrxkv"
             ACT="com.example.MainActivity"
             APK="artifacts/NovaPane-1.0-debug.apk"
+            TEST_APK="NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             adb uninstall "$PKG" || true
             adb install -r "$APK" || RESULT=1
+            if [ "$RESULT" -eq 0 ]; then
+              if [ ! -f "$TEST_APK" ]; then RESULT=1; fi
+            fi
+            if [ "$RESULT" -eq 0 ]; then
+              adb install -r "$TEST_APK" || RESULT=1
+            fi
             if [ "$RESULT" -eq 0 ]; then
               adb shell mkdir -p "$STORAGE_TEST_DIR" || RESULT=1
               adb shell sh -c 'echo storage-ok > /sdcard/NovaPaneSmoke/note.txt' || RESULT=1
@@ -105,6 +123,15 @@ jobs:
             fi
             if [ "$RESULT" -eq 0 ]; then
               adb shell pm path "$PKG" | grep -q 'base.apk' || RESULT=1
+            fi
+            if [ "$RESULT" -eq 0 ]; then
+              adb shell rm -f "$STORAGE_TEST_DIR/instrumentation-result.txt" || true
+              adb shell am instrument -w -e class com.example.SharedStorageInstrumentedTest "$PKG.test/androidx.test.runner.AndroidJUnitRunner" || RESULT=1
+              if adb shell cat "$STORAGE_TEST_DIR/instrumentation-result.txt" 2>/dev/null | grep -q 'STORAGE_OPERATIONS_OK'; then
+                echo "STORAGE_OPERATIONS_OK: root and public shared-storage operations passed"
+              else
+                RESULT=1
+              fi
             fi
             if [ "$RESULT" -eq 0 ]; then
               adb logcat -c
@@ -181,6 +208,7 @@ jobs:
           if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_BROWSE_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'STORAGE_OPERATIONS_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           exit "$RESULT"
 
       - name: Publish smoke log to this branch
