@@ -46,13 +46,13 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 > Task :app:processDebugJavaRes
 > Task :app:mergeDebugJavaResource
 > Task :app:mergeLibDexDebug
-> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
+> Task :app:checkDebugAarMetadata
 > Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:processDebugMainManifest
 > Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:mergeDebugJniLibFolders
 > Task :app:processDebugManifestForPackage
@@ -86,9 +86,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
 > Task :app:compileDebugAndroidTestKotlin
+> Task :app:mergeExtDexDebugAndroidTest
 > Task :app:compileDebugAndroidTestJavaWithJavac
 > Task :app:processDebugAndroidTestJavaRes
-> Task :app:mergeExtDexDebugAndroidTest
 > Task :app:mergeLibDexDebugAndroidTest FROM-CACHE
 > Task :app:checkDebugAndroidTestAarMetadata
 > Task :app:mapDebugAndroidTestSourceSetPaths
@@ -119,5 +119,5 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 3m 51s
+BUILD SUCCESSFUL in 3m 39s
 76 actionable tasks: 70 executed, 6 from cache
