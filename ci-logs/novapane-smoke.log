@@ -33,19 +33,63 @@ Available Android Virtual Devices:
   Sdcard: 512 MB
 + ls -la /home/runner/.android/avd
 total 16
-drwxr-xr-x 3 runner runner 4096 Dec 28 14:28 .
-drwxr-xr-x 4 runner runner 4096 Dec 28 14:27 ..
-drwxr-xr-x 2 runner runner 4096 Dec 28 14:28 novapane-smoke.avd
--rw-r--r-- 1 runner runner   91 Dec 28 14:28 novapane-smoke.ini
+drwxr-xr-x 3 runner runner 4096 Dec 28 14:35 .
+drwxr-xr-x 4 runner runner 4096 Dec 28 14:34 ..
+drwxr-xr-x 2 runner runner 4096 Dec 28 14:35 novapane-smoke.avd
+-rw-r--r-- 1 runner runner   91 Dec 28 14:35 novapane-smoke.ini
 + '[' 0 -eq 0 ']'
-+ EMULATOR_PID=2932
++ EMULATOR_PID=3171
 + /usr/local/lib/android/sdk/emulator/emulator -avd novapane-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot -wipe-data
 + '[' 0 -eq 0 ']'
 + BOOTED=0
 ++ seq 1 90
 + for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
 + adb shell getprop sys.boot_completed
 + grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
 + sleep 2
 + for i in $(seq 1 90)
 + adb shell getprop sys.boot_completed
@@ -82,30 +126,6 @@ drwxr-xr-x 2 runner runner 4096 Dec 28 14:28 novapane-smoke.avd
 + for i in $(seq 1 90)
 + adb shell getprop sys.boot_completed
 + grep -q 1
-+ sleep 2
-+ for i in $(seq 1 90)
-+ adb shell getprop sys.boot_completed
-+ grep -q 1
-+ sleep 2
-+ for i in $(seq 1 90)
-+ adb shell getprop sys.boot_completed
-+ grep -q 1
-+ sleep 2
-+ for i in $(seq 1 90)
-+ adb shell getprop sys.boot_completed
-+ grep -q 1
-+ sleep 2
-+ for i in $(seq 1 90)
-+ adb shell getprop sys.boot_completed
-+ grep -q 1
-+ sleep 2
-+ for i in $(seq 1 90)
-+ adb shell getprop sys.boot_completed
-+ grep -q 1
-+ sleep 2
-+ for i in $(seq 1 90)
-+ grep -q 1
-+ adb shell getprop sys.boot_completed
 + sleep 2
 + for i in $(seq 1 90)
 + adb shell getprop sys.boot_completed
@@ -124,15 +144,16 @@ emulator-5554	device
 + '[' 0 -eq 0 ']'
 + PKG=com.aistudio.novapane.mgrxkv
 + ACT=com.example.MainActivity
-+ APK=artifacts/NovaPane-1.0-debug.apk
++ APK=NovaPane/app/build/outputs/apk/debug/app-debug.apk
 + TEST_APK=NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 + adb uninstall com.aistudio.novapane.mgrxkv
 Failure [DELETE_FAILED_INTERNAL_ERROR]
 + true
-+ adb install -r artifacts/NovaPane-1.0-debug.apk
++ adb install -r NovaPane/app/build/outputs/apk/debug/app-debug.apk
 Performing Streamed Install
 Success
 + '[' 0 -eq 0 ']'
++ '[' '!' -f NovaPane/app/build/outputs/apk/debug/app-debug.apk ']'
 + '[' '!' -f NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ']'
 + '[' 0 -eq 0 ']'
 + adb install -r NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -151,31 +172,589 @@ Uid mode: MANAGE_EXTERNAL_STORAGE: allow
 + '[' 0 -eq 0 ']'
 + adb shell rm -f /sdcard/NovaPaneSmoke/instrumentation-result.txt
 + adb shell am instrument -w -e class com.example.SharedStorageInstrumentedTest com.aistudio.novapane.mgrxkv.test/androidx.test.runner.AndroidJUnitRunner
-java.lang.SecurityException: Permission Denial: starting instrumentation ComponentInfo{com.aistudio.novapane.mgrxkv.test/androidx.test.runner.AndroidJUnitRunner} from pid=2709, uid=2000 not allowed because package com.aistudio.novapane.mgrxkv.test does not have a signature matching the target com.aistudio.novapane.mgrxkv
-	at android.os.Parcel.createExceptionOrNull(Parcel.java:3011)
-	at android.os.Parcel.createException(Parcel.java:2995)
-	at android.os.Parcel.readException(Parcel.java:2978)
-	at android.os.Parcel.readException(Parcel.java:2920)
-	at android.app.IActivityManager$Stub$Proxy.startInstrumentation(IActivityManager.java:5500)
-	at com.android.commands.am.Instrument.run(Instrument.java:532)
-	at com.android.commands.am.Am.runInstrument(Am.java:208)
-	at com.android.commands.am.Am.onRun(Am.java:85)
-	at com.android.internal.os.BaseCommand.run(BaseCommand.java:62)
-	at com.android.commands.am.Am.main(Am.java:54)
-	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
-	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:355)
-Caused by: android.os.RemoteException: Remote stack trace:
-	at com.android.server.am.ActivityManagerService.startInstrumentation(ActivityManagerService.java:14739)
-	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:2611)
-	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2628)
-	at android.os.Binder.execTransactInternal(Binder.java:1280)
-	at android.os.Binder.execTransact(Binder.java:1244)
 
-+ RESULT=1
-+ adb shell cat /sdcard/NovaPaneSmoke/instrumentation-result.txt
+com.example.SharedStorageInstrumentedTest:.
+
+Time: 1.222
+
+OK (1 test)
+
+
 + grep -q STORAGE_OPERATIONS_OK
-+ RESULT=1
-+ '[' 1 -eq 0 ']'
++ adb shell cat /sdcard/NovaPaneSmoke/instrumentation-result.txt
++ echo 'STORAGE_OPERATIONS_OK: root and public shared-storage operations passed'
+STORAGE_OPERATIONS_OK: root and public shared-storage operations passed
++ '[' 0 -eq 0 ']'
++ adb logcat -c
++ adb shell am start -W -n com.aistudio.novapane.mgrxkv/com.example.MainActivity
+Starting: Intent { cmp=com.aistudio.novapane.mgrxkv/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aistudio.novapane.mgrxkv/com.example.MainActivity
+TotalTime: 7176
+WaitTime: 7218
+Complete
++ sleep 20
+++ adb shell pidof com.aistudio.novapane.mgrxkv
+++ tr -d '\r'
++ PID=3964
++ echo 'NovaPane PID=3964'
+NovaPane PID=3964
++ '[' -z 3964 ']'
++ '[' 0 -eq 0 ']'
++ python3 -
+Tap Open navigation drawer at 1006,207
+Tap Device Storage at 586,1167
+Tap NovaPaneSmoke at 300,1619
+STORAGE_BROWSE_OK: Device Storage -> NovaPaneSmoke -> note.txt
++ adb logcat -d -t 500
+--------- beginning of main
+12-28 14:37:12.316  1618  3549 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-28 14:37:12.348  1740  2366 I A       : NGA disabled due to not being eligible.
+12-28 14:37:12.361  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:12.364  1476  1476 I SpBackgroundTask: SuperpacksBackgroundJobService.onStartJob():23 onStartJob: android.app.job.JobParameters@dfd1727
+12-28 14:37:12.364  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:12.365  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:12.366  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:12.370  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:12.371  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:12.373  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:12.374  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:12.376  1476  1476 I SP      : ====> Starting job {m:b:u:l, bg}
+12-28 14:37:12.418  1476  1765 I SP      : Scheduling: download stopped, 0 started, 0 paused, 4 scheduled, 4 pending: transformer_concept:2023011913_en * {m:b:u:l, bg}, content_cache:e9a5a2de48a4f8b9a658b411bcfb375d * {m:b:u:l, bg}, content_cache:8722425f4121ffdea802b1066df73991 * {m:b:u:l, bg}, content_cache:fa1da98da1212aad6fb9a8efaff48148 * {m:b:u:l, bg}
+12-28 14:37:12.423  1057  4689 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.proxy.IcingInternalCorporaUpdateService finished executing. cause:5 result: 1 elapsed_millis: 42 uptime_millis: 42 exec_start_elapsed_seconds: 124 [CONTEXT service_id=218 ]
+12-28 14:37:12.458  1618  3516 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-28 14:37:12.458  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:12.459  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:12.459  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:12.461  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+--------- beginning of system
+12-28 14:37:12.461   484   484 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-28 14:37:12.462  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:12.463  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:12.463  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:12.463  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:12.477  4959  4959 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-28 14:37:12.564  1476  1765 I SP      : Scheduling: job start ({m:b:u:l, bg}), 4 started, 0 paused, 0 scheduled, 4 pending: transformer_concept:2023011913_en @ * {m:b:u:l, bg}, content_cache:e9a5a2de48a4f8b9a658b411bcfb375d @ * {m:b:u:l, bg}, content_cache:8722425f4121ffdea802b1066df73991 @ * {m:b:u:l, bg}, content_cache:fa1da98da1212aad6fb9a8efaff48148 @ * {m:b:u:l, bg}
+12-28 14:37:12.564  1476  1765 I SP      : Requesting download of URL https://www.gstatic.com/android/keyboard/modelpack/transformer_concept/2023011913/en.zip to 2023011913_en.zip.fetched (constraints: m:b:u:l)
+12-28 14:37:12.564  1476  1765 I SP      : Requesting download of URL https://www.gstatic.com/android/keyboard/modelpack/contentcache/202211221443/emoji2expr.pb to e9a5a2de48a4f8b9a658b411bcfb375d.fetched (constraints: m:b:u:l)
+12-28 14:37:12.565  1476  1765 I SP      : Requesting download of URL https://www.gstatic.com/android/keyboard/modelpack/contentcache/202211221443/text2expr.pb to 8722425f4121ffdea802b1066df73991.fetched (constraints: m:b:u:l)
+12-28 14:37:12.574  1476  1765 I SP      : Requesting download of URL https://www.gstatic.com/android/keyboard/modelpack/contentcache/202211221443/contextual_ek.pb to fa1da98da1212aad6fb9a8efaff48148.fetched (constraints: m:b:u:l)
+12-28 14:37:12.574  1476  1597 I SuperDelight: SuperDelightUnpacker$UnpackCancellableTask.execute():102 UnpackCancellableTask#execute(): fst-decompress /data/user/0/com.google.android.inputmethod.latin/files/superpacks/delight/main_en_840_2022102600_1.staged
+12-28 14:37:12.591   285  5596 I resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10136 0}
+12-28 14:37:12.599   285  5598 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-28 14:37:12.599   285  5598 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x70ef1618e270
+12-28 14:37:12.599   285  5598 I resolv  : doQuery: rcode=0, ancount=8, return value=161
+12-28 14:37:12.602   285  5597 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-28 14:37:12.602   285  5597 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x70ef2618e350
+12-28 14:37:12.603   285  5597 I resolv  : doQuery: rcode=0, ancount=8, return value=257
+12-28 14:37:12.603  1476  5595 D TrafficStats: tagSocket(138) with statsTag=0xffffffff, statsUid=-1
+12-28 14:37:12.605  1057  3322 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:12.605  1057  3322 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:12.605  1057  3322 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:12.605  1057  3322 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:12.606  1057  3322 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:12.606  1057  3322 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:12.608  1057  3322 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:12.608  1057  3322 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:12.609  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/ConscryptEngineSocket;->setUseSessionTickets(Z)V (max-target-q,core-platform-api, reflection, denied)
+12-28 14:37:12.609  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/OpenSSLSocketImpl;->setUseSessionTickets(Z)V (max-target-q,core-platform-api, reflection, denied)
+12-28 14:37:12.609  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/AbstractConscryptSocket;->setUseSessionTickets(Z)V (max-target-q, reflection, denied)
+12-28 14:37:12.609  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/ConscryptEngineSocket;->setHostname(Ljava/lang/String;)V (max-target-q,core-platform-api, reflection, denied)
+12-28 14:37:12.609  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/OpenSSLSocketImpl;->setHostname(Ljava/lang/String;)V (max-target-q,core-platform-api, reflection, denied)
+12-28 14:37:12.609  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/AbstractConscryptSocket;->setHostname(Ljava/lang/String;)V (max-target-q, reflection, denied)
+12-28 14:37:12.610  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/OpenSSLSocketImpl;->setAlpnProtocols([B)V (max-target-q,core-platform-api, reflection, denied)
+12-28 14:37:12.610  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/AbstractConscryptSocket;->setAlpnProtocols([B)V (max-target-q, reflection, denied)
+12-28 14:37:12.627  1238  5366 I Icing   : updateResources: need to parse arkh{com.google.android.gms}
+12-28 14:37:12.915  1057  3322 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:12.915  1057  3322 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:12.916  1057  3322 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:12.916  1057  3322 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:12.916  1057  3322 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:12.916  1057  3322 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:12.916  1057  3322 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:12.917  1057  3322 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:12.936   484  5594 E StatsCompanionService: Could not get installer for package: com.google.android.trichromelibrary
+12-28 14:37:12.936   484  5594 E StatsCompanionService: android.content.pm.PackageManager$NameNotFoundException: com.google.android.trichromelibrary
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at android.app.ApplicationPackageManager.getInstallSourceInfo(ApplicationPackageManager.java:2541)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at com.android.server.stats.StatsCompanionService.getInstallerPackageName(Unknown Source:1)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at com.android.server.stats.StatsCompanionService.lambda$informAllUids$0(Unknown Source:107)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at com.android.server.stats.StatsCompanionService.$r8$lambda$VOiYvFUkZmZjyfB0dWDMf-akDT0(Unknown Source:0)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at com.android.server.stats.StatsCompanionService$$ExternalSyntheticLambda1.run(Unknown Source:6)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at android.os.Looper.loop(Looper.java:288)
+12-28 14:37:12.936   484  5594 E StatsCompanionService: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-28 14:37:12.986   484   500 I system_server: Background young concurrent copying GC freed 478849(20MB) AllocSpace objects, 4(144KB) LOS objects, 38% free, 26MB/42MB, paused 84us,72us total 732.175ms
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:12.996  1057  3322 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:12.997  1057  3322 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:13.044  1057  1064 I .gms.persistent: Background young concurrent copying GC freed 187260(7655KB) AllocSpace objects, 18(936KB) LOS objects, 24% free, 19MB/26MB, paused 11.867ms,18us total 437.886ms
+12-28 14:37:13.052  1057  2110 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.phenotype.service.sync.PhenotypeConfigurator started execution. cause:5 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:13.057   484  1913 I RescueParty: Starting to observe: [android, com.android.settings], updated namespace: clipboard
+12-28 14:37:13.066   484   518 I PackageWatchdog: Syncing state, reason: observing new packages
+12-28 14:37:13.066   484   518 D PackageWatchdog: rescue-party-observer added the following packages to monitor [android, com.android.settings]
+12-28 14:37:13.066   484   518 I PackageWatchdog: Syncing state, reason: updated observers
+12-28 14:37:13.066   484   518 I PackageWatchdog: Not pruning observers, elapsed time: 0ms
+12-28 14:37:13.066   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.086   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.android.settings}
+12-28 14:37:13.086   484   484 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-28 14:37:13.099   484   484 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.101   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.101   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.101   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.android.settings}
+12-28 14:37:13.101   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.103   484  1598 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.103   484  1598 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.103   484  1598 I PackageWatchdog: Updated health check state for package com.android.settings: INACTIVE -> PASSED
+12-28 14:37:13.103   484  1598 I PackageWatchdog: Syncing state, reason: updated health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.103   484  1598 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.103   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.103   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.104   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.105   484  1609 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.105   484  1598 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.105   484  1598 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.108   484  1598 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.111   484  1609 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.111   484  1609 I ExplicitHealthCheckController: Service not ready to get health check requested packages. Binding...
+12-28 14:37:13.129  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/OpenSSLSocketImpl;->getAlpnSelectedProtocol()[B (max-target-q,core-platform-api, reflection, denied)
+12-28 14:37:13.129  1476  5595 W putmethod.latin: Accessing hidden method Lcom/android/org/conscrypt/AbstractConscryptSocket;->getAlpnSelectedProtocol()[B (max-target-q, reflection, denied)
+12-28 14:37:13.129  1476  5595 W putmethod.latin: Reached maximum number of hidden api access warnings.
+12-28 14:37:13.132   484  1609 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.141   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.141   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.141   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.141   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.143   484  1609 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.143   484  1609 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.143   484  1609 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.144   484  1609 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.144   484  1609 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.159   484  1609 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.162   484  1465 W JobScheduler: Job didn't exist in JobStore: 7216167 #u0a122/7 com.google.android.contacts/com.google.android.apps.contacts.shortcut.ShortcutJobService
+12-28 14:37:13.171  1057  5309 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:13.171  1057  5309 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:13.171  1057  5309 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.172  1057  5309 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:13.172  1057  5309 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:13.174  1057  5309 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:13.174  1057  5309 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.174  1057  5309 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:13.249  1238  5366 I Icing   : updateResources: need to parse arkh{com.google.android.gms}
+12-28 14:37:13.289  1238  5366 W Icing   : No valid account for uploading user actions
+12-28 14:37:13.299  1238  5366 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+12-28 14:37:13.301  1057  3602 I NetworkScheduler: ignoring stale queue check message
+12-28 14:37:13.318  1057  4689 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService started execution. cause:5 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:13.353  1238  5366 W Icing   : No valid account for uploading user actions
+12-28 14:37:13.356   484  1911 I RescueParty: Starting to observe: [com.google.android.as, com.google.android.as.oss], updated namespace: device_personalization_services
+12-28 14:37:13.356   484   518 I PackageWatchdog: Syncing state, reason: observing new packages
+12-28 14:37:13.356   484   518 D PackageWatchdog: rescue-party-observer added the following packages to monitor [com.google.android.as, com.google.android.as.oss]
+12-28 14:37:13.356   484   518 I PackageWatchdog: Syncing state, reason: updated observers
+12-28 14:37:13.356   484   518 I PackageWatchdog: Not pruning observers, elapsed time: 0ms
+12-28 14:37:13.356   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.375  1057  5393 I TapAndPay: Disabling TapAndPay HCE service [CONTEXT service_id=79 ]
+12-28 14:37:13.379   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.google.android.as, com.google.android.as.oss}
+12-28 14:37:13.379   484   484 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-28 14:37:13.388  2132  4047 D CompatibilityChangeReporter: Compat change id reported: 150939131; UID 10114; state: ENABLED
+12-28 14:37:13.390  1238  5256 W Pay     : Active account was null, notification task will be cancelled. [CONTEXT service_id=198 ]
+12-28 14:37:13.392  1618  2083 I AiAiCaptions: turnCaptionsOff() turning off captions because: Setting changed.
+12-28 14:37:13.393  1618  2083 I AiAiCaptions: maybeUpdateComponentsManagerAndRegisterListeners(): should not be enabled
+12-28 14:37:13.393  1618  2083 I AiAiCaptions: ComponentsManagerImpl::update()
+12-28 14:37:13.393  1618  2083 I AiAiCaptions: updateBasicComponents::updateBasicComponents()
+12-28 14:37:13.393  1618  2083 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.settingsui.settingsactivity.CaptionsSettingsActivity (reason: Captions is disabled in device config)
+12-28 14:37:13.394   484  1287 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.394   484  1287 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.399   484   484 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.400   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.400   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.400   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.google.android.as, com.google.android.as.oss}
+12-28 14:37:13.400   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.404  1618  2083 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.CaptionsSettingsActivity (reason: Captions is disabled in device config)
+12-28 14:37:13.404   484  1287 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.404   484  1287 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.405   484  1599 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.405   484  1599 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.405   484  1599 I PackageWatchdog: Updated health check state for package com.google.android.as: INACTIVE -> PASSED
+12-28 14:37:13.405   484  1599 I PackageWatchdog: Updated health check state for package com.google.android.as.oss: INACTIVE -> PASSED
+12-28 14:37:13.405   484  1599 I PackageWatchdog: Syncing state, reason: updated health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.405   484  1599 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.405   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.406   484  1599 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.406   484  1599 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.407   484  1599 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.408  1618  2083 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.downloadservice.CaptionsDownloadService (reason: Captions is disabled in device config)
+12-28 14:37:13.408   484  1599 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.408   484  1599 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.412  1618  2352 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.CaptionsForegroundService (reason: Captions is disabled in device config)
+12-28 14:37:13.412   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.412   484   484 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-28 14:37:13.413   484   484 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.414   484  1909 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.414   484  1909 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.414  1238  5256 W Pay     : No account found on the task or the device. Notification task will not be rescheduled. [CONTEXT service_id=198 ]
+12-28 14:37:13.419   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.419   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.419   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.419   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.420  1618  2352 I AiAiCaptions: Would disable com.google.android.apps.miphone.aiai.captions.tulip.audiosource.impl.CIS (reason: Captions is disabled in device config) but already disabled
+12-28 14:37:13.420  1618  2352 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.CaptionsOnboardingService (reason: Captions is disabled in device config)
+12-28 14:37:13.420   484  1906 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.420   484  1906 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.421  1618  2352 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.notificationbroadcastreceiver.CaptionsNotificationBroadcastReceiver (reason: Captions is disabled in device config)
+12-28 14:37:13.421   484  1906 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.421   484  1906 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.421  1618  2352 I AiAiCaptions: Disable com.google.android.apps.miphone.aiai.captions.quicksetting.CaptionsTileService (reason: Captions is disabled in device config)
+12-28 14:37:13.421   484  1906 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.421   484  1906 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.424  1618  2352 I AiAiCaptions: setVolumeControlEnabled() changing volume control state to disabled because: Captions is disabled in device config
+12-28 14:37:13.424  1618  2352 I AiAiCaptions: updateAndLogResult(): updated components
+12-28 14:37:13.424   484  1287 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.424   484  1287 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.424   484  1287 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.424  1618  3516 I AiAiEcho: Settings cha with uri: content://settings/secure/odi_captions_volume_ui_enabled
+12-28 14:37:13.425   484  1598 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.425   484  1598 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.426   484  1598 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.427  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:13.427  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:13.427  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:13.427  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:13.428  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:13.428  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:13.428  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:13.428  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:13.429  1238  5366 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+12-28 14:37:13.430  1057  4689 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService finished executing. cause:5 result: 2 elapsed_millis: 178 uptime_millis: 178 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:13.456  1057  5309 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:13.467  1057  5309 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:13.525  1057  5309 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.527  1057  5309 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:13.545  1057  5309 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:13.546  1057  5309 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:13.546  1057  5309 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.557  1238  5366 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-28 14:37:13.558  1618  1941 I AiAiNowPlaying: Now Playing config changed. Refreshing FA controller
+12-28 14:37:13.559   484  1913 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.559   484  1913 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.562   484  1913 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.562   484  1913 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.564  1057  5309 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:13.568   484  1906 I RescueParty: Starting to observe: [android, com.google.android.networkstack], updated namespace: connectivity
+12-28 14:37:13.568   484   518 I PackageWatchdog: Syncing state, reason: observing new packages
+12-28 14:37:13.568   484   518 D PackageWatchdog: rescue-party-observer added the following packages to monitor [android, com.google.android.networkstack]
+12-28 14:37:13.568   484   518 I PackageWatchdog: Syncing state, reason: updated observers
+12-28 14:37:13.568   484   518 I PackageWatchdog: Not pruning observers, elapsed time: 0ms
+12-28 14:37:13.568   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.571  1618  1941 I ModelReloader: Cancelled all jobs.
+12-28 14:37:13.571  1618  1941 I AmbientMusicServiceMana: Unloading model 9f6ad62a-1f0b-11e7-87c5-40a8f03d3f15
+12-28 14:37:13.571  1618  1941 I SoundTriggerManagerComp: Unloading model 9f6ad62a-1f0b-11e7-87c5-40a8f03d3f15
+12-28 14:37:13.574  1238  5366 I Icing   : Indexing done com.google.android.gms-apps
+12-28 14:37:13.580   936  2094 D CompatibilityChangeReporter: Compat change id reported: 150939131; UID 1073; state: ENABLED
+12-28 14:37:13.595   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.google.android.networkstack}
+12-28 14:37:13.595   484   484 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-28 14:37:13.596  1057  2931 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService started execution. cause:5 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:13.604   484  1916 I SoundTriggerService: deleteSoundModel(): id = 9f6ad62a-1f0b-11e7-87c5-40a8f03d3f15
+12-28 14:37:13.607   484   484 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.615   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.615   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.615   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.google.android.networkstack}
+12-28 14:37:13.615   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.616  1057  5309 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:13.617   484  1599 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.617   484  1599 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.617   484  1599 I PackageWatchdog: Updated health check state for package com.google.android.networkstack: INACTIVE -> ACTIVE
+12-28 14:37:13.617   484  1599 I PackageWatchdog: Syncing state, reason: updated health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.617   484  1599 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.618   484  1599 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.619   484  1916 W SoundTriggerService: error onStop(): Model 9f6ad62a-1f0b-11e7-87c5-40a8f03d3f15 has no stats available
+12-28 14:37:13.621  1057  4689 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService finished executing. cause:5 result: 1 elapsed_millis: 95 uptime_millis: 95 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:13.623  1057  5309 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:13.624   484  1599 I ExplicitHealthCheckController: Requesting health check for package com.google.android.networkstack
+12-28 14:37:13.625  1057  5309 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.627  1618  2128 I AiAiFed : [Now Playing Recognitions FA] *** disabled *** [mode=FEDERATION population=aiai/sense/ambientmusic/]
+12-28 14:37:13.627  1618  2128 I TrainerClient: Preparing to schedule training for population:aiai/sense/ambientmusic/ session_name:ambientmusic
+12-28 14:37:13.640   484  1916 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.640   484  1916 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.640   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.642  1057  5309 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:13.643  1057  5309 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:13.643  1057  5309 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:13.643  1057  5309 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.644  1057  5309 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:13.645  5578  5578 W AccessibilityNodeInfoDumper: Fetch time: 168ms
+12-28 14:37:13.652  5578  5578 D AndroidRuntime: Shutting down VM
+12-28 14:37:13.666  1618  3516 I AiAiEcho: Settings cha with uri: content://settings/secure/now_playing_enabled
+12-28 14:37:13.666  1618  3516 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-28 14:37:13.666  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:13.666  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:13.667  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:13.667  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:13.667  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:13.667  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:13.667  1618  1929 I AiAiEcho: Predicting[0]: 
+12-28 14:37:13.668  1618  1929 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-28 14:37:13.668  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:13.668  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:13.668  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:13.668  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:13.669  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:13.669  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:13.669  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-28 14:37:13.669  1618  1929 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-28 14:37:13.671   349   375 W TransactionTracing: Could not find layer handle 0x7cbc7fd95dd0
+12-28 14:37:13.709  1740  2366 I A       : NGA disabled due to not being eligible.
+12-28 14:37:13.748   484   484 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-28 14:37:13.765   484  1899 I RescueParty: Starting to observe: [com.google.android.permissioncontroller], updated namespace: permissions
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: Cancelling training failed [population=aiai/sense/ambientmusic/, session=ambientmusic]
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: kg: 17: InAppTraining API not enabled!
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at vi.e(PG:2)
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at b.C(PG:1)
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at te.b(PG:2)
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at avn.run(PG:6)
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-28 14:37:13.778  2132  2605 W TrainerGrpcBindableService: 	at java.lang.Thread.run(Thread.java:1012)
+12-28 14:37:13.785  1618  2860 W AiAiFed : [Now Playing Recognitions FA] Canceling training failed [mode=FEDERATION, population=aiai/sense/ambientmusic/, session=ambientmusic]
+12-28 14:37:13.785  1618  2860 W AiAiFed : npd: UNKNOWN
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at nzw.D(PG:2)
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at nrm.a(PG:3)
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at nse.run(PG:2)
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at nwz.run(PG:2)
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-28 14:37:13.785  1618  2860 W AiAiFed : 	at java.lang.Thread.run(Thread.java:1012)
+12-28 14:37:13.799  1476  1765 I SP      : Download stopped: transformer_concept:2023011913_en, succeeded, size: 1493590
+12-28 14:37:13.809   484  1913 I PackageWatchdog: Health check passed for package: com.google.android.networkstack
+12-28 14:37:13.811   484   704 D ConnectivityService: NetReassign [no changes] [c 0] [a 9] [i 8]
+12-28 14:37:13.812  1057  1064 I .gms.persistent: Background concurrent copying GC freed 326141(12MB) AllocSpace objects, 0(0B) LOS objects, 49% free, 13MB/27MB, paused 52us,22us total 166.556ms
+12-28 14:37:13.812  1499  5610 W ConnectivityManager.CallbackHandler: callback not found for CALLBACK_AVAILABLE message
+12-28 14:37:13.822   484  1609 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-28 14:37:13.822   484  1609 D PackageManager: Clear ephemeral installer activity
+12-28 14:37:13.829   484  1913 I PackageWatchdog: Updated health check state for package com.google.android.networkstack: ACTIVE -> PASSED
+12-28 14:37:13.829   484  1913 I PackageWatchdog: Syncing state, reason: health check passed for com.google.android.networkstack
+12-28 14:37:13.829   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.829   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.835   484  1599 D OomAdjuster: Not killing cached processes
+12-28 14:37:13.838   484  1595 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.838   484  1595 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.838   484  1595 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.838   484  1910 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.838   484  1910 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.850  1057  4486 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:13.851  1057  4486 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:13.852  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.852  1057  4486 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:13.853  1057  4486 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:13.853  1057  4486 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:13.853  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.853  1057  4486 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:13.857   484   518 I PackageWatchdog: Syncing state, reason: observing new packages
+12-28 14:37:13.857   484   518 D PackageWatchdog: rescue-party-observer added the following packages to monitor [com.google.android.permissioncontroller]
+12-28 14:37:13.857   484   518 I PackageWatchdog: Syncing state, reason: updated observers
+12-28 14:37:13.857   484   518 I PackageWatchdog: Not pruning observers, elapsed time: 0ms
+12-28 14:37:13.857   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.859   484  1910 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.867   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.google.android.permissioncontroller}
+12-28 14:37:13.867   484   484 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-28 14:37:13.872   484   484 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.872   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.872   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.872   484   484 I PackageWatchdog: Syncing health check requests for packages: {com.google.android.permissioncontroller}
+12-28 14:37:13.872   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.872   484   815 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.872   484   815 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.872   484   815 I PackageWatchdog: Updated health check state for package com.google.android.permissioncontroller: INACTIVE -> PASSED
+12-28 14:37:13.872   484   815 I PackageWatchdog: Syncing state, reason: updated health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.872   484   815 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.872   484   815 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.872   484   815 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.873  1740  1740 I BgTaskExecutorImpl: Starting EXCLUSIVE background task FETCH_CONFIGS_FROM_PHENOTYPE.
+12-28 14:37:13.875   484   815 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.875   484   518 I PackageWatchdog: Saving observer state to file
+12-28 14:37:13.881   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.881   484   484 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-28 14:37:13.887   484   484 I ExplicitHealthCheckController: Explicit health check service is bound
+12-28 14:37:13.887   484   484 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-28 14:37:13.887   484   484 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-28 14:37:13.887   484   484 I PackageWatchdog: Syncing health check requests for packages: {}
+12-28 14:37:13.887   484   484 D ExplicitHealthCheckController: Getting health check supported packages
+12-28 14:37:13.887   484  1595 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.887   484  1595 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-28 14:37:13.887   484  1595 D ExplicitHealthCheckController: Getting health check requested packages
+12-28 14:37:13.887   484  1595 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-28 14:37:13.887   484  1595 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-28 14:37:13.889   484  1595 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-28 14:37:13.894   286   286 W Zygote  : forkRepeatedly terminated due to non-simple command
+12-28 14:37:13.894   286   286 D Zygote  : mbuffer starts with 1 , nice name is , mEnd = 35, mNext = 35, mLinesLeft = 0, mFd = 6
+12-28 14:37:13.901  1476  1765 I SP      : Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 3 pending: content_cache:e9a5a2de48a4f8b9a658b411bcfb375d @ {m:b:u:l, bg}, content_cache:8722425f4121ffdea802b1066df73991 @ {m:b:u:l, bg}, content_cache:fa1da98da1212aad6fb9a8efaff48148 @ {m:b:u:l, bg}
+12-28 14:37:13.920  1057  4486 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:13.921  1057  4486 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:13.922  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.922  1057  4486 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:13.922  1057  4486 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:13.922  1057  4486 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:13.922  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:13.923  1057  4486 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:13.924  1476  1765 I SP      : Download stopped: content_cache:e9a5a2de48a4f8b9a658b411bcfb375d, succeeded, size: 11231
+12-28 14:37:13.942  1057  3078 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService started execution. cause:5 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:14.005  1476  1765 I SP      : Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 2 pending: content_cache:8722425f4121ffdea802b1066df73991 @ {m:b:u:l, bg}, content_cache:fa1da98da1212aad6fb9a8efaff48148 @ {m:b:u:l, bg}
+12-28 14:37:14.006  1476  1765 I SP      : Download stopped: content_cache:8722425f4121ffdea802b1066df73991, succeeded, size: 5017
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:14.021  1057  4486 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:14.058  1238  1250 I gle.android.gms: Background young concurrent copying GC freed 107253(6462KB) AllocSpace objects, 13(452KB) LOS objects, 6% free, 22MB/24MB, paused 38us,129us total 152.120ms
+12-28 14:37:14.078  1476  1765 I SP      : Scheduling: download stopped, 0 started, 0 paused, 0 scheduled, 1 pending: content_cache:fa1da98da1212aad6fb9a8efaff48148 @ {m:b:u:l, bg}
+12-28 14:37:14.078  1476  1765 I SP      : <==== Finishing job {m:b:u:l, bg}, 1702 ms. elapsed since start
+12-28 14:37:14.079  5498  5542 I PhenotypeBackgroundRecv: Successfully updated snapshot for com.google.android.libraries.consentverifier#com.google.android.googlequicksearchbox
+12-28 14:37:14.079  1476  1765 I SP      : Download stopped: content_cache:fa1da98da1212aad6fb9a8efaff48148, succeeded, size: 1065
+12-28 14:37:14.082  1238  5366 I Pay     : Device does not support HCE. [CONTEXT service_id=198 ]
+12-28 14:37:14.108  1057  4486 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:14.109  1057  4486 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:14.109  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:14.109  1057  4486 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:14.110  1057  4486 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:14.111  1057  4486 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:14.111  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:14.111  1057  4486 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:14.112  2980  3069 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.experiments.receiver.BuglePhenotypeBroadcastReceiver@be4e008
+12-28 14:37:14.120  2980  2980 I PhenotypeBackgroundRecv: Skipping com.google.android.apps.messaging.auto#com.google.android.apps.messaging which doesn't use ProcessStable flags.
+12-28 14:37:14.147  5006  5006 D CompatibilityChangeReporter: Compat change id reported: 150939131; UID 10107; state: ENABLED
+12-28 14:37:14.164  1057  5393 W BpBinder: Large outgoing transaction of 323532 bytes, interface descriptor <uncached descriptor>, code 4
+12-28 14:37:14.167  2980  3122 W TimedProcessReaper: Scheduling killing of process to refresh configuration
+12-28 14:37:14.167  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_birthdaydoodle_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_call_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_canvas_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_chkpkg_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_dining_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_doodle_notifications_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_imageviewer_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_ipa_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_jslocation_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_localintent_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_messaging_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_nativesrp_activity_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_nativesrp_presenter_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_nowcontent_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_recents_activity_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_save_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_searchresults_activity_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_test_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag AndroidGsaVelourJars__velour_weather_jar__name to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag bindle_flags__bloblobber_blob to integer.
+12-28 14:37:14.168  1740  2406 W A       : Can't format flag bindle_flags__velour_jar to integer.
+12-28 14:37:14.174  1502  1524 I .apps.wellbeing: Background concurrent copying GC freed 90836(4550KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5149KB/10MB, paused 24us,9us total 181.134ms
+12-28 14:37:14.181  1057  4486 I NamespaceManager: Package com.android.refreshratecontrol name not found! Using module version.
+12-28 14:37:14.181  1057  4486 I NamespaceManager: Package com.google.oslo name not found! Using module version.
+12-28 14:37:14.185  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:14.188  1057  4486 I NamespaceManager: Package com.android.media.swcodec name not found! Using module version.
+12-28 14:37:14.188  1057  4486 I NamespaceManager: Package com.android.appsearch name not found! Using module version.
+12-28 14:37:14.188  1057  4486 I NamespaceManager: Package com.android.neuralnetworks name not found! Using module version.
+12-28 14:37:14.188  1057  4486 I NamespaceManager: Package com.android.media name not found! Using module version.
+12-28 14:37:14.195  1057  4486 I NamespaceManager: Package 1 name not found! Using module version.
+12-28 14:37:14.196  2980  3069 I BuglePhenotype: onReceive for bugle package [CONTEXT package_name="com.google.android.apps.messaging#com.google.android.apps.messaging" ]
+12-28 14:37:14.196  2980  3069 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.experiments.receiver.BuglePhenotypeBroadcastReceiver@c15264c
+12-28 14:37:14.200  2980  2980 I PhenotypeBackgroundRecv: Skipping com.google.android.apps.messaging#com.google.android.apps.messaging which doesn't use ProcessStable flags.
+12-28 14:37:14.219  1740  2407 I A       : Refusing EXCLUSIVE task 24, it is already pending. Try again in 335 seconds.
+12-28 14:37:14.220  1057  5305 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService finished executing. cause:5 result: 2 elapsed_millis: 371 uptime_millis: 371 exec_start_elapsed_seconds: 126 [CONTEXT service_id=218 ]
+12-28 14:37:14.221  1740  2405 I A       : NGA disabled due to not being eligible.
+12-28 14:37:14.221  1740  2366 I FedAssExpListener: Fed-ass not supported for signed out users.
+12-28 14:37:14.221  1740  2366 I FedAssExpListener: Successfully processed experiments changed.
+12-28 14:37:14.223  1086  1424 D SettingsSliceProvider: onSlicePinned: content://com.android.settings.slices/action/hardware_info_device_model
+12-28 14:37:14.225  1740  2407 I OpaEligibilityChecker: send OpaEligibilityChange broadcast to CommonBroadcastReceiver
+12-28 14:37:14.228  1086  1331 D SlicesIndexer: Slices already indexed - returning.
+12-28 14:37:14.234  1086  1331 W SliceData: Highlight menu key res is empty: com.android.settings.deviceinfo.hardwareinfo.DeviceModelPreferenceController
+12-28 14:37:14.242  1086  1104 D SliceBuilder: Creating slice for: com.android.settings.deviceinfo.hardwareinfo.DeviceModelPreferenceController
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: Invalid input from icing corpus JSON flag.
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at android.util.JsonReader.syntaxError(JsonReader.java:1162)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at android.util.JsonReader.checkLenient(JsonReader.java:840)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at android.util.JsonReader.nextInArray(JsonReader.java:615)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at android.util.JsonReader.peek(JsonReader.java:345)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at android.util.JsonReader.hasNext(JsonReader.java:321)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.apps.gsa.searchbox.c.b.b.k.c(PG:7)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.apps.gsa.searchbox.c.b.b.j.a(Unknown Source:2)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.apps.gsa.search.core.i.r.run(PG:5)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.libraries.gsa.k.a.h.run(PG:2)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.apps.gsa.shared.util.c.a.cf.b(PG:1)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.apps.gsa.shared.util.c.a.ci.run(PG:1)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.libraries.i.ae.run(PG:1)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1137)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:637)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.libraries.i.k.run(PG:2)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at com.google.android.libraries.i.p.run(PG:4)
+12-28 14:37:14.242  1740  2407 W CorpusConfigHelper: 	at java.lang.Thread.run(Thread.java:1012)
+12-28 14:37:14.251  1086  1331 D SettingsSliceProvider: Built slice (content://com.android.settings.slices/action/hardware_info_device_model) in: 24
+12-28 14:37:14.260   285  3579 I netd    : tetherGetStats() -> {[]} <0.31ms>
+12-28 14:37:14.261  1740  2556 W SearchServiceCore: Abort, client detached.
+12-28 14:37:14.280   285  3579 I netd    : bandwidthSetGlobalAlert(2097152) <0.10ms>
+12-28 14:37:14.296   285  3579 I netd    : bandwidthRemoveInterfaceQuota(eth0) <0.87ms>
+12-28 14:37:14.296   285  3579 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <0.33ms>
+12-28 14:37:14.299  1238  5366 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-28 14:37:14.312   484  1595 W JobScheduler: Job didn't exist in JobStore: 8367179 #u0a119/-43 com.google.android.googlequicksearchbox/com.google.android.apps.gsa.tasks.BackgroundTasksJobService
+12-28 14:37:14.317  1740  1740 I BgTaskExecutorImpl: Starting EXCLUSIVE background task UPLOAD_ASSISTANT_DEVICE_SETTINGS.
+12-28 14:37:14.319  1057  2110 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService started execution. cause:5 exec_start_elapsed_seconds: 127 [CONTEXT service_id=218 ]
+12-28 14:37:14.335  1238  4224 I Icing   : IndexChimeraService.getServiceInterface callingPackage=com.google.android.googlequicksearchbox componentName=agsa_icing_connection serviceId=32
+12-28 14:37:14.336  1057  2899 I TapAndPay: Disabling TapAndPay HCE service [CONTEXT service_id=79 ]
+12-28 14:37:14.336  1238  2867 I Icing   : IndexChimeraService.getServiceInterface callingPackage=com.google.android.googlequicksearchbox componentName=agsa_icing_connection serviceId=33
+12-28 14:37:14.352  1057  5305 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.pay.gcmtask.PayGcmTaskService finished executing. cause:5 result: 1 elapsed_millis: 89 uptime_millis: 89 exec_start_elapsed_seconds: 127 [CONTEXT service_id=218 ]
+12-28 14:37:14.356  1086  3994 D SlicesIndexer: Slices already indexed - returning.
+12-28 14:37:14.356  1086  3994 W SliceData: Highlight menu key res is empty: com.android.settings.deviceinfo.hardwareinfo.DeviceModelPreferenceController
+12-28 14:37:14.356  1086  3994 D SettingsSliceProvider: Built slice (content://com.android.settings.slices/action/hardware_info_device_model) in: 0
+12-28 14:37:14.370  1086  1104 D SliceBuilder: Creating slice for: com.android.settings.deviceinfo.hardwareinfo.DeviceModelPreferenceController
+12-28 14:37:14.373  1238  5366 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-28 14:37:14.378  1086  1331 D SlicesIndexer: Slices already indexed - returning.
+12-28 14:37:14.379  1086  1331 D SettingsSliceProvider: Built slice (content://com.android.settings.slices/action/screen_magnification_gestures_preference_screen) in: 1
+12-28 14:37:14.380  1086  1104 D SliceBuilder: Creating slice for: com.android.settings.accessibility.MagnificationGesturesPreferenceController
+12-28 14:37:14.397   484   542 I AppsFilter: interaction: PackageSetting{f304d22 com.aistudio.novapane.mgrxkv.test/10175} -> PackageSetting{1b112bb com.google.android.as/10117} BLOCKED
+12-28 14:37:14.397   484   542 I AppsFilter: interaction: PackageSetting{9aa196e com.aistudio.novapane.mgrxkv/10174} -> PackageSetting{1b112bb com.google.android.as/10117} BLOCKED
+12-28 14:37:14.397  1238  5366 W Icing   : No valid account for uploading user actions
+12-28 14:37:14.410  1086  1424 D SliceBuilder: Creating slice for: com.android.settings.notification.MediaVolumePreferenceController
+12-28 14:37:14.413   484   585 I RoleService: Granting default roles...
+12-28 14:37:14.429   484   484 V NotificationListeners: enabling notification listener for 0: ComponentInfo{com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener}
+12-28 14:37:14.430   484   484 V NotificationListeners: Not registering ComponentInfo{com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener} is already bound
+12-28 14:37:14.430   484   484 V NotificationListeners: enabling notification listener for 0: ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService}
+12-28 14:37:14.430   484   484 V NotificationListeners: Not registering ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService} is already bound
+12-28 14:37:14.430   484   484 V NotificationAssistants: enabling notification assistant for 0: ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationAssistantService}
+12-28 14:37:14.430   484   484 V NotificationAssistants: Not registering ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationAssistantService} is already bound
+12-28 14:37:14.449   761   761 D ControlsListingControllerImpl: ServiceConfig reloaded, count: 0
+12-28 14:37:14.451   958   958 V MediaPlayerList: mPackageChangedBroadcastReceiver: action: android.intent.action.PACKAGE_CHANGED
+12-28 14:37:14.451   958   958 D MediaPlayerList: Name of package changed: com.google.android.as
+12-28 14:37:14.459   484   595 I InputReader: Reconfiguring input devices, changes=KEYBOARD_LAYOUTS | 
+12-28 14:37:14.464  1086  3994 D SlicesIndexer: Slices already indexed - returning.
+12-28 14:37:14.465  1086  3994 D VolumeSliceHelper: Registering uri for broadcast relay: content://com.android.settings.slices/action/media_volume
+12-28 14:37:14.465  1086  3994 D SettingsSliceProvider: Built slice (content://com.android.settings.slices/action/media_volume) in: 1
+12-28 14:37:14.468  1086  1424 D MediaVolumePreCtrl: The slice doesn't support end item
+12-28 14:37:14.481  4959  5242 I PermissionControllerServiceImpl: Updating user sensitive for uid 10117
+12-28 14:37:14.483  1238  5366 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+12-28 14:37:14.488   484   484 I Telecom : DefaultDialerCache: Refreshing default dialer for user 0: now com.google.android.dialer: DDC.oR@AfE
+12-28 14:37:14.510  1618  1941 I AiAiStatsd: Usage metrics: 0 features enabled, 0 features used for date 2026-12-27.
+12-28 14:37:14.510  1618  1941 I AiAiStatsd: AiAi is used for the day (2026-12-27): true, the week: true
+12-28 14:37:14.511  1618  1941 I AiAiStatsd: Uploading atoms for date: 2026-12-27.
+12-28 14:37:14.511  1618  1941 I AiAiStatsd: Total days uploaded: 1 days.
+12-28 14:37:14.519  1086  1104 D VolumeSliceHelper: Unregistering uri broadcast relay: content://com.android.settings.slices/action/media_volume
+12-28 14:37:14.520  1086  1331 D SlicesIndexer: Slices already indexed - returning.
+12-28 14:37:14.520  1086  1086 D SettingsSliceProvider: Stopping background worker for: content://com.android.settings.slices/action/media_volume
+12-28 14:37:14.520  1086  1331 D SettingsSliceProvider: Built slice (content://com.android.settings.slices/action/screen_magnification_gestures_preference_screen) in: 0
+12-28 14:37:14.520  1086  1424 D SliceBuilder: Creating slice for: com.android.settings.accessibility.MagnificationGesturesPreferenceController
+12-28 14:37:14.527  2980  3069 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of atsi@360a908
+12-28 14:37:14.532  1086  1104 D SliceBuilder: Creating slice for: com.android.settings.notification.CallVolumePreferenceController
+12-28 14:37:14.538  1086  3994 D SlicesIndexer: Slices already indexed - returning.
+12-28 14:37:14.540  1086  3994 D VolumeSliceHelper: Registering uri for broadcast relay: content://com.android.settings.slices/action/call_volume
+12-28 14:37:14.549   484  1913 W system_server: Long monitor contention with owner ActivityManager (519) at void com.android.server.am.BroadcastQueue.processNextBroadcast(boolean)(BroadcastQueue.java:1156) waiters=3 in boolean com.android.server.am.ActivityManagerService.unbindService(android.app.IServiceConnection) for 104ms
+12-28 14:37:14.552  1086  3994 D SettingsSliceProvider: Built slice (content://com.android.settings.slices/action/call_volume) in: 12
 + adb shell rm -rf /sdcard/NovaPaneSmoke
 + '[' -f ci-logs/emulator.log ']'
 + echo '=== emulator output ==='
@@ -207,7 +786,7 @@ INFO         |      Ok: Hardware GPU compatibility checks are not required
 INFO         |   Checking: hasSufficientSystem
 INFO         |      Ok: System requirements to run avd: `novapane-smoke` are met
 WARNING      | Feature QuickbootFileBacked is disabled due to stability issues, if you really want that, the environment variable ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED need to set to 1
-INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 2932
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3171
 INFO         | Initializing gfxstream backend
 INFO         | startOpenglesRendererImpl: gpu info
 INFO         | 
@@ -314,7 +893,7 @@ INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0
 INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
 INFO         | Graphics Device Extensions N/A
 INFO         | Disabling sparse binding feature support
-INFO         | Sending adb public key [QAAAALtUp1mNL1jy5OWC9pomFTX3byRq+NuvpBhfnDPbPC8LwWi0E4M68NAQcgcItJo9iMJF5/4UZfg5PMle8haTSRnMJ9jhc08h25CiDzjI8gujPUcjIUdoIi7Kt//T3TUrEUcuYknXwhkfVZT3e9SPe2nSCT+ARj98jkK26xC7pdT0xnyLG/oW5V0Oh9V829w/CCzlP4Qk3GTp/2veRnq0tPY6UbUZ7oWaX14mG+Iha/kUUfTyKyJD78coGH30Xjk008mHCUMelENEmeueAKffPMJMh82DD3k/j7yhUrZmeNODVCtgWToaJPrNQo4VCJeIiWuiNeshFVX2sqZfT54wuCq4pA6orrrwx68ljiEIe4Gpg+dHBZGNnznJfDdvj+eXR8qDuNfs0UiBRCXO2R+YoPbHZ2ecjezCPBimpRZrkuqOCJDxe7t8IA4haFV5Gmqq80jSUKMD4Gs1UAqCzgWyDIDSrKN2uJQ46mYen8GyTmlWo7kluLmOZhOg4ZFFpWjgMPWt5pe/8yc3oUo82WBFKE8RpzEMEHBpknBvgEFIXKiDtTGY5l6QaObTSJBhskA1LBppGTSg08CKX7TnMic0/tQQolUau+5hL+0j2VM/CobWCApn4tTtWEpxWMSiyDepbKOvgQbqcOmcqD1fE+ctmgd1rfpFfj4c0Q7cv/dMceFn7i9/RQEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAAOGTikffD3+TL2AFXxVsMR0p78DYsc+H9zZnx0WnfRVvINeZsZdmi5j0TyX76d2SqBTjFp6Evp5mH3svu9h4j+3MUzIAHAAW/gfw5F9iYnYmZoaH9ZtppQ8nvvwV0vRGWbTO7IRnud+LEcNS8Ydf4ljvmgkw+bXUMBLspF7vakxKN7QbC/kvDj5agKaIzFa2VSxGgXfVXSf7HfG2byEQ9JIbmJu9UbLzSdQ05177OQ9gPlfTVIMtAfaXGVrIR3WjoaOGuW/zrJ75XP/1Sql39szh4Kt51dt5pp1+ctPvvR+JnHybJp5b5295nvLzwXcFLcof+XRjhJSDc+PUJZ2iez7l+6+5VYEX8EZ0Q109wahN4fAzNlHtpuPBmjmQ1hDKlYAd6QAsGTWVjcPl5FRTdv7H0LSTsB9ItBJ5/KvfZ3rbLEJcmfLQjitb8J0g2lYjAEUme9ZOVNmy1FxJ5ppy1IHNkZVF4lR7z2EnU4GlbElYHLt8hAtUHKcAGskjWeas+yfQu4VxhcizGy+2YvHRLm7diaHKO4R36uuYl6BU5Kkxh6mz6BIca4JzfYvRT6Tjw3aNVCXJrPLzQ+d+L72wdQxwZzhg2mtX142hMC6Q8Ti09HzKWJ4OQIKv6gOGLpcXQehYswM85JgymLW8bjA1Kv4/X3kBekm8yvtnpd7y1saOLcX2cAEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
 INFO         |   androidboot.dalvik.vm.heapsize=512m
@@ -326,7 +905,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=196608
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAALtUp1mNL1jy5OWC9pomFTX3byRq+NuvpBhfnDPbPC8LwWi0E4M68NAQcgcItJo9iMJF5/4UZfg5PMle8haTSRnMJ9jhc08h25CiDzjI8gujPUcjIUdoIi7Kt//T3TUrEUcuYknXwhkfVZT3e9SPe2nSCT+ARj98jkK26xC7pdT0xnyLG/oW5V0Oh9V829w/CCzlP4Qk3GTp/2veRnq0tPY6UbUZ7oWaX14mG+Iha/kUUfTyKyJD78coGH30Xjk008mHCUMelENEmeueAKffPMJMh82DD3k/j7yhUrZmeNODVCtgWToaJPrNQo4VCJeIiWuiNeshFVX2sqZfT54wuCq4pA6orrrwx68ljiEIe4Gpg+dHBZGNnznJfDdvj+eXR8qDuNfs0UiBRCXO2R+YoPbHZ2ecjezCPBimpRZrkuqOCJDxe7t8IA4haFV5Gmqq80jSUKMD4Gs1UAqCzgWyDIDSrKN2uJQ46mYen8GyTmlWo7kluLmOZhOg4ZFFpWjgMPWt5pe/8yc3oUo82WBFKE8RpzEMEHBpknBvgEFIXKiDtTGY5l6QaObTSJBhskA1LBppGTSg08CKX7TnMic0/tQQolUau+5hL+0j2VM/CobWCApn4tTtWEpxWMSiyDepbKOvgQbqcOmcqD1fE+ctmgd1rfpFfj4c0Q7cv/dMceFn7i9/RQEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAOGTikffD3+TL2AFXxVsMR0p78DYsc+H9zZnx0WnfRVvINeZsZdmi5j0TyX76d2SqBTjFp6Evp5mH3svu9h4j+3MUzIAHAAW/gfw5F9iYnYmZoaH9ZtppQ8nvvwV0vRGWbTO7IRnud+LEcNS8Ydf4ljvmgkw+bXUMBLspF7vakxKN7QbC/kvDj5agKaIzFa2VSxGgXfVXSf7HfG2byEQ9JIbmJu9UbLzSdQ05177OQ9gPlfTVIMtAfaXGVrIR3WjoaOGuW/zrJ75XP/1Sql39szh4Kt51dt5pp1+ctPvvR+JnHybJp5b5295nvLzwXcFLcof+XRjhJSDc+PUJZ2iez7l+6+5VYEX8EZ0Q109wahN4fAzNlHtpuPBmjmQ1hDKlYAd6QAsGTWVjcPl5FRTdv7H0LSTsB9ItBJ5/KvfZ3rbLEJcmfLQjitb8J0g2lYjAEUme9ZOVNmy1FxJ5ppy1IHNkZVF4lR7z2EnU4GlbElYHLt8hAtUHKcAGskjWeas+yfQu4VxhcizGy+2YvHRLm7diaHKO4R36uuYl6BU5Kkxh6mz6BIca4JzfYvRT6Tjw3aNVCXJrPLzQ+d+L72wdQxwZzhg2mtX142hMC6Q8Ti09HzKWJ4OQIKv6gOGLpcXQehYswM85JgymLW8bjA1Kv4/X3kBekm8yvtnpd7y1saOLcX2cAEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=novapane-smoke
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -345,22 +924,22 @@ INFO         |   androidboot.vbmeta.digest=cc2acf6c582b63336b71fe51ed136e1a7a577
 INFO         |   androidboot.vbmeta.hash_alg=sha256
 INFO         |   androidboot.vbmeta.size=6592
 INFO         |   androidboot.veritymode=enforcing
-WARNING: cannnot unmap ptr 0x7fdb6a401000 as it is in the protected range from 0x7fdaea400000 to 0x7fdb6a600000
+WARNING: cannnot unmap ptr 0x7f83fb801000 as it is in the protected range from 0x7f837b800000 to 0x7f83fba00000
 INFO         | Monitoring duration of emulator setup.
 WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
 INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
-INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/2932/jwks/0882513f-e905-4e6f-967a-7fee3185db8d/active.jwk
-INFO         | Scanning /run/user/1001/avd/running/2932/jwks/0882513f-e905-4e6f-967a-7fee3185db8d for jwk keys.
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/3171/jwks/fcc19616-0fb6-4784-96cc-99155b4ce07e/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/3171/jwks/fcc19616-0fb6-4784-96cc-99155b4ce07e for jwk keys.
 INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
-INFO         | Advertising in: /run/user/1001/avd/running/pid_2932.ini
-INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Advertising in: /run/user/1001/avd/running/pid_3171.ini
 INFO         | Successfully initialized netsim WiFi
+INFO         | Activated packet streamer for bluetooth emulation
 INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
 INFO         | setDisplayActiveConfig: id:0, 1080x2400
 INFO         | emulatorSetupEnvironment: Environment scene is not required
 USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
 WARNING      | Failed to process .ini file /home/runner/.android/.android/emu-update-last-check.ini for reading.
 WARNING      | Failed to process .ini file /home/runner/.android/.android/emu-update-last-check.ini for reading.
-INFO         | Boot completed in 36605 ms
+INFO         | Boot completed in 47548 ms
 INFO         | Increasing screen off timeout, logcat buffer size to 2M.
 + set +x
