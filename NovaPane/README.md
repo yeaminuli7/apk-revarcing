@@ -50,3 +50,9 @@ Do not commit a release keystore or its passwords. If no keystore is present, th
 ## CI
 
 `.github/workflows/novapane.yml` in the repository root builds the debug APK, runs unit tests, and publishes the APK, SHA-256 checksum, and build logs to this session's branch under `artifacts/` and `ci-logs/`. The `novapane-smoke.yml` workflow also installs and launches the APK on an Android emulator and publishes its logcat output.
+
+## Verification performed
+
+- Debug APK assembly and the unit-test task completed successfully in GitHub Actions.
+- The APK ZIP structure and Android v2 signing block were checked.
+- The emulator smoke test installed the APK, launched `MainActivity`, and confirmed a running process without a fatal exception.
