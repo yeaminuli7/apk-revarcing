@@ -32,8 +32,9 @@ Daemon will be stopped at the end of the build
 
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/ApkReverseEngine.kt:470:66 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ByteArray'.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:138:56 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:339:58 'val Icons.Rounded.CompareArrows: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.CompareArrows.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/FileManagerLogic.kt:217:30 Java type mismatch: inferred type is 'File?', but 'File' was expected.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:154:56 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:362:58 'val Icons.Rounded.CompareArrows: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.CompareArrows.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/NavDrawerContent.kt:171:51 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:117:17 'when' is exhaustive so 'else' is redundant here.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:255:105 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
@@ -43,15 +44,15 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 
 > Task :app:compileDebugJavaWithJavac
 > Task :app:processDebugJavaRes
-> Task :app:mergeLibDexDebug
-> Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:compileDebugNavigationResources
 > Task :app:mergeDebugJavaResource
+> Task :app:mergeLibDexDebug
+> Task :app:mapDebugSourceSetPaths
+> Task :app:checkDebugAarMetadata
+> Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:processDebugMainManifest
 > Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:mergeDebugJniLibFolders
 > Task :app:processDebugManifestForPackage
@@ -74,14 +75,14 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:assembleDebug
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
 > Task :app:packageDebugUnitTestForUnitTest
-> Task :app:compileDebugUnitTestKotlin
 > Task :app:processDebugUnitTestManifest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
-> Task :app:generateDebugUnitTestConfig
 > Task :app:testDebugUnitTest
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 3m 39s
+BUILD SUCCESSFUL in 3m
 46 actionable tasks: 45 executed, 1 from cache
