@@ -7,11 +7,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: novapane-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -20,25 +25,54 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          compile-sdk: "37"
-          build-tools: "36.0.0"
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          {
+            yes | "$SM" --licenses > /dev/null 2>&1 || true
+            "$SM" "platform-tools"
+            "$SM" "platforms;android-37"
+            "$SM" "build-tools;36.0.0"
+          } 2>&1 | tee ci-logs/novapane-setup.log
 
       - name: Make Gradle wrapper executable
         run: chmod +x NovaPane/gradlew
 
       - name: Build debug APK and run unit tests
         working-directory: NovaPane
-        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace 2>&1 | tee ../ci-logs/novapane-build.log
 
-      - name: Upload debug APK
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NovaPane-debug-apk
           path: NovaPane/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK, checksum and build logs to this branch
+        if: always() && github.ref == 'refs/heads/arena/44b9edb3-apk-revarcing'
+        run: |
+          set -e
+          mkdir -p artifacts ci-logs
+          apk=$(find NovaPane/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f 2>/dev/null | head -1 || true)
+          if [ -n "$apk" ]; then
+            cp "$apk" artifacts/NovaPane-1.0-debug.apk
+            (cd artifacts && sha256sum NovaPane-1.0-debug.apk > NovaPane-1.0-debug.apk.sha256)
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts ci-logs || true
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: NovaPane build outputs [skip ci]"
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
