@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -130,7 +132,9 @@ fun PathJumpDialog(
                 onValueChange = { path = it },
                 singleLine = true,
                 label = { Text("Folder path") },
-                modifier = Modifier.fillMaxWidth().testTag("path_jump_input")
+                modifier = Modifier.fillMaxWidth().testTag("path_jump_input").semantics {
+                    contentDescription = "Folder path input"
+                }
             )
         },
         confirmButton = {

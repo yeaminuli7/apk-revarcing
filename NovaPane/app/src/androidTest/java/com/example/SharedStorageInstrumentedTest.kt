@@ -7,6 +7,8 @@ import com.example.data.SortField
 import com.example.data.SortOrder
 import com.example.data.WorkspaceRepository
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,6 +109,74 @@ class SharedStorageInstrumentedTest {
             publicNames.forEach { name ->
                 File(root, name).listFiles()?.filter { it.name.startsWith(unique) }?.forEach { it.deleteRecursively() }
             }
+        }
+    }
+
+    @Test
+    fun archiveEditingOperations() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val repository = WorkspaceRepository(context)
+        val root = repository.deviceStorageDir ?: error("Shared storage is not mounted")
+        assumeTrue("Grant all-files access before running this test", repository.hasStorageAccess())
+
+        val folder = repository.createFolder(root.absolutePath, "NovaPaneArchiveTest${System.currentTimeMillis()}")
+            .getOrThrow()
+        try {
+            val archive = File(folder, "roundtrip.zip")
+            ZipOutputStream(archive.outputStream()).use { output ->
+                listOf(
+                    "note.txt" to "before",
+                    "obsolete.txt" to "delete me",
+                    "folder/a.txt" to "nested"
+                ).forEach { (name, value) ->
+                    output.putNextEntry(ZipEntry(name))
+                    output.write(value.toByteArray())
+                    output.closeEntry()
+                }
+            }
+            val added = File(folder, "added.txt").apply { writeText("added") }
+
+            assertEquals(
+                1,
+                repository.addFilesToArchive(archive.absolutePath, "nested", listOf(added.absolutePath)).getOrThrow()
+            )
+            repository.writeTextFile(
+                filePath = archive.absolutePath,
+                content = "after",
+                archiveFilePath = archive.absolutePath,
+                archiveEntryPath = "note.txt"
+            ).getOrThrow()
+            repository.moveArchiveEntry(archive.absolutePath, "folder/a.txt", "moved/a.txt").getOrThrow()
+            repository.deleteArchiveEntry(archive.absolutePath, "obsolete.txt").getOrThrow()
+
+            assertEquals(
+                "after",
+                repository.readTextFile(
+                    archive.absolutePath,
+                    archive.absolutePath,
+                    "note.txt"
+                ).getOrThrow()
+            )
+            assertEquals(
+                "added",
+                repository.readTextFile(archive.absolutePath, archive.absolutePath, "nested/added.txt").getOrThrow()
+            )
+            assertEquals(
+                "nested",
+                repository.readTextFile(archive.absolutePath, archive.absolutePath, "moved/a.txt").getOrThrow()
+            )
+            val entries = repository.listArchiveEntries(
+                archive.absolutePath,
+                "",
+                SortField.NAME,
+                SortOrder.ASC
+            ).getOrThrow()
+            assertTrue(entries.none { it.archiveEntryPath == "obsolete.txt" })
+
+            val resultDir = File(root, "NovaPaneSmoke").apply { mkdirs() }
+            File(resultDir, "archive-instrumentation-result.txt").writeText("ARCHIVE_OPERATIONS_OK\n")
+        } finally {
+            folder.deleteRecursively()
         }
     }
 }

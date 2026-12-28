@@ -130,10 +130,15 @@ jobs:
               adb shell pm path "$PKG" | grep -q 'base.apk' || RESULT=1
             fi
             if [ "$RESULT" -eq 0 ]; then
-              adb shell rm -f "$STORAGE_TEST_DIR/instrumentation-result.txt" || true
+              adb shell rm -f "$STORAGE_TEST_DIR/instrumentation-result.txt" "$STORAGE_TEST_DIR/archive-instrumentation-result.txt" || true
               adb shell am instrument -w -e class com.example.SharedStorageInstrumentedTest "$PKG.test/androidx.test.runner.AndroidJUnitRunner" || RESULT=1
               if adb shell cat "$STORAGE_TEST_DIR/instrumentation-result.txt" 2>/dev/null | grep -q 'STORAGE_OPERATIONS_OK'; then
                 echo "STORAGE_OPERATIONS_OK: root and public shared-storage operations passed"
+              else
+                RESULT=1
+              fi
+              if adb shell cat "$STORAGE_TEST_DIR/archive-instrumentation-result.txt" 2>/dev/null | grep -q 'ARCHIVE_OPERATIONS_OK'; then
+                echo "ARCHIVE_OPERATIONS_OK: add, edit, move, delete and read-back passed"
               else
                 RESULT=1
               fi
@@ -203,6 +208,22 @@ jobs:
               time.sleep(2)
               require(dump(), text="novapane-smoke.txt", label=f"{folder} shared test file")
               print(f"STORAGE_PUBLIC_BROWSE_OK: {folder} -> novapane-smoke.txt")
+
+          # Exercise the same path-jump dialog exposed in the overflow menu.
+          tap(require(dump(), description="More options", label="overflow menu"))
+          time.sleep(1)
+          tap(require(dump(), text="Jump to path", label="path jump menu item"))
+          time.sleep(1)
+          tap(require(dump(), description="Folder path input", label="path input"))
+          adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+          for _ in range(150):
+              adb("shell", "input", "keyevent", "KEYCODE_DEL")
+          adb("shell", "input", "text", "/sdcard/NovaPaneSmoke")
+          time.sleep(1)
+          tap(require(dump(), text="Open", label="path jump Open button"))
+          time.sleep(2)
+          require(dump(), text="note.txt", label="path jump destination file")
+          print("STORAGE_PATH_JUMP_OK: overflow menu -> /sdcard/NovaPaneSmoke -> note.txt")
           PY
                 then
                   RESULT=1
@@ -222,6 +243,8 @@ jobs:
           if ! grep -q 'STORAGE_BROWSE_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_PUBLIC_BROWSE_OK: Pictures' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_OPERATIONS_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'ARCHIVE_OPERATIONS_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'STORAGE_PATH_JUMP_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           exit "$RESULT"
 
       - name: Publish smoke log to this branch
