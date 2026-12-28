@@ -94,6 +94,9 @@ jobs:
             adb uninstall "$PKG" || true
             adb install -r "$APK" || RESULT=1
             if [ "$RESULT" -eq 0 ]; then
+              adb shell pm path "$PKG" | grep -q 'base.apk' || RESULT=1
+            fi
+            if [ "$RESULT" -eq 0 ]; then
               adb logcat -c
               adb shell am start -W -n "$PKG/$ACT" || RESULT=1
               sleep 20
