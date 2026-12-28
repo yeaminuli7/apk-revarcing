@@ -781,21 +781,28 @@ class WorkspaceRepository(private val context: Context) {
         archiveFilePath: String? = null,
         archiveEntryPath: String? = null,
         charset: Charset = Charsets.UTF_8,
-        maxBytes: Int = 2_000_000
+        maxBytes: Int = 8_000_000
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            require(maxBytes > 0 && maxBytes < Int.MAX_VALUE) { "Text size limit must be positive" }
+            if (archiveFilePath != null || archiveEntryPath != null) {
+                require(archiveFilePath != null && archiveEntryPath != null) {
+                    "Both archive path and entry path are required"
+                }
+            }
             ensureStorageAccess(archiveFilePath ?: filePath)
             if (archiveFilePath != null && archiveEntryPath != null) {
                 ZipFile(File(archiveFilePath)).use { zip ->
                     val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
+                    require(!entry.isDirectory) { "Cannot edit an archive folder as text" }
                     zip.getInputStream(entry).use { input ->
-                        val bytes = input.readBytesLimited(maxBytes)
+                        val bytes = input.readBytesStrict(maxBytes)
                         String(bytes, charset)
                     }
                 }
             } else {
                 File(filePath).inputStream().use { input ->
-                    val bytes = input.readBytesLimited(maxBytes)
+                    val bytes = input.readBytesStrict(maxBytes)
                     String(bytes, charset)
                 }
             }
@@ -809,6 +816,11 @@ class WorkspaceRepository(private val context: Context) {
         maxBytes: Int = 131_072
     ): Result<ByteArray> = withContext(Dispatchers.IO) {
         runCatching {
+            if (archiveFilePath != null || archiveEntryPath != null) {
+                require(archiveFilePath != null && archiveEntryPath != null) {
+                    "Both archive path and entry path are required"
+                }
+            }
             ensureStorageAccess(archiveFilePath ?: filePath)
             if (archiveFilePath != null && archiveEntryPath != null) {
                 ZipFile(File(archiveFilePath)).use { zip ->
@@ -821,14 +833,106 @@ class WorkspaceRepository(private val context: Context) {
         }
     }
 
-    suspend fun writeTextFile(filePath: String, content: String, charset: Charset = Charsets.UTF_8): Result<Unit> =
+    suspend fun writeTextFile(
+        filePath: String,
+        content: String,
+        charset: Charset = Charsets.UTF_8,
+        archiveFilePath: String? = null,
+        archiveEntryPath: String? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (archiveFilePath != null || archiveEntryPath != null) {
+                require(archiveFilePath != null && archiveEntryPath != null) {
+                    "Both archive path and entry path are required"
+                }
+                ensureStorageAccess(archiveFilePath)
+                val archive = File(archiveFilePath)
+                val normalizedEntry = ArchivePathValidator.normalizeEntryName(archiveEntryPath)
+                require(!normalizedEntry.endsWith('/')) { "Cannot save text to an archive folder" }
+                ZipFile(archive).use { zip ->
+                    require(zip.getEntry(normalizedEntry) != null) { "Archive entry not found: $normalizedEntry" }
+                }
+                ZipWorkspace.rewrite(
+                    archive,
+                    listOf(ZipWorkspace.Change.PutBytes(normalizedEntry, content.toByteArray(charset)))
+                )
+                appendLog(log("SAVE_ZIP", "Saved archive entry $normalizedEntry", content.toByteArray(charset).size.toLong()))
+                return@runCatching
+            }
+            ensureStorageAccess(filePath)
+            val f = File(filePath)
+            f.parentFile?.mkdirs()
+            f.writeText(content, charset)
+            appendLog(log("SAVE", "Saved ${f.name}", f.length()))
+        }
+    }
+
+    /** Adds local files to a ZIP/APK/JAR using safe, collision-free entry names. */
+    suspend fun addFilesToArchive(
+        archivePath: String,
+        internalPath: String,
+        sourcePaths: List<String>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(sourcePaths.isNotEmpty()) { "Select at least one file" }
+            ensureStorageAccess(archivePath)
+            val archive = File(archivePath)
+            val prefix = internalPath.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+            if (prefix.isNotEmpty()) ArchivePathValidator.normalizeEntryName(prefix)
+            val existingNames = mutableSetOf<String>()
+            ZipFile(archive).use { zip ->
+                val enumeration = zip.entries()
+                while (enumeration.hasMoreElements()) existingNames.add(enumeration.nextElement().name)
+            }
+            val changes = sourcePaths.map { sourcePath ->
+                ensureStorageAccess(sourcePath)
+                val source = File(sourcePath).canonicalFile
+                require(source.isFile) { "Only local files can be added directly; extract folders first" }
+                var entryName = ArchivePathValidator.normalizeEntryName(prefix + source.name)
+                var index = 1
+                while (existingNames.contains(entryName)) {
+                    val dot = source.name.lastIndexOf('.')
+                    val base = if (dot > 0) source.name.substring(0, dot) else source.name
+                    val extension = if (dot > 0) source.name.substring(dot) else ""
+                    entryName = ArchivePathValidator.normalizeEntryName("$prefix${base}_copy$index$extension")
+                    index++
+                }
+                existingNames.add(entryName)
+                ZipWorkspace.Change.PutFile(entryName, source)
+            }
+            val result = ZipWorkspace.rewrite(archive, changes)
+            appendLog(log("ZIP_ADD", "Added ${result.added} file(s) to ${archive.name}", archive.length()))
+            result.added
+        }
+    }
+
+    suspend fun moveArchiveEntry(
+        archivePath: String,
+        sourceEntry: String,
+        targetEntry: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureStorageAccess(archivePath)
+            val source = ArchivePathValidator.normalizeEntryName(sourceEntry)
+            val target = ArchivePathValidator.normalizeEntryName(targetEntry)
+            ZipWorkspace.rewrite(
+                File(archivePath),
+                listOf(ZipWorkspace.Change.Move(source, target))
+            )
+            appendLog(log("ZIP_MOVE", "Moved $source → $target", File(archivePath).length()))
+        }
+    }
+
+    suspend fun deleteArchiveEntry(archivePath: String, entryPath: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                ensureStorageAccess(filePath)
-                val f = File(filePath)
-                f.parentFile?.mkdirs()
-                f.writeText(content, charset)
-                appendLog(log("SAVE", "Saved ${f.name}", f.length()))
+                ensureStorageAccess(archivePath)
+                val entry = ArchivePathValidator.normalizeEntryName(entryPath)
+                ZipWorkspace.rewrite(
+                    File(archivePath),
+                    listOf(ZipWorkspace.Change.Delete(entry))
+                )
+                appendLog(log("ZIP_DELETE", "Deleted archive entry $entry", File(archivePath).length()))
             }
         }
 
@@ -949,6 +1053,22 @@ class WorkspaceRepository(private val context: Context) {
             if (read <= 0) break
             out.write(buf, 0, read)
             total += read
+        }
+        return out.toByteArray()
+    }
+
+    /** Reads a complete text value, failing instead of silently saving a prefix. */
+    private fun java.io.InputStream.readBytesStrict(maxBytes: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (true) {
+            val read = read(buf, 0, minOf(buf.size, maxBytes + 1 - out.size()))
+            if (read < 0) break
+            if (read == 0) continue
+            out.write(buf, 0, read)
+            if (out.size() > maxBytes) {
+                throw IllegalStateException("Text exceeds the ${maxBytes}-byte editor limit")
+            }
         }
         return out.toByteArray()
     }

@@ -378,14 +378,25 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                 openArchiveInPanel(side, entry.archiveFilePath!!, entry.archiveEntryPath!!)
             }
             entry.isArchiveEntry && !entry.isDirectory -> {
-                openScreen(
-                    AppScreen.TextEditor(
-                        filePath = entry.path,
-                        archiveFilePath = entry.archiveFilePath,
-                        archiveEntryPath = entry.archiveEntryPath,
-                        displayName = entry.name
+                if (entry.category == FileCategory.BINARY) {
+                    openScreen(
+                        AppScreen.HexViewer(
+                            filePath = entry.path,
+                            archiveFilePath = entry.archiveFilePath,
+                            archiveEntryPath = entry.archiveEntryPath,
+                            displayName = entry.name
+                        )
                     )
-                )
+                } else {
+                    openScreen(
+                        AppScreen.TextEditor(
+                            filePath = entry.path,
+                            archiveFilePath = entry.archiveFilePath,
+                            archiveEntryPath = entry.archiveEntryPath,
+                            displayName = entry.name
+                        )
+                    )
+                }
             }
             entry.isDirectory -> navigatePanel(side, entry.path)
             entry.isBrowsableArchive -> openArchiveInPanel(side, entry.path, "")
@@ -462,6 +473,44 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun moveArchiveEntry(entry: FileEntry, targetEntry: String) {
+        val archivePath = entry.archiveFilePath ?: return
+        val sourceEntry = entry.archiveEntryPath ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true) }
+            try {
+                repository.moveArchiveEntry(archivePath, sourceEntry, targetEntry)
+                    .onSuccess {
+                        toast("Moved archive entry to $targetEntry")
+                        clearSelection(_uiState.value.activeSide)
+                        refreshBothPanels()
+                    }
+                    .onFailure { toast(it.message ?: "Archive move failed") }
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+
+    fun deleteArchiveEntry(entry: FileEntry) {
+        val archivePath = entry.archiveFilePath ?: return
+        val sourceEntry = entry.archiveEntryPath ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true) }
+            try {
+                repository.deleteArchiveEntry(archivePath, sourceEntry)
+                    .onSuccess {
+                        toast("Deleted ${entry.name} from ${File(archivePath).name}")
+                        clearSelection(_uiState.value.activeSide)
+                        refreshBothPanels()
+                    }
+                    .onFailure { toast(it.message ?: "Archive delete failed") }
+            } finally {
+                _uiState.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+
     fun executeBatchRename(pairs: List<Pair<String, String>>) {
         viewModelScope.launch {
             var renamed = 0
@@ -482,10 +531,6 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         val selected = explicitSourceEntries ?: active.selectedEntries
         if (selected.isEmpty()) {
             toast("Select at least one item")
-            return
-        }
-        if (opposite.isInsideArchive) {
-            toast("Exit archive in opposite panel first")
             return
         }
         if (selected.any { it.isArchiveEntry }) {
@@ -515,6 +560,39 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                     refreshBothPanels()
                 } catch (error: Exception) {
                     toast(error.message ?: "Extract failed")
+                } finally {
+                    _uiState.update { it.copy(isBusy = false) }
+                }
+            }
+            return
+        }
+
+        if (opposite.isInsideArchive) {
+            if (selected.any { it.isDirectory }) {
+                toast("Select local files to add; folder trees are not supported in this phase")
+                return
+            }
+            val archivePath = opposite.archiveFilePath ?: return
+            val sourcePaths = selected.map { it.path }
+            viewModelScope.launch {
+                _uiState.update { it.copy(isBusy = true) }
+                try {
+                    repository.addFilesToArchive(archivePath, opposite.archiveInternalPath, sourcePaths)
+                        .onSuccess { count ->
+                            var removed = 0
+                            if (isMove) {
+                                repository.deleteOrTrash(sourcePaths, permanent = true)
+                                    .onSuccess { removed = it }
+                                    .onFailure { toast("Added $count file(s), but local cleanup failed: ${it.message}") }
+                            }
+                            toast(
+                                if (isMove && removed == count) "Added and moved $count file(s) into ${File(archivePath).name}"
+                                else "Added $count file(s) to ${File(archivePath).name}"
+                            )
+                            clearSelection(active.side)
+                            refreshBothPanels()
+                        }
+                        .onFailure { toast(it.message ?: "Could not add files to archive") }
                 } finally {
                     _uiState.update { it.copy(isBusy = false) }
                 }

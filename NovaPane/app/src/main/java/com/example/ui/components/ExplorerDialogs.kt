@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,6 +109,104 @@ fun RenameDialog(
                 },
                 enabled = name.isNotBlank() && name.trim() != currentName
             ) { Text("Rename") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun PathJumpDialog(
+    currentPath: String,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit
+) {
+    var path by remember { mutableStateOf(currentPath) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Jump to path") },
+        text = {
+            OutlinedTextField(
+                value = path,
+                onValueChange = { path = it },
+                singleLine = true,
+                label = { Text("Folder path") },
+                modifier = Modifier.fillMaxWidth().testTag("path_jump_input")
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (path.isNotBlank()) {
+                        onApply(path.trim())
+                        onDismiss()
+                    }
+                },
+                enabled = path.isNotBlank(),
+                modifier = Modifier.testTag("path_jump_apply")
+            ) { Text("Open") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun ArchiveEntryMoveDialog(
+    entry: FileEntry,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val currentPath = entry.archiveEntryPath.orEmpty()
+    var path by remember { mutableStateOf(currentPath) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename / move archive entry") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Use a full internal path. Folder entries end with '/'. Editing an APK invalidates its signature.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = path,
+                    onValueChange = { path = it },
+                    singleLine = true,
+                    label = { Text("New internal path") },
+                    modifier = Modifier.fillMaxWidth().testTag("archive_entry_path_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (path.isNotBlank()) {
+                        onConfirm(path.trim())
+                        onDismiss()
+                    }
+                },
+                enabled = path.isNotBlank() && path.trim() != currentPath,
+                modifier = Modifier.testTag("archive_entry_move_apply")
+            ) { Text("Move") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun ArchiveEntryDeleteDialog(
+    entry: FileEntry,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete from archive?") },
+        text = { Text("This permanently removes ${entry.name} from the ZIP/APK/JAR. The archive is rewritten atomically.") },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(); onDismiss() },
+                modifier = Modifier.testTag("archive_entry_delete_apply")
+            ) { Text("Delete") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
@@ -485,6 +584,8 @@ fun EntryContextMenuSheet(
     onExtractArchive: () -> Unit,
     onCopyToOpposite: () -> Unit,
     onMoveToOpposite: () -> Unit,
+    onRenameArchiveEntry: () -> Unit,
+    onDeleteArchiveEntry: () -> Unit,
     onRename: () -> Unit,
     onCompress: () -> Unit,
     onHashCheck: () -> Unit,
@@ -538,6 +639,8 @@ fun EntryContextMenuSheet(
                     SheetMenuItem(Icons.Rounded.Code, "Open as Text / Code", nova.codeTint) { onDismiss(); onOpenAsText() }
                     SheetMenuItem(Icons.Rounded.Memory, "Open in Hex Viewer", nova.warning) { onDismiss(); onOpenAsHex() }
                 }
+                SheetMenuItem(Icons.Rounded.DriveFileRenameOutline, "Rename / move entry", MaterialTheme.colorScheme.onSurface) { onDismiss(); onRenameArchiveEntry() }
+                SheetMenuItem(Icons.Rounded.DeleteOutline, "Delete from archive", nova.danger) { onDismiss(); onDeleteArchiveEntry() }
                 SheetMenuItem(Icons.Rounded.Unarchive, "Extract to $oppositeLabel Panel", nova.apkTint) { onDismiss(); onExtractArchive() }
             } else {
                 if (!entry.isDirectory) {

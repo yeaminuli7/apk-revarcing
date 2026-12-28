@@ -46,6 +46,9 @@ The file manager has its own Kotlin implementation; it does not copy MT Manager'
 - Folder comparison is recursive and compares file bytes, with a 5,000-entry safety limit.
 - ZIP creation writes to a temporary file, excludes the output/temp files from the archive, and installs the completed archive atomically where the filesystem supports it.
 - ZIP extraction validates every selected entry before writing, rejecting absolute paths, traversal, ambiguous backslashes, and drive paths.
+- The overflow menu provides **Jump to path** for direct folder navigation in either panel.
+- ZIP/APK/JAR entries can be edited as text, added from a local file, renamed/moved (including internal folders), and deleted. Archive updates are planned and verified in a temporary file before atomic installation; a failed batch leaves the original archive untouched.
+- Archive text reads fail explicitly above the 8 MB editor limit instead of silently truncating content. Editing an APK invalidates its signature; use a copy when testing modified APKs.
 - The drawer exposes the device storage root and existing public folders such as Download, Documents, Pictures, Music, Movies, and DCIM. The same checked file operations work in those locations after storage access is granted.
 
 ## Shared storage use
@@ -81,4 +84,4 @@ The app workspace remains the default location. App-specific folders continue to
 
 ## Original-feature boundary
 
-The app provides dual-panel file management, archives, viewers/editors, comparison, hashing, and developer tools. It does not claim to be a complete MT Manager clone: DEX/ARSC editing, root-only system access, network mounts, plugins, and advanced signing are separate or future work.
+The app provides dual-panel file management, archives, viewers/editors, comparison, hashing, and developer tools. It does not claim to be a complete MT Manager clone: DEX/ARSC editing, root-only system access, network mounts, plugins, advanced signing, multi-file editor retention, and folder-tree archive adds are separate or future work. Archive updates rebuild the ZIP container rather than performing MT Manager's incremental in-place update.

@@ -48,6 +48,7 @@ fun DualPanelExplorerScreen(
     onSelectPanel: (PanelSide) -> Unit,
     onRefresh: () -> Unit,
     onOpenSearch: (PanelSide) -> Unit,
+    onOpenPathJump: (PanelSide) -> Unit,
     onSelectAll: (PanelSide) -> Unit,
     onClearSelection: (PanelSide) -> Unit,
     onInvertSelection: (PanelSide) -> Unit,
@@ -130,6 +131,9 @@ fun DualPanelExplorerScreen(
                         }
                         OverflowMenuItem(Icons.Rounded.Search, "Search") {
                             menuExpanded = false; onOpenSearch(state.activeSide)
+                        }
+                        OverflowMenuItem(Icons.Rounded.FolderOpen, "Jump to path") {
+                            menuExpanded = false; onOpenPathJump(state.activeSide)
                         }
                         OverflowMenuItem(Icons.Rounded.SelectAll, "Select visible items") {
                             menuExpanded = false; onSelectAll(state.activeSide)

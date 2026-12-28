@@ -80,7 +80,10 @@ private fun NovaPaneApp(
     var showFilterForSide by remember { mutableStateOf<PanelSide?>(null) }
     var showSortForSide by remember { mutableStateOf<PanelSide?>(null) }
     var showSearchForSide by remember { mutableStateOf<PanelSide?>(null) }
+    var showPathJumpForSide by remember { mutableStateOf<PanelSide?>(null) }
     var renameTarget by remember { mutableStateOf<FileEntry?>(null) }
+    var archiveRenameTarget by remember { mutableStateOf<FileEntry?>(null) }
+    var archiveDeleteTarget by remember { mutableStateOf<FileEntry?>(null) }
     var showBatchRename by remember { mutableStateOf(false) }
     var compressTargets by remember { mutableStateOf<List<FileEntry>?>(null) }
     var propertiesTarget by remember { mutableStateOf<FileEntry?>(null) }
@@ -220,6 +223,7 @@ private fun NovaPaneApp(
                         onSelectPanel = viewModel::setActivePanel,
                         onRefresh = viewModel::refreshBothPanels,
                         onOpenSearch = { side -> showSearchForSide = side },
+                        onOpenPathJump = { side -> showPathJumpForSide = side },
                         onSelectAll = viewModel::selectAll,
                         onClearSelection = viewModel::clearSelection,
                         onInvertSelection = viewModel::invertSelection,
@@ -515,6 +519,34 @@ private fun NovaPaneApp(
         )
     }
 
+    showPathJumpForSide?.let { side ->
+        val panel = if (side == PanelSide.LEFT) state.leftPanel else state.rightPanel
+        PathJumpDialog(
+            currentPath = if (panel.isInsideArchive) panel.archiveFilePath.orEmpty() else panel.currentPath,
+            onDismiss = { showPathJumpForSide = null },
+            onApply = { path ->
+                viewModel.setActivePanel(side)
+                navigateToPlace(path)
+            }
+        )
+    }
+
+    archiveRenameTarget?.let { entry ->
+        ArchiveEntryMoveDialog(
+            entry = entry,
+            onDismiss = { archiveRenameTarget = null },
+            onConfirm = { target -> viewModel.moveArchiveEntry(entry, target) }
+        )
+    }
+
+    archiveDeleteTarget?.let { entry ->
+        ArchiveEntryDeleteDialog(
+            entry = entry,
+            onDismiss = { archiveDeleteTarget = null },
+            onConfirm = { viewModel.deleteArchiveEntry(entry) }
+        )
+    }
+
     renameTarget?.let { entry ->
         RenameDialog(
             currentName = entry.name,
@@ -577,6 +609,8 @@ private fun NovaPaneApp(
             },
             onCopyToOpposite = { viewModel.initiateCopyOrMoveToOpposite(false, listOf(entry)) },
             onMoveToOpposite = { viewModel.initiateCopyOrMoveToOpposite(true, listOf(entry)) },
+            onRenameArchiveEntry = { archiveRenameTarget = entry },
+            onDeleteArchiveEntry = { archiveDeleteTarget = entry },
             onRename = { renameTarget = entry },
             onCompress = { compressTargets = listOf(entry) },
             onHashCheck = { viewModel.openScreen(AppScreen.Toolbox(ToolboxTab.HASH_FILE, entry.path)) },

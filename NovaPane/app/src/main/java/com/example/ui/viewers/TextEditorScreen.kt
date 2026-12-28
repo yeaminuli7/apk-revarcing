@@ -32,6 +32,7 @@ import com.example.data.WorkspaceRepository
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalNovaColors
 import kotlinx.coroutines.launch
+import java.io.File
 import java.nio.charset.Charset
 
 private val SYMBOL_KEYS = listOf("{", "}", "[", "]", "(", ")", "<", ">", "\"", "'", "=", ":", ";", "/", "\\", "_", "$", "@", "#", "->", "&&", "||", "    ")
@@ -50,7 +51,7 @@ fun TextEditorScreen(
 ) {
     val nova = LocalNovaColors.current
     val scope = rememberCoroutineScope()
-    val isReadOnly = archiveFilePath != null
+    val isArchiveEntry = archiveFilePath != null
     val ext = remember(displayName) { displayName.substringAfterLast('.', "").lowercase() }
 
     var loading by remember { mutableStateOf(true) }
@@ -64,9 +65,9 @@ fun TextEditorScreen(
     var replaceQuery by remember { mutableStateOf("") }
     var charsetName by remember { mutableStateOf("UTF-8") }
     var showEncodingMenu by remember { mutableStateOf(false) }
-    var editMode by remember { mutableStateOf(!isReadOnly) }
+    var editMode by remember { mutableStateOf(true) }
 
-    val dirty = textValue.text != originalText && !isReadOnly
+    val dirty = textValue.text != originalText
 
     fun reload(csName: String) {
         loading = true
@@ -125,8 +126,11 @@ fun TextEditorScreen(
                             }
                         }
                         Text(
-                            text = "${textValue.text.lines().size} lines · ${textValue.text.length} chars · $charsetName" +
-                                if (isReadOnly) " · ZIP" else "",
+                            text = "${textValue.text.lines().size} lines · ${textValue.text.length} chars · $charsetName" + when {
+                                !isArchiveEntry -> ""
+                                ext == "apk" -> " · ZIP entry · signature will be invalidated"
+                                else -> " · ZIP entry"
+                            },
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 9.5.sp,
                             color = nova.mutedText
@@ -140,27 +144,25 @@ fun TextEditorScreen(
                     IconButton(onClick = onOpenHex) {
                         Icon(Icons.Rounded.Memory, contentDescription = "Open in Hex Viewer")
                     }
-                    if (!isReadOnly) {
-                        IconButton(
-                            onClick = {
-                                scope.launch {
-                                    val cs = runCatching { Charset.forName(charsetName) }.getOrDefault(Charsets.UTF_8)
-                                    repository.writeTextFile(filePath, textValue.text, cs)
-                                        .onSuccess {
-                                            originalText = textValue.text
-                                            onMessage("Saved $displayName")
-                                        }
-                                        .onFailure { onMessage(it.message ?: "Save failed") }
-                                }
-                            },
-                            modifier = Modifier.testTag("editor_save_button")
-                        ) {
-                            Icon(
-                                Icons.Rounded.Save,
-                                contentDescription = "Save file",
-                                tint = if (dirty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                val cs = runCatching { Charset.forName(charsetName) }.getOrDefault(Charsets.UTF_8)
+                                repository.writeTextFile(filePath, textValue.text, cs, archiveFilePath, archiveEntryPath)
+                                    .onSuccess {
+                                        originalText = textValue.text
+                                        onMessage(if (isArchiveEntry) "Saved $displayName in ${File(archiveFilePath.orEmpty()).name}" else "Saved $displayName")
+                                    }
+                                    .onFailure { onMessage(it.message ?: "Save failed") }
+                            }
+                        },
+                        modifier = Modifier.testTag("editor_save_button")
+                    ) {
+                        Icon(
+                            Icons.Rounded.Save,
+                            contentDescription = "Save file",
+                            tint = if (dirty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             )
@@ -183,31 +185,29 @@ fun TextEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (!isReadOnly) {
-                        IconButton(
-                            onClick = {
-                                if (undoStack.isNotEmpty()) {
-                                    val prev = undoStack.last()
-                                    redoStack = redoStack + textValue.text
-                                    undoStack = undoStack.dropLast(1)
-                                    textValue = TextFieldValue(prev, TextRange(prev.length))
-                                }
-                            },
-                            enabled = undoStack.isNotEmpty()
-                        ) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", Modifier.size(18.dp)) }
+                    IconButton(
+                        onClick = {
+                            if (undoStack.isNotEmpty()) {
+                                val prev = undoStack.last()
+                                redoStack = redoStack + textValue.text
+                                undoStack = undoStack.dropLast(1)
+                                textValue = TextFieldValue(prev, TextRange(prev.length))
+                            }
+                        },
+                        enabled = undoStack.isNotEmpty()
+                    ) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", Modifier.size(18.dp)) }
 
-                        IconButton(
-                            onClick = {
-                                if (redoStack.isNotEmpty()) {
-                                    val next = redoStack.last()
-                                    undoStack = undoStack + textValue.text
-                                    redoStack = redoStack.dropLast(1)
-                                    textValue = TextFieldValue(next, TextRange(next.length))
-                                }
-                            },
-                            enabled = redoStack.isNotEmpty()
-                        ) { Icon(Icons.AutoMirrored.Rounded.Redo, "Redo", Modifier.size(18.dp)) }
-                    }
+                    IconButton(
+                        onClick = {
+                            if (redoStack.isNotEmpty()) {
+                                val next = redoStack.last()
+                                undoStack = undoStack + textValue.text
+                                redoStack = redoStack.dropLast(1)
+                                textValue = TextFieldValue(next, TextRange(next.length))
+                            }
+                        },
+                        enabled = redoStack.isNotEmpty()
+                    ) { Icon(Icons.AutoMirrored.Rounded.Redo, "Redo", Modifier.size(18.dp)) }
 
                     FilterChip(
                         selected = !editMode,
@@ -219,7 +219,7 @@ fun TextEditorScreen(
                         onClick = { wordWrap = !wordWrap },
                         label = { Text("Wrap", fontSize = 11.sp) }
                     )
-                    if (ext == "json" && !isReadOnly) {
+                    if (ext == "json") {
                         AssistChip(
                             onClick = {
                                 DevToolsEngine.formatJson(textValue.text, 2)
@@ -250,7 +250,7 @@ fun TextEditorScreen(
                 }
 
                 // NP Manager Signature Symbol Helper Bar
-                if (editMode && !isReadOnly) {
+                if (editMode) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -304,28 +304,23 @@ fun TextEditorScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        if (!isReadOnly) {
-                            OutlinedTextField(
-                                value = replaceQuery,
-                                onValueChange = { replaceQuery = it },
-                                placeholder = { Text("Replace", fontSize = 12.sp) },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = {
-                                    if (findQuery.isNotEmpty()) {
-                                        val count = textValue.text.split(findQuery).size - 1
-                                        pushEdit(TextFieldValue(textValue.text.replace(findQuery, replaceQuery)))
-                                        onMessage("Replaced $count occurrence(s)")
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp)
-                            ) { Text("All", fontSize = 12.sp) }
-                        } else {
-                            val count = if (findQuery.isEmpty()) 0 else textValue.text.split(findQuery, ignoreCase = true).size - 1
-                            Text("$count hits", fontFamily = JetBrainsMonoFamily, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                        }
+                        OutlinedTextField(
+                            value = replaceQuery,
+                            onValueChange = { replaceQuery = it },
+                            placeholder = { Text("Replace", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                if (findQuery.isNotEmpty()) {
+                                    val count = textValue.text.split(findQuery).size - 1
+                                    pushEdit(TextFieldValue(textValue.text.replace(findQuery, replaceQuery)))
+                                    onMessage("Replaced $count occurrence(s)")
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp)
+                        ) { Text("All", fontSize = 12.sp) }
                     }
                 }
                 HorizontalDivider(color = nova.divider)
@@ -375,7 +370,7 @@ fun TextEditorScreen(
                         .padding(end = 10.dp)
                         .let { if (!wordWrap) it.horizontalScroll(hScroll) else it }
 
-                    if (editMode && !isReadOnly) {
+                    if (editMode) {
                         BasicTextField(
                             value = textValue,
                             onValueChange = { pushEdit(it) },
