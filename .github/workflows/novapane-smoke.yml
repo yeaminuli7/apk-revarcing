@@ -214,45 +214,101 @@ jobs:
                   raise RuntimeError(f"Missing {label or text or description}; visible={visible}")
               return node
 
+          def wait_for_node(text=None, description=None, label=""):
+              deadline = time.time() + 20
+              while True:
+                  root = dump()
+                  node = find(root, text, description)
+                  if node is not None:
+                      return node
+                  if time.time() >= deadline:
+                      visible = [n.attrib.get("text") for n in root.iter("node") if n.attrib.get("text")]
+                      raise RuntimeError(f"Missing {label or text or description}; visible={visible}")
+                  time.sleep(0.25)
+
+          def wait_until(predicate, label):
+              deadline = time.time() + 20
+              while True:
+                  root = dump()
+                  if predicate(root):
+                      return root
+                  if time.time() >= deadline:
+                      visible = [n.attrib.get("text") for n in root.iter("node") if n.attrib.get("text")]
+                      raise RuntimeError(f"Timed out waiting for {label}; visible={visible}")
+                  time.sleep(0.25)
+
+          def place_row(root, label, path):
+              # There can be a bookmark with the same name. Select the clickable
+              # row whose subtitle contains the intended shared-storage path.
+              parents = {child: parent for parent in root.iter() for child in parent}
+              for node in root.iter("node"):
+                  if path not in node.attrib.get("text", ""):
+                      continue
+                  current = node
+                  while current in parents:
+                      current = parents[current]
+                      if current.attrib.get("clickable") != "true":
+                          continue
+                      labels = [n.attrib.get("text") for n in current.iter("node")]
+                      if label in labels:
+                          return current
+              return None
+
+          def wait_for_place_row(label, path):
+              deadline = time.time() + 20
+              while True:
+                  root = dump()
+                  node = place_row(root, label, path)
+                  if node is not None:
+                      return node
+                  if time.time() >= deadline:
+                      visible = [n.attrib.get("text") for n in root.iter("node") if n.attrib.get("text")]
+                      raise RuntimeError(f"Missing {label} storage row for {path}; visible={visible}")
+                  time.sleep(0.25)
+
+          def drawer_closed(root):
+              return find(root, text="Device Storage") is None
+
+          def open_drawer():
+              wait_until(drawer_closed, "drawer to close")
+              tap(wait_for_node(description="Open navigation drawer", label="drawer button"))
+              return wait_for_place_row("Device Storage", "/storage/emulated/0")
+
           # A granted first launch must open the primary shared-storage root,
           # not NovaPane's private workspace.
-          require(dump(), text="NovaPaneSmoke", label="startup shared-storage root")
+          wait_for_node(text="NovaPaneSmoke", label="startup shared-storage root")
           print("STORAGE_STARTUP_ROOT_OK: /storage/emulated/0/ -> NovaPaneSmoke")
 
           # Open the real drawer and browse the shared-storage test directory through
           # the same UI a user touches, rather than testing only a repository method.
-          tap(require(dump(), description="Open navigation drawer", label="drawer button"))
-          time.sleep(1.5)
-          tap(require(dump(), text="Device Storage", label="Device Storage row"))
-          time.sleep(2)
-          tap(require(dump(), text="NovaPaneSmoke", label="shared test folder"))
-          time.sleep(2)
-          require(dump(), text="note.txt", label="shared test file")
+          tap(open_drawer())
+          wait_until(drawer_closed, "Device Storage drawer to close")
+          tap(wait_for_node(text="NovaPaneSmoke", label="shared test folder"))
+          wait_for_node(text="/storage/emulated/0/NovaPaneSmoke/", label="shared test path")
+          wait_for_node(text="note.txt", label="shared test file")
           print("STORAGE_BROWSE_OK: Device Storage -> NovaPaneSmoke -> note.txt")
           for folder in ("Download", "Documents", "Pictures"):
-              tap(require(dump(), description="Open navigation drawer", label="drawer button"))
-              time.sleep(1.5)
-              tap(require(dump(), text=folder, label=f"{folder} storage row"))
-              time.sleep(2)
-              require(dump(), text="novapane-smoke.txt", label=f"{folder} shared test file")
+              open_drawer()
+              tap(wait_for_place_row(folder, f"/storage/emulated/0/{folder}"))
+              wait_until(drawer_closed, f"{folder} drawer to close")
+              wait_for_node(text=f"/storage/emulated/0/{folder}/", label=f"{folder} path")
+              wait_for_node(text="novapane-smoke.txt", label=f"{folder} shared test file")
               print(f"STORAGE_PUBLIC_BROWSE_OK: {folder} -> novapane-smoke.txt")
 
           # Exercise the same path-jump dialog exposed in the overflow menu.
-          tap(require(dump(), description="More options", label="overflow menu"))
+          tap(wait_for_node(description="More options", label="overflow menu"))
+          tap(wait_for_node(text="Jump to path", label="path jump menu item"))
+          tap(wait_for_node(description="Folder path input", label="path input"))
           time.sleep(1)
-          tap(require(dump(), text="Jump to path", label="path jump menu item"))
-          time.sleep(1)
-          tap(require(dump(), description="Folder path input", label="path input"))
-          time.sleep(0.5)
           adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-          for _ in range(40):
+          for _ in range(60):
               adb("shell", "input", "keyevent", "KEYCODE_DEL")
               time.sleep(0.1)
           adb("shell", "input", "text", "/storage/emulated/0/NovaPaneSmoke")
           time.sleep(1)
-          tap(require(dump(), text="Open", label="path jump Open button"))
-          time.sleep(3)
-          require(dump(), text="note.txt", label="path jump destination file")
+          tap(wait_for_node(text="Open", label="path jump Open button"))
+          wait_for_node(text="/storage/emulated/0/NovaPaneSmoke/", label="path jump destination")
+          wait_for_node(text="note.txt", label="path jump destination file")
           print("STORAGE_PATH_JUMP_OK: overflow menu -> /storage/emulated/0/NovaPaneSmoke -> note.txt")
           PY
                 then
