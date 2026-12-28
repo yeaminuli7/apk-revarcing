@@ -7,6 +7,12 @@ on:
       - arena/44b9edb3-apk-revarcing
     paths:
       - ".github/workflows/novapane-smoke.yml"
+      - "NovaPane/app/src/**"
+      - "NovaPane/app/build.gradle.kts"
+      - "NovaPane/gradle.properties"
+      - "NovaPane/gradlew"
+      - "artifacts/NovaPane-1.0-debug.apk"
+      - "artifacts/NovaPane-1.0-debug.apk.sha256"
 
 permissions:
   contents: write
