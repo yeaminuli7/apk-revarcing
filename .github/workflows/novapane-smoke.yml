@@ -43,6 +43,9 @@ jobs:
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           export PATH="$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH"
           SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          export ANDROID_SDK_HOME="${ANDROID_SDK_HOME:-$HOME/.android}"
+          mkdir -p "$ANDROID_AVD_HOME"
           AVD_NAME="novapane-smoke"
           IMAGE="system-images;android-33;google_apis;x86_64"
           RESULT=0
@@ -56,7 +59,9 @@ jobs:
           yes | "$SM" --licenses > /dev/null 2>&1 || true
           "$SM" "emulator" "platform-tools" "platforms;android-33" "$IMAGE" || RESULT=1
           if [ "$RESULT" -eq 0 ]; then
-            echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD_NAME" -k "$IMAGE" --device "pixel_6" --force || RESULT=1
+            echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n "$AVD_NAME" --package "$IMAGE" --device "pixel_6" || RESULT=1
+            "$SDK/cmdline-tools/latest/bin/avdmanager" list avd || true
+            ls -la "$ANDROID_AVD_HOME" || true
           fi
           if [ "$RESULT" -eq 0 ]; then
             "$SDK/emulator/emulator" -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot -wipe-data > ci-logs/emulator.log 2>&1 &
