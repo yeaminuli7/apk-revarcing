@@ -43,15 +43,15 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 
 > Task :app:compileDebugJavaWithJavac
 > Task :app:processDebugJavaRes
-> Task :app:mergeDebugJavaResource
 > Task :app:mergeLibDexDebug
 > Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:compileDebugNavigationResources
+> Task :app:mergeDebugJavaResource
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
+> Task :app:mergeDebugResources
 > Task :app:processDebugManifest
 > Task :app:mergeDebugJniLibFolders
 > Task :app:processDebugManifestForPackage
@@ -77,11 +77,11 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:processDebugUnitTestManifest
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:generateDebugUnitTestConfig
 > Task :app:processDebugUnitTestJavaRes
+> Task :app:generateDebugUnitTestConfig
 > Task :app:testDebugUnitTest
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 3m 47s
+BUILD SUCCESSFUL in 3m 39s
 46 actionable tasks: 45 executed, 1 from cache
