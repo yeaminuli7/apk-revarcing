@@ -51,6 +51,8 @@ The file manager has its own Kotlin implementation; it does not copy MT Manager'
 - Archive text reads fail explicitly above the 8 MB editor limit instead of silently truncating content. Editing an APK invalidates its signature; use a copy when testing modified APKs.
 - The drawer exposes the device storage root and existing public folders such as Download, Documents, Pictures, Music, Movies, and DCIM. The same checked file operations work in those locations after storage access is granted.
 
+See [MT Manager comparison](MT_COMPARISON.md) for the official-workflow audit, implemented equivalents, and remaining gaps. No complete MT Manager clone is claimed.
+
 ## Shared storage use
 
 1. Open the drawer and choose **Device Storage**, **Download**, **Documents**, or another public folder.
@@ -76,11 +78,10 @@ The app workspace remains the default location. App-specific folders continue to
 
 ## Verification performed
 
-- Debug app assembly, instrumentation-test assembly, and `:app:testDebugUnitTest` completed successfully in GitHub Actions.
-- Regression tests cover safe names, name filters, archive path traversal, staged transfers, recursive content comparison, ZIP self-exclusion, extraction safety, and trash/restore.
-- The APK ZIP structure, manifest, checksum, and Android v2 signing block were checked.
-- Emulator instrumentation passed `OK (1 test)` and `STORAGE_OPERATIONS_OK` for device-root and Download/Documents/Pictures create, read, move, trash/restore, and delete operations.
-- Emulator drawer UI passed `STORAGE_BROWSE_OK` for Device Storage and `STORAGE_PUBLIC_BROWSE_OK` for Download, Documents, and Pictures.
+- Build CI `52331189875` at source commit `dbbcab9`: debug app assembly, instrumentation-test assembly, and `:app:testDebugUnitTest` passed.
+- Regression tests cover safe names, name filters, archive path traversal, staged transfers, recursive content comparison, ZIP self-exclusion, extraction safety, trash/restore, and atomic ZIP entry updates/adds/moves/deletes.
+- Emulator smoke `52331189876` passed `OK (2 tests)`, `STORAGE_OPERATIONS_OK`, `ARCHIVE_OPERATIONS_OK`, `STORAGE_BROWSE_OK`, `STORAGE_PUBLIC_BROWSE_OK` for Download/Documents/Pictures, and `STORAGE_PATH_JUMP_OK`.
+- The final APK ZIP structure, manifest, classes.dex, checksum, Android v2 signing block, and GitHub release size/digest were checked: 20,248,731 bytes; SHA-256 `526fb741a34a280e8d85d3dc564a965b6611940da200c89d89a8ae44957fa655`.
 
 ## Original-feature boundary
 

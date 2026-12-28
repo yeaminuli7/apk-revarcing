@@ -92,7 +92,7 @@ jobs:
           test -f "$APK"
           test -f "$SUM"
           SHA=$(cut -d' ' -f1 "$SUM")
-          NOTES="NovaPane debug build with the original dual-panel file manager and shared-storage support. Device root and public folders can be managed after granting Android storage access (All files access on Android 11+). CI builds the app and instrumentation tests and runs unit tests; emulator smoke covers shared-storage operations and drawer navigation. Android 7.0+ (minSdk 24). Debug-signed with Android v2 signing. SHA-256: $SHA. This is a debug build, not a Play Store release."
+          NOTES="NovaPane debug build with the original dual-panel file manager, shared-storage support, ZIP/APK/JAR entry editing, and path jumping. Device root and public folders can be managed after granting Android storage access (All files access on Android 11+). CI builds the app and instrumentation tests and runs unit tests; emulator smoke covers shared-storage operations, archive round trips, drawer navigation, and path jumping. Android 7.0+ (minSdk 24). Debug-signed with Android v2 signing. SHA-256: $SHA. This is a debug build, not a Play Store release; it is not a complete MT Manager clone."
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" "$SUM" --clobber
             gh release edit "$TAG" --title "NovaPane v1.0 Debug APK" --notes "$NOTES"
