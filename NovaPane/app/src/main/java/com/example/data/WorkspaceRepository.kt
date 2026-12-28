@@ -1,0 +1,907 @@
+package com.example.data
+
+import android.content.ContentResolver
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import android.os.StatFs
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.nio.charset.Charset
+import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+class WorkspaceRepository(private val context: Context) {
+
+    val rootDir: File = File(context.filesDir, "workspace").apply { mkdirs() }
+    val recycleBinDir: File = File(rootDir, ".recycle_bin").apply { mkdirs() }
+    val externalAppDir: File? = context.getExternalFilesDir(null)?.apply { mkdirs() }
+
+    private val prefs = context.getSharedPreferences("novapane_prefs", Context.MODE_PRIVATE)
+
+    init {
+        bootstrapWorkspaceIfNeeded()
+    }
+
+    private fun bootstrapWorkspaceIfNeeded() {
+        val marker = File(rootDir, ".novapane_initialized")
+        if (marker.exists()) return
+
+        val docs = File(rootDir, "Documents").apply { mkdirs() }
+        val downloads = File(rootDir, "Download").apply { mkdirs() }
+        val projects = File(rootDir, "Projects").apply { mkdirs() }
+        val appSrc = File(projects, "sample_app").apply { mkdirs() }
+        val scripts = File(rootDir, "Scripts").apply { mkdirs() }
+        val archives = File(rootDir, "Archives").apply { mkdirs() }
+        File(rootDir, "Media").mkdirs()
+
+        // Helpful real files so every viewer (Text, Code, JSON, XML, Diff, Hex, SQLite, ZIP) works immediately
+        File(docs, "README.md").writeText(
+            """
+            # NovaPane Workspace
+
+            Welcome to **NovaPane**, a dual-panel Android power-user file manager.
+
+            ## Key Capabilities
+            - **Dual-Panel Explorer**: Tap either panel header (`L` / `R`) to focus it. Copy or move files straight to the opposite panel in one tap.
+            - **Archive Browsing**: Tap any `.zip`, `.apk`, or `.jar` to browse entries inside the panel or inspect DEX/manifest details.
+            - **Built-in Editors & Viewers**: Syntax-highlighted Code Editor, Hex Dump Inspector, SQLite DB Browser, Image Zoom Viewer, and LCS Diff Viewer.
+            - **Developer Toolbox**: Base64 / Hex / Unicode / URL codecs, MD5 / SHA-256 checksums, JSON formatter, Regex tester, and live HTTP client.
+            - **Real Recycle Bin**: Deleted items move to `.recycle_bin` with original path metadata so you can restore them anytime.
+            - **Zero-Permission Import**: Use **Import** in the bottom bar to bring in real files or media via the Android Storage Access Framework or Photo Picker.
+            """.trimIndent()
+        )
+
+        val configV1 = """
+            {
+              "app": "NovaPane",
+              "version": "1.0.0",
+              "theme": "obsidian-cyan",
+              "dualPanel": {
+                "defaultMode": "VERTICAL",
+                "showHidden": false,
+                "showPermissions": true
+              },
+              "editor": {
+                "font": "JetBrains Mono",
+                "wordWrap": true,
+                "tabSize": 4
+              }
+            }
+        """.trimIndent()
+        File(appSrc, "config_v1.json").writeText(configV1)
+
+        val configV2 = """
+            {
+              "app": "NovaPane",
+              "version": "1.1.0",
+              "theme": "obsidian-cyan",
+              "dualPanel": {
+                "defaultMode": "VERTICAL",
+                "showHidden": true,
+                "showPermissions": true,
+                "syncScroll": false
+              },
+              "editor": {
+                "font": "JetBrains Mono",
+                "wordWrap": false,
+                "tabSize": 2,
+                "symbolBar": true
+              }
+            }
+        """.trimIndent()
+        File(appSrc, "config_v2.json").writeText(configV2)
+
+        File(appSrc, "AndroidManifest.xml").writeText(
+            """
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                package="com.example.sampleapp">
+
+                <uses-permission android:name="android.permission.INTERNET" />
+
+                <application
+                    android:label="SampleApp"
+                    android:allowBackup="true">
+                    <activity
+                        android:name=".MainActivity"
+                        android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+
+        File(scripts, "MainActivity.smali").writeText(
+            """
+            .class public Lcom/example/sampleapp/MainActivity;
+            .super Landroidx/activity/ComponentActivity;
+            .source "MainActivity.kt"
+
+            # virtual methods
+            .method protected onCreate(Landroid/os/Bundle;)V
+                .locals 2
+                .param p1, "savedInstanceState"    # Landroid/os/Bundle;
+
+                invoke-super {p0, p1}, Landroidx/activity/ComponentActivity;->onCreate(Landroid/os/Bundle;)V
+                const-string v0, "NovaPane"
+                const-string v1, "Initialized dual-panel workspace"
+                invoke-static {v0, v1}, Landroid/util/Log;->d(Ljava/lang/String;Ljava/lang/String;)I
+                return-void
+            .end method
+            """.trimIndent()
+        )
+
+        File(scripts, "cleanup.sh").writeText(
+            """
+            #!/system/bin/sh
+            # Inspect workspace disk usage
+            WORKSPACE="$1"
+            echo "Scanning: ${'$'}WORKSPACE"
+            ls -la "${'$'}WORKSPACE"
+            """.trimIndent()
+        )
+
+        // Create a real SQLite database file for the built-in SQLite Viewer/Editor
+        val dbFile = File(downloads, "inventory.db")
+        try {
+            val db = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS packages (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "name TEXT NOT NULL, " +
+                    "version TEXT, " +
+                    "size_kb INTEGER, " +
+                    "status TEXT)"
+            )
+            db.execSQL("INSERT INTO packages (name, version, size_kb, status) VALUES ('com.novapane.core', '1.0.0', 2480, 'verified')")
+            db.execSQL("INSERT INTO packages (name, version, size_kb, status) VALUES ('com.novapane.hex', '0.9.4', 512, 'active')")
+            db.execSQL("INSERT INTO packages (name, version, size_kb, status) VALUES ('com.novapane.sqlite', '1.2.1', 890, 'active')")
+            db.execSQL("INSERT INTO packages (name, version, size_kb, status) VALUES ('com.novapane.http', '2.0.3', 1340, 'beta')")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS notes (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "title TEXT, " +
+                    "tag TEXT, " +
+                    "created_at TEXT)"
+            )
+            db.execSQL("INSERT INTO notes (title, tag, created_at) VALUES ('Inspect manifest permissions', 'audit', '2026-12-27')")
+            db.execSQL("INSERT INTO notes (title, tag, created_at) VALUES ('Compare config_v1 vs v2', 'diff', '2026-12-27')")
+            db.close()
+        } catch (_: Exception) {
+        }
+
+        // Create a real ZIP archive containing nested folders & files
+        val sampleZip = File(archives, "sample_bundle.zip")
+        try {
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(sampleZip))).use { zos ->
+                zos.setLevel(Deflater.DEFAULT_COMPRESSION)
+                val entries = listOf(
+                    "META-INF/MANIFEST.MF" to "Manifest-Version: 1.0\nCreated-By: NovaPane Archiver\n",
+                    "AndroidManifest.xml" to File(appSrc, "AndroidManifest.xml").readText(),
+                    "res/values/strings.xml" to "<resources>\n    <string name=\"app_name\">SampleBundle</string>\n</resources>\n",
+                    "assets/build_info.json" to "{\n  \"bundle\": \"sample_bundle\",\n  \"format\": \"zip\",\n  \"verified\": true\n}\n"
+                )
+                entries.forEach { (name, content) ->
+                    val entry = ZipEntry(name)
+                    zos.putNextEntry(entry)
+                    zos.write(content.toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        // Seed default bookmarks
+        if (getBookmarks().isEmpty()) {
+            saveBookmarks(
+                listOf(
+                    BookmarkEntry(UUID.randomUUID().toString(), "Workspace", rootDir.absolutePath),
+                    BookmarkEntry(UUID.randomUUID().toString(), "Projects", projects.absolutePath),
+                    BookmarkEntry(UUID.randomUUID().toString(), "Download", downloads.absolutePath),
+                    BookmarkEntry(UUID.randomUUID().toString(), "Archives", archives.absolutePath),
+                    BookmarkEntry(UUID.randomUUID().toString(), "Recycle Bin", recycleBinDir.absolutePath)
+                )
+            )
+        }
+
+        marker.writeText("ok")
+        appendLog(
+            OperationLogEntry(
+                id = UUID.randomUUID().toString(),
+                timestampMs = System.currentTimeMillis(),
+                action = "INIT",
+                details = "Workspace initialized with sample configs, SQLite DB & ZIP archive",
+                bytesProcessed = 0L,
+                success = true
+            )
+        )
+    }
+
+    suspend fun listDirectory(
+        dirPath: String,
+        showHidden: Boolean,
+        sortField: SortField,
+        sortOrder: SortOrder
+    ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = File(dirPath)
+            if (!dir.exists() || !dir.isDirectory) {
+                throw IllegalStateException("Directory not accessible: $dirPath")
+            }
+            val trashMetaMap = if (dir.absolutePath == recycleBinDir.absolutePath) {
+                getRecycleMetadata().associateBy { it.trashName }
+            } else emptyMap()
+
+            val children = dir.listFiles()?.toList().orEmpty()
+                .filter { file ->
+                    if (file.name == ".novapane_initialized") return@filter false
+                    showHidden || !file.name.startsWith(".") || file.absolutePath == recycleBinDir.absolutePath
+                }
+                .map { file ->
+                    val meta = trashMetaMap[file.name]
+                    file.toFileEntry(originalPathForTrash = meta?.originalPath)
+                }
+            sortEntries(children, sortField, sortOrder)
+        }
+    }
+
+    suspend fun listArchiveEntries(
+        archivePath: String,
+        internalPath: String,
+        sortField: SortField,
+        sortOrder: SortOrder
+    ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val prefix = internalPath.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+            val folderMap = mutableMapOf<String, FileEntry>()
+            val files = mutableListOf<FileEntry>()
+            val archiveFile = File(archivePath)
+            val mtime = archiveFile.lastModified()
+
+            ZipFile(archiveFile).use { zip ->
+                val enum = zip.entries()
+                while (enum.hasMoreElements()) {
+                    val entry = enum.nextElement()
+                    val name = entry.name.trimStart('/')
+                    if (!name.startsWith(prefix) || name == prefix) continue
+                    val remainder = name.removePrefix(prefix)
+                    val slashIdx = remainder.indexOf('/')
+                    if (slashIdx >= 0) {
+                        val subDirName = remainder.substring(0, slashIdx)
+                        val fullDirPath = "$prefix$subDirName/"
+                        if (subDirName.isNotEmpty() && !folderMap.containsKey(subDirName)) {
+                            folderMap[subDirName] = FileEntry(
+                                name = subDirName,
+                                path = fullDirPath,
+                                isDirectory = true,
+                                sizeBytes = 0L,
+                                lastModifiedMs = mtime,
+                                permissions = "dr-xr-xr-x",
+                                isArchiveEntry = true,
+                                archiveFilePath = archivePath,
+                                archiveEntryPath = fullDirPath
+                            )
+                        }
+                    } else if (remainder.isNotEmpty()) {
+                        files.add(
+                            FileEntry(
+                                name = remainder,
+                                path = name,
+                                isDirectory = false,
+                                sizeBytes = entry.size.coerceAtLeast(0L),
+                                lastModifiedMs = if (entry.time > 0) entry.time else mtime,
+                                permissions = "-r--r--r--",
+                                isArchiveEntry = true,
+                                archiveFilePath = archivePath,
+                                archiveEntryPath = name,
+                                compressedSize = entry.compressedSize.coerceAtLeast(0L)
+                            )
+                        )
+                    }
+                }
+            }
+            sortEntries(folderMap.values + files, sortField, sortOrder)
+        }
+    }
+
+    private fun sortEntries(
+        entries: List<FileEntry>,
+        sortField: SortField,
+        sortOrder: SortOrder
+    ): List<FileEntry> {
+        val comparator = when (sortField) {
+            SortField.NAME -> compareBy<FileEntry> { it.name.lowercase() }
+            SortField.SIZE -> compareBy<FileEntry> { it.sizeBytes }.thenBy { it.name.lowercase() }
+            SortField.DATE -> compareBy<FileEntry> { it.lastModifiedMs }.thenBy { it.name.lowercase() }
+            SortField.EXTENSION -> compareBy<FileEntry> { it.extension }.thenBy { it.name.lowercase() }
+        }
+        val directed = if (sortOrder == SortOrder.ASC) comparator else comparator.reversed()
+        return entries.sortedWith(compareByDescending<FileEntry> { it.isDirectory }.then(directed))
+    }
+
+    suspend fun searchFiles(
+        rootPath: String,
+        query: String,
+        contentSearch: Boolean,
+        useRegex: Boolean,
+        caseSensitive: Boolean
+    ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val start = File(rootPath)
+            if (!start.exists()) return@runCatching emptyList()
+            val results = mutableListOf<FileEntry>()
+            val regex = if (useRegex) {
+                val opts = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+                Regex(query, opts)
+            } else null
+
+            start.walkTopDown()
+                .onEnter { it.name != ".recycle_bin" || start.absolutePath == recycleBinDir.absolutePath }
+                .take(4000)
+                .forEach { file ->
+                    if (file.absolutePath == start.absolutePath || file.name == ".novapane_initialized") return@forEach
+                    val nameMatched = if (regex != null) {
+                        regex.containsMatchIn(file.name)
+                    } else {
+                        file.name.contains(query, ignoreCase = !caseSensitive)
+                    }
+                    val contentMatched = if (contentSearch && file.isFile && file.length() <= 1_500_000L && !isLikelyBinary(file)) {
+                        runCatching {
+                            val text = file.readText()
+                            if (regex != null) regex.containsMatchIn(text)
+                            else text.contains(query, ignoreCase = !caseSensitive)
+                        }.getOrDefault(false)
+                    } else false
+
+                    if (if (contentSearch) contentMatched else nameMatched) {
+                        results.add(file.toFileEntry())
+                    }
+                }
+            results.sortedWith(compareByDescending<FileEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
+        }
+    }
+
+    private fun isLikelyBinary(file: File): Boolean {
+        val ext = file.extension.lowercase()
+        if (ext in setOf("png", "jpg", "jpeg", "webp", "gif", "mp3", "mp4", "zip", "apk", "jar", "db", "sqlite", "pdf", "dex", "so")) {
+            return true
+        }
+        return runCatching {
+            FileInputStream(file).use { fis ->
+                val buf = ByteArray(512)
+                val n = fis.read(buf)
+                var nulls = 0
+                for (i in 0 until n) if (buf[i] == 0.toByte()) nulls++
+                nulls > 0
+            }
+        }.getOrDefault(false)
+    }
+
+    suspend fun createFolder(parentPath: String, name: String): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val target = File(parentPath, name.trim())
+            if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
+            if (!target.mkdirs()) throw IllegalStateException("Could not create folder")
+            appendLog(log("MKDIR", "Created folder ${target.name}"))
+            target
+        }
+    }
+
+    suspend fun createFile(parentPath: String, name: String, content: String = ""): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val target = File(parentPath, name.trim())
+            if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
+            target.parentFile?.mkdirs()
+            target.writeText(content)
+            appendLog(log("CREATE", "Created file ${target.name}", target.length()))
+            target
+        }
+    }
+
+    suspend fun rename(path: String, newName: String): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val src = File(path)
+            val dst = File(src.parentFile, newName.trim())
+            if (!src.exists()) throw IllegalStateException("Source missing")
+            if (dst.exists()) throw IllegalStateException("Target already exists: ${dst.name}")
+            if (!src.renameTo(dst)) throw IllegalStateException("Rename failed")
+            appendLog(log("RENAME", "${src.name} → ${dst.name}"))
+            dst
+        }
+    }
+
+    suspend fun findCollisions(sourcePaths: List<String>, targetDir: String): List<String> = withContext(Dispatchers.IO) {
+        val target = File(targetDir)
+        sourcePaths.mapNotNull { sp ->
+            val src = File(sp)
+            if (File(target, src.name).exists() && src.parentFile?.absolutePath != target.absolutePath) src.name
+            else null
+        }
+    }
+
+    suspend fun copyOrMove(
+        sourcePaths: List<String>,
+        targetDir: String,
+        isMove: Boolean,
+        conflictAction: ConflictAction = ConflictAction.KEEP_BOTH
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val target = File(targetDir)
+            if (!target.exists()) target.mkdirs()
+            var count = 0
+            var totalBytes = 0L
+            for (sp in sourcePaths) {
+                val src = File(sp)
+                if (!src.exists()) continue
+                var dst = File(target, src.name)
+                if (src.absolutePath == dst.absolutePath) continue
+                if (src.isDirectory && dst.absolutePath.startsWith(src.absolutePath + File.separator)) {
+                    throw IllegalStateException("Cannot copy folder into itself: ${src.name}")
+                }
+                if (dst.exists()) {
+                    when (conflictAction) {
+                        ConflictAction.SKIP -> continue
+                        ConflictAction.OVERWRITE -> dst.deleteRecursively()
+                        ConflictAction.KEEP_BOTH -> dst = uniqueSibling(target, src.name)
+                    }
+                }
+                val bytes = copyRecursive(src, dst)
+                totalBytes += bytes
+                if (isMove) {
+                    if (src.isDirectory) src.deleteRecursively() else src.delete()
+                }
+                count++
+            }
+            val op = if (isMove) "MOVE" else "COPY"
+            appendLog(log(op, "$count item(s) → ${target.name}", totalBytes))
+            count
+        }
+    }
+
+    private fun copyRecursive(src: File, dst: File): Long {
+        if (src.isDirectory) {
+            dst.mkdirs()
+            var bytes = 0L
+            src.listFiles()?.forEach { child ->
+                bytes += copyRecursive(child, File(dst, child.name))
+            }
+            return bytes
+        } else {
+            src.inputStream().use { input ->
+                dst.outputStream().use { output ->
+                    return input.copyTo(output)
+                }
+            }
+        }
+    }
+
+    private fun uniqueSibling(dir: File, originalName: String): File {
+        val base = if (originalName.contains('.')) originalName.substringBeforeLast('.') else originalName
+        val ext = if (originalName.contains('.')) ".${originalName.substringAfterLast('.')}" else ""
+        var i = 1
+        while (true) {
+            val candidate = File(dir, "${base}_copy$i$ext")
+            if (!candidate.exists()) return candidate
+            i++
+        }
+    }
+
+    suspend fun deleteOrTrash(paths: List<String>, permanent: Boolean): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            recycleBinDir.mkdirs()
+            val metaList = getRecycleMetadata().toMutableList()
+            var count = 0
+            var bytes = 0L
+            for (p in paths) {
+                val f = File(p)
+                if (!f.exists()) continue
+                val size = folderSize(f)
+                bytes += size
+                val isAlreadyInTrash = f.parentFile?.absolutePath == recycleBinDir.absolutePath
+                if (permanent || isAlreadyInTrash) {
+                    if (f.isDirectory) f.deleteRecursively() else f.delete()
+                    metaList.removeAll { it.trashName == f.name }
+                } else {
+                    val trashName = "${System.currentTimeMillis()}_${f.name}"
+                    val dst = File(recycleBinDir, trashName)
+                    if (!f.renameTo(dst)) {
+                        copyRecursive(f, dst)
+                        if (f.isDirectory) f.deleteRecursively() else f.delete()
+                    }
+                    metaList.add(
+                        RecycleMetadata(
+                            trashName = trashName,
+                            originalPath = f.absolutePath,
+                            deletedAtMs = System.currentTimeMillis(),
+                            isDirectory = dst.isDirectory,
+                            sizeBytes = size
+                        )
+                    )
+                }
+                count++
+            }
+            saveRecycleMetadata(metaList)
+            val action = if (permanent) "DELETE" else "TRASH"
+            appendLog(log(action, "$count item(s)", bytes))
+            count
+        }
+    }
+
+    suspend fun restoreFromTrash(trashPaths: List<String>): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val metaList = getRecycleMetadata().toMutableList()
+            var count = 0
+            for (tp in trashPaths) {
+                val f = File(tp)
+                if (!f.exists()) continue
+                val meta = metaList.find { it.trashName == f.name }
+                val restoreTarget = if (meta != null) File(meta.originalPath)
+                else File(rootDir, f.name.substringAfter('_'))
+                restoreTarget.parentFile?.mkdirs()
+                val finalTarget = if (restoreTarget.exists()) uniqueSibling(restoreTarget.parentFile!!, restoreTarget.name) else restoreTarget
+                if (!f.renameTo(finalTarget)) {
+                    copyRecursive(f, finalTarget)
+                    if (f.isDirectory) f.deleteRecursively() else f.delete()
+                }
+                metaList.removeAll { it.trashName == f.name }
+                count++
+            }
+            saveRecycleMetadata(metaList)
+            appendLog(log("RESTORE", "Restored $count item(s) from Recycle Bin"))
+            count
+        }
+    }
+
+    suspend fun emptyRecycleBin(): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val items = recycleBinDir.listFiles()?.toList().orEmpty()
+            items.forEach { if (it.isDirectory) it.deleteRecursively() else it.delete() }
+            saveRecycleMetadata(emptyList())
+            appendLog(log("EMPTY_BIN", "Cleared ${items.size} item(s)"))
+            items.size
+        }
+    }
+
+    suspend fun compressToZip(
+        sourcePaths: List<String>,
+        outputZipPath: String,
+        level: Int = Deflater.DEFAULT_COMPRESSION
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val outFile = File(outputZipPath)
+            outFile.parentFile?.mkdirs()
+            var totalBytes = 0L
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(outFile))).use { zos ->
+                zos.setLevel(level)
+                sourcePaths.forEach { sp ->
+                    val src = File(sp)
+                    if (src.exists()) {
+                        totalBytes += zipRecursive(zos, src, src.name)
+                    }
+                }
+            }
+            appendLog(log("ZIP", "Created ${outFile.name} (${sourcePaths.size} source(s))", outFile.length()))
+            outFile
+        }
+    }
+
+    private fun zipRecursive(zos: ZipOutputStream, file: File, entryName: String): Long {
+        if (file.isDirectory) {
+            val dirName = if (entryName.endsWith("/")) entryName else "$entryName/"
+            zos.putNextEntry(ZipEntry(dirName))
+            zos.closeEntry()
+            var total = 0L
+            file.listFiles()?.forEach { child ->
+                total += zipRecursive(zos, child, "$dirName${child.name}")
+            }
+            return total
+        } else {
+            val entry = ZipEntry(entryName)
+            zos.putNextEntry(entry)
+            val bytes = BufferedInputStream(FileInputStream(file)).use { it.copyTo(zos) }
+            zos.closeEntry()
+            return bytes
+        }
+    }
+
+    suspend fun extractFromArchive(
+        archivePath: String,
+        entryPaths: List<String>?,
+        targetDir: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val destRoot = File(targetDir).apply { mkdirs() }
+            val destCanonical = destRoot.canonicalPath + File.separator
+            var extracted = 0
+            var bytes = 0L
+            ZipFile(File(archivePath)).use { zip ->
+                val enum = zip.entries()
+                while (enum.hasMoreElements()) {
+                    val entry = enum.nextElement()
+                    val name = entry.name.trimStart('/')
+                    val matches = entryPaths == null || entryPaths.any { filter ->
+                        val normalized = filter.trimStart('/')
+                        name == normalized || (normalized.endsWith("/") && name.startsWith(normalized))
+                    }
+                    if (!matches) continue
+                    val outFile = File(destRoot, name)
+                    // Zip Slip protection
+                    if (!outFile.canonicalPath.startsWith(destCanonical) && outFile.canonicalPath != destRoot.canonicalPath) {
+                        throw SecurityException("Blocked unsafe ZIP path: $name")
+                    }
+                    if (entry.isDirectory) {
+                        outFile.mkdirs()
+                    } else {
+                        outFile.parentFile?.mkdirs()
+                        zip.getInputStream(entry).use { input ->
+                            BufferedOutputStream(FileOutputStream(outFile)).use { out ->
+                                bytes += input.copyTo(out)
+                            }
+                        }
+                        extracted++
+                    }
+                }
+            }
+            appendLog(log("EXTRACT", "Extracted $extracted file(s) → ${destRoot.name}", bytes))
+            extracted
+        }
+    }
+
+    suspend fun readTextFile(
+        filePath: String,
+        archiveFilePath: String? = null,
+        archiveEntryPath: String? = null,
+        charset: Charset = Charsets.UTF_8,
+        maxBytes: Int = 2_000_000
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (archiveFilePath != null && archiveEntryPath != null) {
+                ZipFile(File(archiveFilePath)).use { zip ->
+                    val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
+                    zip.getInputStream(entry).use { input ->
+                        val bytes = input.readBytesLimited(maxBytes)
+                        String(bytes, charset)
+                    }
+                }
+            } else {
+                File(filePath).inputStream().use { input ->
+                    val bytes = input.readBytesLimited(maxBytes)
+                    String(bytes, charset)
+                }
+            }
+        }
+    }
+
+    suspend fun readBytes(
+        filePath: String,
+        archiveFilePath: String? = null,
+        archiveEntryPath: String? = null,
+        maxBytes: Int = 131_072
+    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (archiveFilePath != null && archiveEntryPath != null) {
+                ZipFile(File(archiveFilePath)).use { zip ->
+                    val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
+                    zip.getInputStream(entry).use { it.readBytesLimited(maxBytes) }
+                }
+            } else {
+                File(filePath).inputStream().use { it.readBytesLimited(maxBytes) }
+            }
+        }
+    }
+
+    suspend fun writeTextFile(filePath: String, content: String, charset: Charset = Charsets.UTF_8): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val f = File(filePath)
+                f.parentFile?.mkdirs()
+                f.writeText(content, charset)
+                appendLog(log("SAVE", "Saved ${f.name}", f.length()))
+            }
+        }
+
+    suspend fun importContentUri(resolver: ContentResolver, uri: Uri, targetDir: String): Result<File> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val displayName = resolveUriDisplayName(resolver, uri) ?: "imported_${System.currentTimeMillis()}"
+                val dir = File(targetDir).apply { mkdirs() }
+                val target = if (File(dir, displayName).exists()) uniqueSibling(dir, displayName) else File(dir, displayName)
+                var copied = 0L
+                resolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(target).use { output ->
+                        copied = input.copyTo(output)
+                    }
+                } ?: throw IllegalStateException("Unable to open selected file stream")
+                appendLog(log("IMPORT", "Imported ${target.name}", copied))
+                target
+            }
+        }
+
+    private fun resolveUriDisplayName(resolver: ContentResolver, uri: Uri): String? {
+        return runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    fun folderSize(file: File): Long {
+        if (!file.exists()) return 0L
+        if (file.isFile) return file.length()
+        return file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
+    fun getStorageStats(): List<StorageStats> {
+        val list = mutableListOf<StorageStats>()
+        runCatching {
+            val s = StatFs(rootDir.absolutePath)
+            val total = s.totalBytes
+            val free = s.availableBytes
+            list.add(StorageStats("Internal Workspace", rootDir.absolutePath, total, total - free, free))
+        }
+        externalAppDir?.let { ext ->
+            runCatching {
+                val s = StatFs(ext.absolutePath)
+                val total = s.totalBytes
+                val free = s.availableBytes
+                if (ext.absolutePath != rootDir.absolutePath) {
+                    list.add(StorageStats("App External Storage", ext.absolutePath, total, total - free, free))
+                }
+            }
+        }
+        return list
+    }
+
+    private fun File.toFileEntry(originalPathForTrash: String? = null): FileEntry {
+        val perms = buildString {
+            append(if (isDirectory) 'd' else '-')
+            append(if (canRead()) 'r' else '-')
+            append(if (canWrite()) 'w' else '-')
+            append(if (canExecute()) 'x' else '-')
+            append("r--r--")
+        }
+        return FileEntry(
+            name = name,
+            path = absolutePath,
+            isDirectory = isDirectory,
+            sizeBytes = if (isDirectory) 0L else length(),
+            lastModifiedMs = lastModified(),
+            permissions = perms,
+            childCount = if (isDirectory) (list()?.size ?: 0) else 0,
+            originalPathForTrash = originalPathForTrash
+        )
+    }
+
+    private fun java.io.InputStream.readBytesLimited(maxBytes: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (total < maxBytes) {
+            val read = read(buf, 0, minOf(buf.size, maxBytes - total))
+            if (read <= 0) break
+            out.write(buf, 0, read)
+            total += read
+        }
+        return out.toByteArray()
+    }
+
+    // --- Bookmarks Persistence ---
+    fun getBookmarks(): List<BookmarkEntry> {
+        val raw = prefs.getString("bookmarks_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                BookmarkEntry(obj.getString("id"), obj.getString("label"), obj.getString("path"))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveBookmarks(items: List<BookmarkEntry>) {
+        val arr = JSONArray()
+        items.forEach {
+            arr.put(JSONObject().apply {
+                put("id", it.id)
+                put("label", it.label)
+                put("path", it.path)
+            })
+        }
+        prefs.edit().putString("bookmarks_json", arr.toString()).apply()
+    }
+
+    // --- Recycle Bin Metadata Persistence ---
+    private fun getRecycleMetadata(): List<RecycleMetadata> {
+        val raw = prefs.getString("recycle_meta_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                RecycleMetadata(
+                    trashName = obj.getString("trashName"),
+                    originalPath = obj.getString("originalPath"),
+                    deletedAtMs = obj.getLong("deletedAtMs"),
+                    isDirectory = obj.getBoolean("isDirectory"),
+                    sizeBytes = obj.getLong("sizeBytes")
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveRecycleMetadata(items: List<RecycleMetadata>) {
+        val arr = JSONArray()
+        items.forEach {
+            arr.put(JSONObject().apply {
+                put("trashName", it.trashName)
+                put("originalPath", it.originalPath)
+                put("deletedAtMs", it.deletedAtMs)
+                put("isDirectory", it.isDirectory)
+                put("sizeBytes", it.sizeBytes)
+            })
+        }
+        prefs.edit().putString("recycle_meta_json", arr.toString()).apply()
+    }
+
+    // --- Operation Log Persistence ---
+    fun getLogs(): List<OperationLogEntry> {
+        val raw = prefs.getString("logs_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                OperationLogEntry(
+                    id = obj.getString("id"),
+                    timestampMs = obj.getLong("timestampMs"),
+                    action = obj.getString("action"),
+                    details = obj.getString("details"),
+                    bytesProcessed = obj.optLong("bytesProcessed", 0L),
+                    success = obj.optBoolean("success", true)
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun appendLog(entry: OperationLogEntry) {
+        val updated = (listOf(entry) + getLogs()).take(150)
+        val arr = JSONArray()
+        updated.forEach {
+            arr.put(JSONObject().apply {
+                put("id", it.id)
+                put("timestampMs", it.timestampMs)
+                put("action", it.action)
+                put("details", it.details)
+                put("bytesProcessed", it.bytesProcessed)
+                put("success", it.success)
+            })
+        }
+        prefs.edit().putString("logs_json", arr.toString()).apply()
+    }
+
+    fun clearLogs() {
+        prefs.edit().remove("logs_json").apply()
+    }
+
+    // --- Preferences ---
+    fun getBooleanPref(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
+    fun setBooleanPref(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
+    fun getStringPref(key: String, default: String): String = prefs.getString(key, default) ?: default
+    fun setStringPref(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
+    private fun log(action: String, details: String, bytes: Long = 0L, success: Boolean = true) =
+        OperationLogEntry(UUID.randomUUID().toString(), System.currentTimeMillis(), action, details, bytes, success)
+}

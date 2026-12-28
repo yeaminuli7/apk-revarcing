@@ -1,0 +1,44 @@
+name: NovaPane CI
+
+on:
+  push:
+    branches:
+      - arena/44b9edb3-apk-revarcing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          compile-sdk: "37"
+          build-tools: "36.0.0"
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x NovaPane/gradlew
+
+      - name: Build debug APK and run unit tests
+        working-directory: NovaPane
+        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaPane-debug-apk
+          path: NovaPane/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

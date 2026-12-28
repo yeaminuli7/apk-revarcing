@@ -1,0 +1,496 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.*
+import com.example.ui.components.*
+import com.example.ui.theme.NovaPaneTheme
+import com.example.ui.tools.*
+import com.example.ui.viewers.*
+import com.example.viewmodel.NovaViewModel
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: NovaViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            NovaPaneTheme(darkTheme = state.darkTheme) {
+                NovaPaneApp(
+                    viewModel = viewModel,
+                    onExitApp = { finish() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NovaPaneApp(
+    viewModel: NovaViewModel,
+    onExitApp: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val rootPath = viewModel.repository.rootDir.absolutePath
+    val extPath = viewModel.repository.externalAppDir?.absolutePath
+    val recycleBinPath = viewModel.repository.recycleBinDir.absolutePath
+
+    // Modal UI states
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var showFilterForSide by remember { mutableStateOf<PanelSide?>(null) }
+    var showSortForSide by remember { mutableStateOf<PanelSide?>(null) }
+    var showSearchForSide by remember { mutableStateOf<PanelSide?>(null) }
+    var renameTarget by remember { mutableStateOf<FileEntry?>(null) }
+    var showBatchRename by remember { mutableStateOf(false) }
+    var compressTargets by remember { mutableStateOf<List<FileEntry>?>(null) }
+    var propertiesTarget by remember { mutableStateOf<FileEntry?>(null) }
+    var contextMenuTarget by remember { mutableStateOf<Pair<PanelSide, FileEntry>?>(null) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importUri(uri)
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.snackbarEvents.collect { msg ->
+            snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+        }
+    }
+
+    BackHandler(
+        enabled = drawerState.isOpen ||
+            state.currentScreen != AppScreen.Explorer ||
+            state.activePanel.hasSelection ||
+            state.activePanel.isInsideArchive ||
+            state.activePanel.searchQuery != null ||
+            (state.activePanel.currentPath != rootPath && state.activePanel.currentPath != extPath)
+    ) {
+        if (drawerState.isOpen) {
+            scope.launch { drawerState.close() }
+        } else {
+            viewModel.navigateBack()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = state.currentScreen == AppScreen.Explorer,
+                drawerContent = {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        NavDrawerContent(
+                            rootPath = rootPath,
+                            extPath = extPath,
+                            recycleBinPath = recycleBinPath,
+                            bookmarks = state.bookmarks,
+                            storageStats = state.storageStats,
+                            darkTheme = state.darkTheme,
+                            onNavigatePlace = { path ->
+                                viewModel.switchRootScreen(AppScreen.Explorer)
+                                viewModel.navigatePanel(state.activeSide, path)
+                            },
+                            onRemoveBookmark = viewModel::removeBookmark,
+                            onOpenScreen = viewModel::openScreen,
+                            onToggleTheme = viewModel::toggleDarkTheme,
+                            onCloseDrawer = { scope.launch { drawerState.close() } }
+                        )
+                    }
+                }
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    when (val screen = state.currentScreen) {
+                is AppScreen.Explorer -> {
+                    DualPanelExplorerScreen(
+                        state = state,
+                        rootPath = rootPath,
+                        extPath = extPath,
+                        recycleBinPath = recycleBinPath,
+                        onOpenDrawer = { scope.launch { drawerState.open() } },
+                        onSelectPanel = viewModel::setActivePanel,
+                        onRefresh = viewModel::refreshBothPanels,
+                        onOpenSearch = { side -> showSearchForSide = side },
+                        onSelectAll = viewModel::selectAll,
+                        onClearSelection = viewModel::clearSelection,
+                        onOpenFilter = { side -> showFilterForSide = side },
+                        onOpenSort = { side -> showSortForSide = side },
+                        onToggleHidden = viewModel::toggleShowHidden,
+                        onToggleBookmark = viewModel::toggleBookmark,
+                        onSetAsHome = viewModel::setAsHome,
+                        onSwapPanels = viewModel::swapPanels,
+                        onOpenSettings = { viewModel.openScreen(AppScreen.Settings) },
+                        onExitApp = onExitApp,
+                        onOpenImport = { importLauncher.launch(arrayOf("*/*")) },
+                        onNavigateUp = { side -> viewModel.navigateUp(side) },
+                        onHistoryBack = viewModel::navigateHistoryBack,
+                        onHistoryForward = viewModel::navigateHistoryForward,
+                        onSyncOpposite = viewModel::syncOppositeToActive,
+                        onOpenCreateDialog = { showCreateDialog = true },
+                        onEntryClick = viewModel::onEntryClick,
+                        onEntryLongClick = { side, entry ->
+                            viewModel.setActivePanel(side)
+                            contextMenuTarget = side to entry
+                        },
+                        onToggleSelect = viewModel::toggleSelection,
+                        onUpdateSplitRatio = viewModel::updateSplitRatio,
+                        onCopyToOpposite = { viewModel.initiateCopyOrMoveToOpposite(isMove = false) },
+                        onMoveToOpposite = { viewModel.initiateCopyOrMoveToOpposite(isMove = true) },
+                        onRenameSingle = { entry -> renameTarget = entry },
+                        onBatchRename = { showBatchRename = true },
+                        onCompressSelected = {
+                            val sel = state.activePanel.selectedEntries
+                            if (sel.isNotEmpty()) compressTargets = sel
+                        },
+                        onCompareSelected = viewModel::compareSelectedOrPanels,
+                        onDeleteSelected = { viewModel.deleteSelected() },
+                        onRestoreSelected = { viewModel.restoreFromTrash(state.activePanel.selectedEntries) },
+                        onEmptyRecycleBin = viewModel::emptyRecycleBin,
+                        onExtractArchiveAll = viewModel::extractAllArchiveToOpposite,
+                        onInspectArchive = { path, name ->
+                            viewModel.openScreen(AppScreen.ArchiveInspector(path, name))
+                        }
+                    )
+                }
+
+                is AppScreen.AppManager -> {
+                    AppManagerScreen(
+                        showBack = true,
+                        onBack = { viewModel.navigateBack() },
+                        onExtractApk = viewModel::extractInstalledApp,
+                        onInspectInApkLab = { apkPath ->
+                            viewModel.openScreen(AppScreen.ApkLab(apkPath))
+                        },
+                        onBrowseApkEntries = { apkPath ->
+                            viewModel.switchRootScreen(AppScreen.Explorer)
+                            viewModel.openArchiveInPanel(state.activeSide, apkPath, "")
+                        }
+                    )
+                }
+
+                is AppScreen.ApkLab -> {
+                    ApkLabScreen(
+                        prefillPath = screen.prefillPath,
+                        workspaceDir = rootPath,
+                        activePanelDir = state.activePanel.currentPath,
+                        onBack = { viewModel.navigateBack() },
+                        onOpenInEditor = { path, name ->
+                            viewModel.openScreen(AppScreen.TextEditor(path, displayName = name))
+                        },
+                        onOpenAppManager = { viewModel.openScreen(AppScreen.AppManager) },
+                        onOpenSmaliRef = { viewModel.openScreen(AppScreen.SmaliRef) },
+                        onRecordLog = { act, det, bytes -> viewModel.recordLog(act, det, bytes) },
+                        onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                }
+
+                is AppScreen.ToolsHub -> {
+                    ToolsHubScreen(onOpenScreen = viewModel::openScreen)
+                }
+
+                is AppScreen.SmaliRef -> {
+                    SmaliRefScreen(onBack = { viewModel.navigateBack() })
+                }
+
+                is AppScreen.SvgVectorTool -> {
+                    SvgVectorToolScreen(
+                        onBack = { viewModel.navigateBack() },
+                        onSaveXml = viewModel::saveTextContentToActivePanel,
+                        onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                }
+
+                is AppScreen.PdfTool -> {
+                    PdfToolScreen(
+                        prefillPath = screen.prefillPath,
+                        workspaceDir = rootPath,
+                        activePanelDir = state.activePanel.currentPath,
+                        onBack = { viewModel.navigateBack() },
+                        onRecordLog = { act, det, bytes -> viewModel.recordLog(act, det, bytes) },
+                        onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                }
+
+                is AppScreen.TextEditor -> {
+                    TextEditorScreen(
+                        filePath = screen.filePath,
+                        archiveFilePath = screen.archiveFilePath,
+                        archiveEntryPath = screen.archiveEntryPath,
+                        displayName = screen.displayName,
+                        repository = viewModel.repository,
+                        onBack = { viewModel.navigateBack() },
+                        onOpenHex = {
+                            viewModel.openScreen(
+                                AppScreen.HexViewer(
+                                    screen.filePath,
+                                    screen.archiveFilePath,
+                                    screen.archiveEntryPath,
+                                    screen.displayName
+                                )
+                            )
+                        },
+                        onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                }
+
+                is AppScreen.HexViewer -> {
+                    HexViewerScreen(
+                        filePath = screen.filePath,
+                        archiveFilePath = screen.archiveFilePath,
+                        archiveEntryPath = screen.archiveEntryPath,
+                        displayName = screen.displayName,
+                        repository = viewModel.repository,
+                        onBack = { viewModel.navigateBack() },
+                        onOpenAsText = {
+                            viewModel.openScreen(
+                                AppScreen.TextEditor(
+                                    screen.filePath,
+                                    screen.archiveFilePath,
+                                    screen.archiveEntryPath,
+                                    screen.displayName
+                                )
+                            )
+                        }
+                    )
+                }
+
+                is AppScreen.SqliteViewer -> {
+                    SqliteViewerScreen(
+                        filePath = screen.filePath,
+                        displayName = screen.displayName,
+                        onBack = { viewModel.navigateBack() }
+                    )
+                }
+
+                is AppScreen.ImageViewer -> {
+                    ImageViewerScreen(
+                        filePath = screen.filePath,
+                        displayName = screen.displayName,
+                        onBack = { viewModel.navigateBack() }
+                    )
+                }
+
+                is AppScreen.ArchiveInspector -> {
+                    ArchiveInspectorScreen(
+                        filePath = screen.filePath,
+                        displayName = screen.displayName,
+                        onBack = { viewModel.navigateBack() },
+                        onExtractAll = viewModel::extractAllArchiveToOpposite,
+                        onBrowseEntries = { path ->
+                            viewModel.switchRootScreen(AppScreen.Explorer)
+                            viewModel.openArchiveInPanel(state.activeSide, path, "")
+                        }
+                    )
+                }
+
+                is AppScreen.DiffViewer -> {
+                    DiffViewerScreen(
+                        initialLeftPath = screen.leftPath,
+                        initialRightPath = screen.rightPath,
+                        repository = viewModel.repository,
+                        onBack = { viewModel.navigateBack() }
+                    )
+                }
+
+                is AppScreen.Toolbox -> {
+                    ToolboxScreen(
+                        initialTab = screen.initialTab,
+                        prefillFilePath = screen.prefillFilePath,
+                        onBack = { viewModel.navigateBack() },
+                        onSaveJsonToPanel = viewModel::saveTextContentToActivePanel,
+                        onOpenHttpTester = { viewModel.openScreen(AppScreen.HttpTester) },
+                        onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                }
+
+                is AppScreen.HttpTester -> {
+                    HttpTesterScreen(
+                        onBack = { viewModel.navigateBack() },
+                        onSaveResponse = viewModel::saveTextContentToActivePanel,
+                        onMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                    )
+                }
+
+                is AppScreen.FolderCompare -> {
+                    FolderCompareScreen(
+                        leftPath = state.leftPanel.currentPath,
+                        rightPath = state.rightPanel.currentPath,
+                        onBack = { viewModel.navigateBack() },
+                        onOpenDiff = { l, r -> viewModel.openScreen(AppScreen.DiffViewer(l, r)) }
+                    )
+                }
+
+                is AppScreen.TaskLog -> {
+                    TaskLogScreen(
+                        logs = state.logs,
+                        onBack = { viewModel.navigateBack() },
+                        onClear = viewModel::clearLogs
+                    )
+                }
+
+                is AppScreen.DeviceInfo -> {
+                    DeviceInfoScreen(
+                        storageStats = state.storageStats,
+                        onBack = { viewModel.navigateBack() }
+                    )
+                }
+
+                is AppScreen.Settings -> {
+                    SettingsScreen(
+                        darkTheme = state.darkTheme,
+                        showHidden = state.showHidden,
+                        showPermissions = state.showPermissions,
+                        compactDensity = state.compactDensity,
+                        splitMode = state.splitMode,
+                        onToggleDark = viewModel::toggleDarkTheme,
+                        onToggleHidden = viewModel::toggleShowHidden,
+                        onTogglePermissions = viewModel::toggleShowPermissions,
+                        onToggleCompact = viewModel::toggleCompactDensity,
+                        onSelectSplitMode = viewModel::setSplitMode,
+                        onBack = { viewModel.navigateBack() }
+                    )
+                }
+                    }
+                }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 64.dp, start = 16.dp, end = 16.dp)
+        )
+    }
+
+    // --- Dialogs & Bottom Sheets ---
+    if (showCreateDialog) {
+        CreateEntryDialog(
+            onDismiss = { showCreateDialog = false },
+            onCreateFolder = viewModel::createFolder,
+            onCreateFile = viewModel::createFile
+        )
+    }
+
+    showFilterForSide?.let { side ->
+        val p = if (side == PanelSide.LEFT) state.leftPanel else state.rightPanel
+        FilterOptionsDialog(
+            currentFilter = p.filter,
+            onDismiss = { showFilterForSide = null },
+            onApply = { f -> viewModel.setFilter(side, f) }
+        )
+    }
+
+    showSortForSide?.let { side ->
+        val p = if (side == PanelSide.LEFT) state.leftPanel else state.rightPanel
+        SortOptionsDialog(
+            currentField = p.sortField,
+            currentOrder = p.sortOrder,
+            onDismiss = { showSortForSide = null },
+            onApply = { f, o -> viewModel.setSort(side, f, o) }
+        )
+    }
+
+    showSearchForSide?.let { side ->
+        SearchDialog(
+            onDismiss = { showSearchForSide = null },
+            onSearch = { q, c, r, cs -> viewModel.runSearch(side, q, c, r, cs) }
+        )
+    }
+
+    renameTarget?.let { entry ->
+        RenameDialog(
+            currentName = entry.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { newName -> viewModel.renameEntry(entry.path, newName) }
+        )
+    }
+
+    if (showBatchRename) {
+        val entries = state.activePanel.selectedEntries
+        if (entries.isNotEmpty()) {
+            BatchRenameDialog(
+                entries = entries,
+                onDismiss = { showBatchRename = false },
+                onApply = viewModel::executeBatchRename
+            )
+        } else {
+            showBatchRename = false
+        }
+    }
+
+    compressTargets?.let { targets ->
+        val defaultName = if (targets.size == 1) "${targets.first().name.substringBeforeLast('.')}.zip" else "archive.zip"
+        CompressDialog(
+            defaultName = defaultName,
+            sourceCount = targets.size,
+            onDismiss = { compressTargets = null },
+            onConfirm = { name, level -> viewModel.compressSelected(name, level, targets) }
+        )
+    }
+
+    propertiesTarget?.let { entry ->
+        FilePropertiesDialog(entry = entry, onDismiss = { propertiesTarget = null })
+    }
+
+    state.pendingConflict?.let { conflict ->
+        ConflictDialog(conflict = conflict, onResolve = viewModel::resolveConflict)
+    }
+
+    contextMenuTarget?.let { (side, entry) ->
+        val oppositeLabel = if (side == PanelSide.LEFT) "Right" else "Left"
+        val isTrash = (if (side == PanelSide.LEFT) state.leftPanel else state.rightPanel).currentPath == recycleBinPath
+        EntryContextMenuSheet(
+            entry = entry,
+            oppositeLabel = oppositeLabel,
+            isInRecycleBin = isTrash,
+            onDismiss = { contextMenuTarget = null },
+            onOpenAsText = {
+                viewModel.openScreen(AppScreen.TextEditor(entry.path, entry.archiveFilePath, entry.archiveEntryPath, entry.name))
+            },
+            onOpenAsHex = {
+                viewModel.openScreen(AppScreen.HexViewer(entry.path, entry.archiveFilePath, entry.archiveEntryPath, entry.name))
+            },
+            onOpenAsSqlite = { viewModel.openScreen(AppScreen.SqliteViewer(entry.path, entry.name)) },
+            onInspectArchive = { viewModel.openScreen(AppScreen.ArchiveInspector(entry.path, entry.name)) },
+            onOpenApkLab = { viewModel.openScreen(AppScreen.ApkLab(entry.path)) },
+            onExtractArchive = {
+                if (entry.isArchiveEntry) viewModel.initiateCopyOrMoveToOpposite(false, listOf(entry))
+                else viewModel.extractAllArchiveToOpposite(entry.path)
+            },
+            onCopyToOpposite = { viewModel.initiateCopyOrMoveToOpposite(false, listOf(entry)) },
+            onMoveToOpposite = { viewModel.initiateCopyOrMoveToOpposite(true, listOf(entry)) },
+            onRename = { renameTarget = entry },
+            onCompress = { compressTargets = listOf(entry) },
+            onHashCheck = { viewModel.openScreen(AppScreen.Toolbox(ToolboxTab.HASH_FILE, entry.path)) },
+            onProperties = { propertiesTarget = entry },
+            onDelete = { viewModel.deleteSelected(explicitEntries = listOf(entry)) },
+            onRestore = { viewModel.restoreFromTrash(listOf(entry)) }
+        )
+    }
+}
