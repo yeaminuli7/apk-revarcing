@@ -117,6 +117,10 @@ jobs:
             if [ "$RESULT" -eq 0 ]; then
               adb shell mkdir -p "$STORAGE_TEST_DIR" || RESULT=1
               adb shell sh -c 'echo storage-ok > /sdcard/NovaPaneSmoke/note.txt' || RESULT=1
+              adb shell mkdir -p /sdcard/Download /sdcard/Documents /sdcard/Pictures || RESULT=1
+              adb shell sh -c 'echo public-ok > /sdcard/Download/novapane-smoke.txt' || RESULT=1
+              adb shell sh -c 'echo public-ok > /sdcard/Documents/novapane-smoke.txt' || RESULT=1
+              adb shell sh -c 'echo public-ok > /sdcard/Pictures/novapane-smoke.txt' || RESULT=1
               # Android's documented testing command for all-files access.
               adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || RESULT=1
               adb shell appops get --uid "$PKG" MANAGE_EXTERNAL_STORAGE || true
@@ -192,6 +196,13 @@ jobs:
           time.sleep(2)
           require(dump(), text="note.txt", label="shared test file")
           print("STORAGE_BROWSE_OK: Device Storage -> NovaPaneSmoke -> note.txt")
+          for folder in ("Download", "Documents", "Pictures"):
+              tap(require(dump(), description="Open navigation drawer", label="drawer button"))
+              time.sleep(1.5)
+              tap(require(dump(), text=folder, label=f"{folder} storage row"))
+              time.sleep(2)
+              require(dump(), text="novapane-smoke.txt", label=f"{folder} shared test file")
+              print(f"STORAGE_PUBLIC_BROWSE_OK: {folder} -> novapane-smoke.txt")
           PY
                 then
                   RESULT=1
@@ -209,6 +220,7 @@ jobs:
           if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_BROWSE_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
+          if ! grep -q 'STORAGE_PUBLIC_BROWSE_OK: Pictures' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'STORAGE_OPERATIONS_OK' ci-logs/novapane-smoke.log; then RESULT=1; fi
           exit "$RESULT"
 
