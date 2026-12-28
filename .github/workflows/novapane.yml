@@ -36,7 +36,7 @@ jobs:
           {
             yes | "$SM" --licenses > /dev/null 2>&1 || true
             "$SM" "platform-tools"
-            "$SM" "platforms;android-37"
+            "$SM" "platforms;android-36"
             "$SM" "build-tools;36.0.0"
           } 2>&1 | tee ci-logs/novapane-setup.log
 
