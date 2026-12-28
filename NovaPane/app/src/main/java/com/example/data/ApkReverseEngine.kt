@@ -158,8 +158,8 @@ object ApkReverseEngine {
                 val src = File(app.apkPath)
                 if (!src.exists() || !src.canRead()) throw IllegalStateException("APK source not readable")
                 destDir.mkdirs()
-                val safeName = "${app.label.replace("[^a-zA-Z0-9._-]".toRegex(), "_")}_${app.versionName}.apk"
-                val dst = File(destDir, safeName)
+                val safePackage = app.packageName.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+                val dst = File(destDir, "${safePackage}_${app.versionCode}.apk")
                 FileInputStream(src).use { input ->
                     FileOutputStream(dst).use { output -> input.copyTo(output) }
                 }

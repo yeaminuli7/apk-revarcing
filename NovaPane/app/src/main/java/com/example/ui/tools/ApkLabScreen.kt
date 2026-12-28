@@ -35,9 +35,6 @@ private enum class ApkLabTool(val label: String, val icon: ImageVector) {
     AXML("AXML", Icons.Rounded.Code),
     DEX("DEX", Icons.Rounded.Memory),
     ARSC("ARSC", Icons.Rounded.Translate),
-    SIGNATURE("Sign Info", Icons.Rounded.VerifiedUser),
-    ZIPALIGN("Zipalign", Icons.Rounded.AlignHorizontalLeft),
-    SIGNER("Sign APK", Icons.Rounded.Key),
     REPAIR("ZIP Test", Icons.Rounded.Healing)
 }
 
@@ -60,7 +57,7 @@ fun ApkLabScreen(
 
     val selfApkPath = remember { context.applicationInfo.sourceDir }
     var targetPath by remember { mutableStateOf(prefillPath?.takeIf { File(it).exists() } ?: selfApkPath) }
-    var activeTool by remember { mutableStateOf(if (prefillPath != null) ApkLabTool.SIGNATURE else ApkLabTool.HUB) }
+    var activeTool by remember { mutableStateOf(ApkLabTool.HUB) }
 
     // Available APKs/ZIPs in workspace for quick picking
     var workspaceArchives by remember { mutableStateOf<List<File>>(emptyList()) }
@@ -83,8 +80,6 @@ fun ApkLabScreen(
     var dexShowClasses by remember { mutableStateOf(false) }
     var arscStrings by remember { mutableStateOf<List<String>>(emptyList()) }
     var arscFilter by remember { mutableStateOf("") }
-    var sigReport by remember { mutableStateOf<ApkSignatureReport?>(null) }
-    var alignReport by remember { mutableStateOf<ZipAlignReport?>(null) }
     var repairReport by remember { mutableStateOf<ZipTestReport?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -112,16 +107,6 @@ fun ApkLabScreen(
                 ApkLabTool.ARSC -> {
                     ApkReverseEngine.extractArscStrings(targetPath)
                         .onSuccess { arscStrings = it }
-                        .onFailure { errorMsg = it.message }
-                }
-                ApkLabTool.SIGNATURE -> {
-                    ApkReverseEngine.inspectApkSignature(targetPath)
-                        .onSuccess { sigReport = it }
-                        .onFailure { errorMsg = it.message }
-                }
-                ApkLabTool.ZIPALIGN -> {
-                    ApkReverseEngine.checkZipAlign(targetPath)
-                        .onSuccess { alignReport = it }
                         .onFailure { errorMsg = it.message }
                 }
                 ApkLabTool.REPAIR -> {
@@ -222,7 +207,6 @@ fun ApkLabScreen(
 
             when (activeTool) {
                 ApkLabTool.HUB -> {
-                    val primaryTint = MaterialTheme.colorScheme.primary
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -258,9 +242,8 @@ fun ApkLabScreen(
                             Triple("AXML Decoder", "Decode binary AndroidManifest.xml", Triple(Icons.Rounded.Code, nova.codeTint, ApkLabTool.AXML)),
                             Triple("DEX Inspector", "Header, classes & string pool", Triple(Icons.Rounded.Memory, nova.warning, ApkLabTool.DEX)),
                             Triple("ARSC Strings", "Read resources.arsc string table", Triple(Icons.Rounded.Translate, nova.archiveTint, ApkLabTool.ARSC)),
-                            Triple("Signature Check", "V1/V2/V3 & X.509 fingerprints", Triple(Icons.Rounded.VerifiedUser, nova.apkTint, ApkLabTool.SIGNATURE)),
-                            Triple("Zipalign (4B)", "Verify & 4-byte align APK/ZIP", Triple(Icons.Rounded.AlignHorizontalLeft, primaryTint, ApkLabTool.ZIPALIGN)),
-                            Triple("Sign APK (V1)", "Generate RSA-2048 & sign archive", Triple(Icons.Rounded.Key, nova.dbTint, ApkLabTool.SIGNER)),
+                            // Reliable signature verification and zipalign require platform
+                            // apksigner/zipalign tools, so the incomplete implementations stay hidden.
                             Triple("ZIP Test / Fix", "CRC32 check & rebuild archive", Triple(Icons.Rounded.Healing, nova.mediaTint, ApkLabTool.REPAIR))
                         )
                         items(cards.chunked(2)) { pair ->
@@ -391,144 +374,6 @@ fun ApkLabScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-                ApkLabTool.SIGNATURE -> {
-                    val s = sigReport
-                    if (s != null) {
-                        LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            item {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SigSchemePill("V1 JAR", s.hasV1, Modifier.weight(1f))
-                                    SigSchemePill("V2 APK", s.hasV2, Modifier.weight(1f))
-                                    SigSchemePill("V3 APK", s.hasV3, Modifier.weight(1f))
-                                }
-                            }
-                            item {
-                                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("Certificate Details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                                        LabKV("Subject", s.certSubject ?: "Not found / V2-only")
-                                        LabKV("Issuer", s.certIssuer ?: "--")
-                                        LabKV("Serial", s.certSerial ?: "--")
-                                        LabKV("Algorithm", s.algorithm ?: "--")
-                                        LabKV("Valid From", s.validFrom ?: "--")
-                                        LabKV("Valid Until", s.validUntil ?: "--")
-                                    }
-                                }
-                            }
-                            if (s.sha256Fingerprint != null) {
-                                item {
-                                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text("Fingerprints", style = MaterialTheme.typography.titleSmall, color = nova.warning)
-                                            LabKV("MD5", s.md5Fingerprint ?: "--")
-                                            LabKV("SHA-1", s.sha1Fingerprint ?: "--")
-                                            LabKV("SHA-256", s.sha256Fingerprint ?: "--")
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("META-INF Files (${s.signatureFiles.size})", style = MaterialTheme.typography.titleSmall, color = nova.apkTint)
-                                        if (s.signatureFiles.isEmpty()) Text("No META-INF signature entries", fontSize = 11.sp, color = nova.mutedText)
-                                        else s.signatureFiles.forEach { Text(it, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ApkLabTool.ZIPALIGN -> {
-                    val a = alignReport
-                    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (a != null) {
-                            Surface(
-                                color = if (a.isFullyAligned) nova.successContainer else nova.warningContainer,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Text(
-                                        if (a.isFullyAligned) "FULLY 4-BYTE ALIGNED" else "${a.unalignedEntries.size} UNALIGNED ENTRIES",
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (a.isFullyAligned) nova.success else nova.warning
-                                    )
-                                    Text(
-                                        "Aligned ${a.alignedCount}/${a.totalUncompressed} uncompressed stored entries",
-                                        fontFamily = JetBrainsMonoFamily,
-                                        fontSize = 10.5.sp
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = {
-                                    loading = true
-                                    scope.launch {
-                                        val out = File(activePanelDir, "${File(targetPath).nameWithoutExtension}_aligned.${File(targetPath).extension}")
-                                        ApkReverseEngine.performZipAlign(targetPath, out.absolutePath)
-                                            .onSuccess {
-                                                onRecordLog("ZIPALIGN", "Aligned → ${it.name}", it.length())
-                                                onMessage("Saved ${it.name}")
-                                                targetPath = it.absolutePath
-                                                runTool(ApkLabTool.ZIPALIGN)
-                                            }
-                                            .onFailure { errorMsg = it.message }
-                                        loading = false
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Run 4-Byte Zipalign & Save to Active Panel") }
-
-                            if (a.unalignedEntries.isNotEmpty()) {
-                                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    items(a.unalignedEntries) { e ->
-                                        Text(e, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp, color = nova.warning)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ApkLabTool.SIGNER -> {
-                    var alias by remember { mutableStateOf("NovaPane Release Key") }
-                    var outName by remember { mutableStateOf("${File(targetPath).nameWithoutExtension}_signed.${File(targetPath).extension}") }
-                    Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("V1 JAR/APK Signer (RSA-2048 + SHA-256)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                                Text(
-                                    "Rebuilds META-INF/MANIFEST.MF, NOVAKEY.SF, and RSA signature inside a clean signed copy saved to your active panel.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = nova.mutedText
-                                )
-                            }
-                        }
-                        OutlinedTextField(alias, { alias = it }, label = { Text("Signer Alias") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(outName, { outName = it }, label = { Text("Output file name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Button(
-                            onClick = {
-                                loading = true
-                                scope.launch {
-                                    val out = File(activePanelDir, outName.trim())
-                                    ApkReverseEngine.signArchiveV1(targetPath, out.absolutePath, alias.trim())
-                                        .onSuccess { f ->
-                                            onRecordLog("SIGN_APK", "Signed → ${f.name}", f.length())
-                                            onMessage("Signed ${f.name}!")
-                                            targetPath = f.absolutePath
-                                            runTool(ApkLabTool.SIGNATURE)
-                                        }
-                                        .onFailure { errorMsg = it.message }
-                                    loading = false
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Sign Archive Now") }
                     }
                 }
 

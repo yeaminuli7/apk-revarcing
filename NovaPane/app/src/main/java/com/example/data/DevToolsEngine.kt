@@ -91,8 +91,14 @@ object DevToolsEngine {
         text.toByteArray(Charsets.UTF_8).joinToString(" ") { "%02X".format(it) }
 
     fun hexToText(hex: String): String {
-        val clean = hex.replace("\\s+".toRegex(), "").replace("0x", "", ignoreCase = true)
+        val clean = hex.trim()
+            .replace("\\s+".toRegex(), "")
+            .removePrefix("0x")
+            .removePrefix("0X")
         require(clean.length % 2 == 0) { "Hex length must be even" }
+        require(clean.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            "Hex input contains non-hexadecimal characters"
+        }
         val bytes = ByteArray(clean.length / 2) { i ->
             clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
         }

@@ -179,7 +179,7 @@ fun AppManagerScreen(
                 AppSheetItem(Icons.Rounded.Download, "Extract APK to Active Panel", nova.apkTint) {
                     selectedApp = null; onExtractApk(app)
                 }
-                AppSheetItem(Icons.Rounded.Science, "Open in APK Function Lab (DEX/AXML/Sign)", nova.warning) {
+                AppSheetItem(Icons.Rounded.Science, "Open in APK Function Lab (DEX/AXML/ARSC)", nova.warning) {
                     selectedApp = null; onInspectInApkLab(app.apkPath)
                 }
                 AppSheetItem(Icons.Rounded.FolderOpen, "Browse APK Entries in Dual Panel", MaterialTheme.colorScheme.primary) {

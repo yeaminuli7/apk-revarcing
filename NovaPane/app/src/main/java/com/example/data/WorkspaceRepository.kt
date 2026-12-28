@@ -24,6 +24,23 @@ import java.util.zip.ZipOutputStream
 
 class WorkspaceRepository(private val context: Context) {
 
+    companion object {
+        /** Returns a single safe file name, rejecting paths and traversal sequences. */
+        fun requireSafeFileName(name: String): String {
+            val value = name.trim()
+            require(value.isNotEmpty()) { "File name cannot be empty" }
+            require(value != "." && value != "..") { "Invalid file name" }
+            require(!value.contains('/') && !value.contains('\\')) {
+                "Use a file name, not a path"
+            }
+            require(!value.contains('\u0000')) { "File name contains an invalid character" }
+            return value
+        }
+
+        fun childFile(parent: File, name: String): File =
+            File(parent, requireSafeFileName(name))
+    }
+
     val rootDir: File = File(context.filesDir, "workspace").apply { mkdirs() }
     val recycleBinDir: File = File(rootDir, ".recycle_bin").apply { mkdirs() }
     val externalAppDir: File? = context.getExternalFilesDir(null)?.apply { mkdirs() }
@@ -395,7 +412,7 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun createFolder(parentPath: String, name: String): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val target = File(parentPath, name.trim())
+            val target = childFile(File(parentPath), name)
             if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
             if (!target.mkdirs()) throw IllegalStateException("Could not create folder")
             appendLog(log("MKDIR", "Created folder ${target.name}"))
@@ -405,9 +422,8 @@ class WorkspaceRepository(private val context: Context) {
 
     suspend fun createFile(parentPath: String, name: String, content: String = ""): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val target = File(parentPath, name.trim())
+            val target = childFile(File(parentPath), name)
             if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
-            target.parentFile?.mkdirs()
             target.writeText(content)
             appendLog(log("CREATE", "Created file ${target.name}", target.length()))
             target
@@ -417,7 +433,8 @@ class WorkspaceRepository(private val context: Context) {
     suspend fun rename(path: String, newName: String): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val src = File(path)
-            val dst = File(src.parentFile, newName.trim())
+            val parent = src.parentFile ?: throw IllegalStateException("Source has no parent folder")
+            val dst = childFile(parent, newName)
             if (!src.exists()) throw IllegalStateException("Source missing")
             if (dst.exists()) throw IllegalStateException("Target already exists: ${dst.name}")
             if (!src.renameTo(dst)) throw IllegalStateException("Rename failed")
@@ -719,7 +736,9 @@ class WorkspaceRepository(private val context: Context) {
     suspend fun importContentUri(resolver: ContentResolver, uri: Uri, targetDir: String): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val displayName = resolveUriDisplayName(resolver, uri) ?: "imported_${System.currentTimeMillis()}"
+                val displayName = requireSafeFileName(
+                    resolveUriDisplayName(resolver, uri) ?: "imported_${System.currentTimeMillis()}"
+                )
                 val dir = File(targetDir).apply { mkdirs() }
                 val target = if (File(dir, displayName).exists()) uniqueSibling(dir, displayName) else File(dir, displayName)
                 var copied = 0L

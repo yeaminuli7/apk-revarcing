@@ -533,7 +533,7 @@ fun EntryContextMenuSheet(
                         SheetMenuItem(Icons.Rounded.Storage, "Open SQLite Browser", nova.dbTint) { onDismiss(); onOpenAsSqlite() }
                     }
                     if (entry.isBrowsableArchive || entry.extension == "dex") {
-                        SheetMenuItem(Icons.Rounded.Science, "Open in APK Lab (AXML / DEX / Sign / Align)", nova.warning) { onDismiss(); onOpenApkLab() }
+                        SheetMenuItem(Icons.Rounded.Science, "Open in APK Lab (AXML / DEX / ARSC / ZIP Test)", nova.warning) { onDismiss(); onOpenApkLab() }
                     }
                     if (entry.isBrowsableArchive) {
                         SheetMenuItem(Icons.Rounded.Android, "Inspect APK / Archive Details", nova.apkTint) { onDismiss(); onInspectArchive() }

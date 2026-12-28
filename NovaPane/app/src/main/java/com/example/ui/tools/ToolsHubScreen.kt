@@ -40,7 +40,7 @@ fun ToolsHubScreen(
 
     val sections = listOf(
         "APK & REVERSE ENGINEERING" to listOf(
-            ToolTile("APK Function Lab", "AXML · DEX · ARSC · Sign", Icons.Rounded.Science, nova.apkTint) { onOpenScreen(AppScreen.ApkLab()) },
+            ToolTile("APK Function Lab", "AXML · DEX · ARSC · ZIP Test", Icons.Rounded.Science, nova.apkTint) { onOpenScreen(AppScreen.ApkLab()) },
             ToolTile("App Extractor", "Export installed app APKs", Icons.Rounded.Android, nova.success) { onOpenScreen(AppScreen.AppManager) },
             ToolTile("Smali Reference", "Dalvik opcode lookup", Icons.Rounded.MenuBook, nova.warning) { onOpenScreen(AppScreen.SmaliRef) },
             ToolTile("Folder Compare", "Left ⇄ Right directory diff", Icons.Rounded.Difference, nova.archiveTint) { onOpenScreen(AppScreen.FolderCompare) }

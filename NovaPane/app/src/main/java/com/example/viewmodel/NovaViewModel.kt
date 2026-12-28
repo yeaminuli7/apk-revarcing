@@ -547,7 +547,13 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         val active = _uiState.value.activePanel
         val targets = explicitEntries ?: active.selectedEntries
         if (targets.isEmpty() || active.isInsideArchive) return
-        val safeName = if (zipName.endsWith(".zip", ignoreCase = true)) zipName else "$zipName.zip"
+        val safeName = runCatching {
+            val withExtension = if (zipName.endsWith(".zip", ignoreCase = true)) zipName else "$zipName.zip"
+            WorkspaceRepository.requireSafeFileName(withExtension)
+        }.getOrElse {
+            toast(it.message ?: "Invalid ZIP file name")
+            return
+        }
         val outPath = File(active.currentPath, safeName).absolutePath
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
@@ -601,11 +607,16 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveTextContentToActivePanel(fileName: String, content: String) {
         val dir = _uiState.value.activePanel.currentPath
-        val path = File(dir, fileName).absolutePath
+        val safeName = runCatching { WorkspaceRepository.requireSafeFileName(fileName) }
+            .getOrElse {
+                toast(it.message ?: "Invalid file name")
+                return
+            }
+        val path = File(dir, safeName).absolutePath
         viewModelScope.launch {
             repository.writeTextFile(path, content)
                 .onSuccess {
-                    toast("Saved $fileName")
+                    toast("Saved $safeName")
                     refreshBothPanels()
                 }
                 .onFailure { toast(it.message ?: "Save failed") }
