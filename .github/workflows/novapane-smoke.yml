@@ -99,6 +99,7 @@ jobs:
             echo "=== emulator output ==="
             cat ci-logs/emulator.log
           fi
+          set +x
           if grep -q 'FATAL EXCEPTION' ci-logs/novapane-smoke.log; then RESULT=1; fi
           if ! grep -q 'Status: ok' ci-logs/novapane-smoke.log; then RESULT=1; fi
           exit "$RESULT"
