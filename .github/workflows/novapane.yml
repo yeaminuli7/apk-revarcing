@@ -51,13 +51,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ../ci-logs
-          ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2 2>&1 | tee ../ci-logs/novapane-build.log
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2 2>&1 | tee ../ci-logs/novapane-build.log
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NovaPane-debug-apk
-          path: NovaPane/app/build/outputs/apk/debug/*.apk
+          path: NovaPane/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -66,7 +66,7 @@ jobs:
         run: |
           set -e
           mkdir -p artifacts ci-logs
-          apk=$(find NovaPane/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f 2>/dev/null | head -1 || true)
+          apk=$(find NovaPane/app/build/outputs/apk/debug -maxdepth 1 -name 'app-debug.apk' -type f 2>/dev/null | head -1 || true)
           if [ -n "$apk" ]; then
             cp "$apk" artifacts/NovaPane-1.0-debug.apk
             (cd artifacts && sha256sum NovaPane-1.0-debug.apk > NovaPane-1.0-debug.apk.sha256)

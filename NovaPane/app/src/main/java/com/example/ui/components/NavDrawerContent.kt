@@ -144,7 +144,7 @@ fun NavDrawerContent(
                         onNavigatePlace(File(rootPath, "Projects").absolutePath)
                         onCloseDrawer()
                     }
-                    DrawerSimpleRow(Icons.Rounded.Folder, "Download", nova.folderTint) {
+                    DrawerSimpleRow(Icons.Rounded.Folder, "Workspace Download", nova.folderTint) {
                         onNavigatePlace(File(rootPath, "Download").absolutePath)
                         onCloseDrawer()
                     }

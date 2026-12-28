@@ -524,7 +524,12 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
 
         val paths = selected.map { it.path }
         viewModelScope.launch {
-            val collisions = repository.findCollisions(paths, opposite.currentPath)
+            val collisions = try {
+                repository.findCollisions(paths, opposite.currentPath)
+            } catch (error: Exception) {
+                toast(error.message ?: "Cannot access the selected folders")
+                return@launch
+            }
             if (collisions.isNotEmpty()) {
                 _uiState.update {
                     it.copy(pendingConflict = PendingConflict(paths, opposite.currentPath, isMove, collisions))
@@ -768,6 +773,10 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun extractInstalledApp(app: InstalledAppInfo) {
         val targetDir = File(_uiState.value.activePanel.currentPath)
+        if (!repository.canAccessPath(targetDir.absolutePath)) {
+            toast("Allow device storage access before extracting to this folder")
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
             ApkReverseEngine.extractInstalledApk(app, targetDir)

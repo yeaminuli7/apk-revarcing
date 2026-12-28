@@ -58,16 +58,17 @@ class WorkspaceRepository(private val context: Context) {
             Environment.getExternalStorageDirectory()
         } else null
     }
-    val publicStorageDirectories: List<File> = deviceStorageDir?.let { root ->
-        listOf(
-            File(root, Environment.DIRECTORY_DOWNLOADS),
-            File(root, Environment.DIRECTORY_DOCUMENTS),
-            File(root, Environment.DIRECTORY_PICTURES),
-            File(root, Environment.DIRECTORY_MUSIC),
-            File(root, Environment.DIRECTORY_MOVIES),
-            File(root, Environment.DIRECTORY_DCIM)
-        ).filter { it.exists() }
-    }.orEmpty()
+    val publicStorageDirectories: List<File>
+        get() = deviceStorageDir?.let { root ->
+            listOf(
+                File(root, Environment.DIRECTORY_DOWNLOADS),
+                File(root, Environment.DIRECTORY_DOCUMENTS),
+                File(root, Environment.DIRECTORY_PICTURES),
+                File(root, Environment.DIRECTORY_MUSIC),
+                File(root, Environment.DIRECTORY_MOVIES),
+                File(root, Environment.DIRECTORY_DCIM)
+            )
+        }.orEmpty()
 
     private val prefs = context.getSharedPreferences("novapane_prefs", Context.MODE_PRIVATE)
 
@@ -291,7 +292,9 @@ class WorkspaceRepository(private val context: Context) {
                 getRecycleMetadata().associateBy { it.trashName }
             } else emptyMap()
 
-            val children = dir.listFiles()?.toList().orEmpty()
+            val children = dir.listFiles()?.toList()
+                ?: throw IllegalStateException("Cannot read folder: $dirPath")
+            children
                 .filter { file ->
                     if (file.name == ".novapane_initialized") return@filter false
                     showHidden || !file.name.startsWith(".") || file.absolutePath == recycleBinDir.absolutePath
@@ -387,8 +390,11 @@ class WorkspaceRepository(private val context: Context) {
         caseSensitive: Boolean
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
         runCatching {
+            ensureStorageAccess(rootPath)
             val start = File(rootPath)
-            if (!start.exists()) return@runCatching emptyList()
+            if (!start.exists() || !start.isDirectory) {
+                throw IllegalStateException("Directory not accessible: $rootPath")
+            }
             val results = mutableListOf<FileEntry>()
             val regex = if (useRegex) {
                 val opts = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
@@ -462,7 +468,14 @@ class WorkspaceRepository(private val context: Context) {
     suspend fun rename(path: String, newName: String): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             ensureStorageAccess(path)
-            val src = File(path)
+            val src = File(path).canonicalFile
+            val protectedRoots = listOfNotNull(
+                rootDir.canonicalFile,
+                recycleBinDir.canonicalFile,
+                externalAppDir?.canonicalFile,
+                deviceStorageDir?.canonicalFile
+            )
+            require(src !in protectedRoots) { "The storage root cannot be renamed" }
             val parent = src.parentFile ?: throw IllegalStateException("Source has no parent folder")
             val dst = childFile(parent, newName)
             if (!src.exists()) throw IllegalStateException("Source missing")
@@ -474,6 +487,8 @@ class WorkspaceRepository(private val context: Context) {
     }
 
     suspend fun findCollisions(sourcePaths: List<String>, targetDir: String): List<String> = withContext(Dispatchers.IO) {
+        ensureStorageAccess(targetDir)
+        sourcePaths.forEach(::ensureStorageAccess)
         val target = File(targetDir).canonicalFile
         sourcePaths.mapNotNull { sp ->
             val src = File(sp).canonicalFile
@@ -491,6 +506,15 @@ class WorkspaceRepository(private val context: Context) {
         runCatching {
             ensureStorageAccess(targetDir)
             sourcePaths.forEach(::ensureStorageAccess)
+            val protectedSources = listOfNotNull(
+                rootDir.canonicalFile,
+                recycleBinDir.canonicalFile,
+                externalAppDir?.canonicalFile,
+                deviceStorageDir?.canonicalFile
+            )
+            require(sourcePaths.map { File(it).canonicalFile }.none { it in protectedSources }) {
+                "A storage root cannot be moved"
+            }
             val target = File(targetDir)
             val summary = FileTransfer.execute(sourcePaths, target, isMove, conflictAction)
             val op = if (isMove) "MOVE" else "COPY"
@@ -527,11 +551,15 @@ class WorkspaceRepository(private val context: Context) {
             }
             val files = paths.map { File(it).canonicalFile }.distinct()
             require(files.isNotEmpty()) { "Select at least one item" }
+            val protectedRoots = listOfNotNull(
+                rootDir.canonicalFile,
+                recycleBinDir.canonicalFile,
+                externalAppDir?.canonicalFile,
+                deviceStorageDir?.canonicalFile
+            )
             files.forEach { file ->
                 require(file.exists()) { "Item missing: ${file.name}" }
-                require(file != rootDir.canonicalFile && file != recycleBinDir.canonicalFile) {
-                    "The workspace root cannot be deleted"
-                }
+                require(file !in protectedRoots) { "A storage root cannot be deleted" }
             }
             val metaList = getRecycleMetadata().toMutableList()
             var count = 0
@@ -888,7 +916,7 @@ class WorkspaceRepository(private val context: Context) {
         add("App Workspace", rootDir)
         externalAppDir?.let { add("App External Storage", it) }
         deviceStorageDir?.let { add("Device Storage", it) }
-        publicStorageDirectories.forEach { add(it.name, it) }
+        publicStorageDirectories.filter { it.exists() }.forEach { add(it.name, it) }
         return list
     }
 
