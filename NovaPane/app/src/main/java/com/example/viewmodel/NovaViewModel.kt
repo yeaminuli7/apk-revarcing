@@ -1025,7 +1025,10 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     fun openBookmark(bookmark: BookmarkEntry) {
         if (bookmark.path.startsWith("content://")) {
             val entry = _uiState.value.documentStorages.find { it.uri == bookmark.path }
-                ?: DocumentStorageEntry(bookmark.label, bookmark.path)
+            if (entry == null) {
+                toast("Provider root is not saved; choose it again in Local storage")
+                return
+            }
             openDocumentStorage(entry)
         } else {
             switchRootScreen(AppScreen.Explorer, refresh = false)

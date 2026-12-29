@@ -117,7 +117,7 @@ fun NavDrawerContent(
                         containerColor = nova.menuSurface
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Add local storage") },
+                            text = { Text("Add SAF storage (user grant)") },
                             leadingIcon = { Icon(Icons.Rounded.Add, null) },
                             onClick = {
                                 drawerMenuExpanded = false

@@ -1204,7 +1204,7 @@ class WorkspaceRepository(private val context: Context) {
                 }.getOrNull() ?: return@forEach
                 if (directory.canonicalFile != primaryStorage.canonicalFile) {
                     val suffix = volume.uuid?.let { " ($it)" }.orEmpty()
-                    add("SD Card$suffix", directory)
+                    add("SD Card$suffix", directory, requireExists = false)
                 }
             }
         return list
