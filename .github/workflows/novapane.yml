@@ -73,11 +73,24 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f artifacts ci-logs || true
+          # Do not stage the smoke workflow's log or unrelated generated files.
+          git add -f \
+            artifacts/NovaPane-1.0-debug.apk \
+            artifacts/NovaPane-1.0-debug.apk.sha256 \
+            ci-logs/novapane-build.log || true
           if ! git diff --cached --quiet; then
             git commit -m "ci: NovaPane build outputs [skip ci]"
-            git pull --rebase --autostash origin "$GITHUB_REF_NAME"
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            # CI and emulator smoke can finish around the same time. Rebase and
+            # retry instead of losing the build log or failing the whole run.
+            for attempt in 1 2 3; do
+              if git push origin "HEAD:$GITHUB_REF_NAME"; then
+                exit 0
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+              fi
+            done
+            exit 1
           fi
 
       - name: Publish NovaPane GitHub release
