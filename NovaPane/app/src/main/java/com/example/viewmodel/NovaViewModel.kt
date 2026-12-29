@@ -997,10 +997,15 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             showDocumentStorage(entry)
             return
         }
+        val originScreen = _uiState.value.currentScreen
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { repository.verifyTargetDocumentStorage(entry) }
-            result.onSuccess { showDocumentStorage(entry) }.onFailure { error ->
-                toast("Target provider is unavailable: ${error.message ?: "grant it again"}")
+            result.onSuccess {
+                if (_uiState.value.currentScreen == originScreen) showDocumentStorage(entry)
+            }.onFailure { error ->
+                if (_uiState.value.currentScreen == originScreen) {
+                    toast("Target provider is unavailable: ${error.message ?: "grant it again"}")
+                }
             }
         }
     }
@@ -1023,7 +1028,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                 ?: DocumentStorageEntry(bookmark.label, bookmark.path)
             openDocumentStorage(entry)
         } else {
-            switchRootScreen(AppScreen.Explorer)
+            switchRootScreen(AppScreen.Explorer, refresh = false)
             navigatePanel(_uiState.value.activeSide, bookmark.path)
         }
     }
@@ -1080,12 +1085,12 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                     screenStack = it.screenStack.dropLast(1)
                 )
             }
-            if (prev is AppScreen.Explorer) refreshBothPanels()
+            if (prev is AppScreen.Explorer) refreshMeta()
             return true
         }
         if (state.currentScreen != AppScreen.Explorer) {
             _uiState.update { it.copy(currentScreen = AppScreen.Explorer) }
-            refreshBothPanels()
+            refreshMeta()
             return true
         }
         if (state.activePanel.hasSelection) {
@@ -1095,9 +1100,9 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         return navigateUp(state.activeSide)
     }
 
-    fun switchRootScreen(screen: AppScreen) {
+    fun switchRootScreen(screen: AppScreen, refresh: Boolean = true) {
         _uiState.update { it.copy(currentScreen = screen, screenStack = emptyList()) }
-        if (screen is AppScreen.Explorer) refreshBothPanels()
+        if (refresh && screen is AppScreen.Explorer) refreshBothPanels()
     }
 
     fun extractInstalledApp(app: InstalledAppInfo) {

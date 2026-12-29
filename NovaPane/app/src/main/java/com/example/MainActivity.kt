@@ -227,7 +227,7 @@ private fun NovaPaneApp(
             requestStorageAccess()
             return
         }
-        viewModel.switchRootScreen(AppScreen.Explorer)
+        viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)
         viewModel.navigatePanel(state.activeSide, path)
     }
 
@@ -238,7 +238,7 @@ private fun NovaPaneApp(
             if (pendingPath != null) {
                 pendingStoragePath = null
                 startupRootPending = false
-                viewModel.switchRootScreen(AppScreen.Explorer)
+                viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)
                 viewModel.navigatePanel(state.activeSide, pendingPath)
             } else if (startupRootPending) {
                 // MT Manager opens the primary shared-storage root after access
@@ -246,7 +246,7 @@ private fun NovaPaneApp(
                 // rememberSaveable prevents rotation from forcing it again.
                 startupRootPending = false
                 val target = deviceStoragePath ?: rootPath
-                viewModel.switchRootScreen(AppScreen.Explorer)
+                viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)
                 viewModel.navigatePanel(state.activeSide, target)
             }
         }
@@ -389,7 +389,7 @@ private fun NovaPaneApp(
                             viewModel.openScreen(AppScreen.ApkLab(apkPath))
                         },
                         onBrowseApkEntries = { apkPath ->
-                            viewModel.switchRootScreen(AppScreen.Explorer)
+                            viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)
                             viewModel.openArchiveInPanel(state.activeSide, apkPath, "")
                         }
                     )
@@ -504,7 +504,7 @@ private fun NovaPaneApp(
                         onBack = { viewModel.navigateBack() },
                         onExtractAll = viewModel::extractAllArchiveToOpposite,
                         onBrowseEntries = { path ->
-                            viewModel.switchRootScreen(AppScreen.Explorer)
+                            viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)
                             viewModel.openArchiveInPanel(state.activeSide, path, "")
                         }
                     )

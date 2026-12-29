@@ -67,7 +67,8 @@ fun DocumentStorageScreen(
         if (history.isNotEmpty()) history = history.dropLast(1) else onBack()
     }
 
-    BackHandler(enabled = history.isNotEmpty()) { goBack() }
+    // Keep provider folder history ahead of the activity's screen Back stack.
+    BackHandler(enabled = true) { goBack() }
 
     fun openFile(file: DocumentFile) {
         if (file.isDirectory) {

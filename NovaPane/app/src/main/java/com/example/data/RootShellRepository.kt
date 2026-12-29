@@ -34,7 +34,11 @@ class RootShellRepository(context: Context) {
      * Checks su only when the user explicitly requests backend verification.
      * The backend stays disabled until this check succeeds.
      */
-    suspend fun checkAccess(): Result<Unit> = execute("id", requireEnabled = false).map { output ->
+    suspend fun checkAccess(): Result<Unit> = execute(
+        "id",
+        requireEnabled = false,
+        timeoutSeconds = 60
+    ).map { output ->
         require(Regex("uid=0\\b").containsMatchIn(output)) { "su did not return a root id" }
         Unit
     }
@@ -247,7 +251,8 @@ class RootShellRepository(context: Context) {
 
     private suspend fun execute(
         command: String,
-        requireEnabled: Boolean = true
+        requireEnabled: Boolean = true,
+        timeoutSeconds: Long = 12
     ): Result<String> = withContext(Dispatchers.IO) {
         var process: Process? = null
         var output: kotlinx.coroutines.Deferred<String>? = null
@@ -273,7 +278,7 @@ class RootShellRepository(context: Context) {
             }
             waiter.isDaemon = true
             waiter.start()
-            if (!exited.await(12, TimeUnit.SECONDS)) {
+            if (!exited.await(timeoutSeconds, TimeUnit.SECONDS)) {
                 running.destroy()
                 reading.cancel()
                 throw IOException("Root shell timed out; grant su access or disable the privileged backend")
