@@ -26,7 +26,7 @@ class RootShellRepository(context: Context) {
         get() = prefs.getBoolean("privileged_root_enabled", false)
         private set(value) = prefs.edit().putBoolean("privileged_root_enabled", value).apply()
 
-    fun setEnabled(value: Boolean) {
+    fun updateEnabled(value: Boolean) {
         enabled = value
     }
 

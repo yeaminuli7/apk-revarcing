@@ -267,12 +267,12 @@ jobs:
                   time.sleep(0.25)
 
           def drawer_closed(root):
-              return find(root, text="Device Storage") is None
+              return find(root, text="Storage Directory") is None
 
           def open_drawer():
               wait_until(drawer_closed, "drawer to close")
               tap(wait_for_node(description="Open navigation drawer", label="drawer button"))
-              return wait_for_place_row("Device Storage", "/storage/emulated/0")
+              return wait_for_place_row("Storage Directory", "/storage/emulated/0")
 
           # A granted first launch must open the primary shared-storage root,
           # not NovaPane's private workspace.
@@ -282,11 +282,11 @@ jobs:
           # Open the real drawer and browse the shared-storage test directory through
           # the same UI a user touches, rather than testing only a repository method.
           tap(open_drawer())
-          wait_until(drawer_closed, "Device Storage drawer to close")
+          wait_until(drawer_closed, "Storage Directory drawer to close")
           tap(wait_for_node(text="NovaPaneSmoke", label="shared test folder"))
           wait_for_node(text="/storage/emulated/0/NovaPaneSmoke/", label="shared test path")
           wait_for_node(text="note.txt", label="shared test file")
-          print("STORAGE_BROWSE_OK: Device Storage -> NovaPaneSmoke -> note.txt")
+          print("STORAGE_BROWSE_OK: Storage Directory -> NovaPaneSmoke -> note.txt")
           for folder in ("Download", "Documents", "Pictures"):
               open_drawer()
               tap(wait_for_place_row(folder, f"/storage/emulated/0/{folder}"))

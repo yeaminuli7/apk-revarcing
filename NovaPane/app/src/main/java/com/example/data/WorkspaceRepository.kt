@@ -1135,7 +1135,7 @@ class WorkspaceRepository(private val context: Context) {
     }
 
     fun setRootBackendEnabled(enabled: Boolean) {
-        rootShell.setEnabled(enabled)
+        rootShell.updateEnabled(enabled)
     }
 
     suspend fun checkRootBackendAccess(): Result<Unit> = rootShell.checkAccess()
@@ -1174,12 +1174,15 @@ class WorkspaceRepository(private val context: Context) {
             }
         }
 
-        // Local contains storage roots only. Public subfolders and NovaPane's
-        // private workspace are deliberately not repeated here.
+        // Keep public storage roots and their standard folders. NovaPane's
+        // private workspace is deliberately not repeated as another location.
         @Suppress("DEPRECATION")
         val primaryStorage = deviceStorageDir ?: Environment.getExternalStorageDirectory()
         add("Storage Directory", primaryStorage, requireExists = false)
         add("Root Directory", File("/"), requireExists = false)
+        publicStorageDirectories.forEach { directory ->
+            add(directory.name, directory, requireExists = false)
+        }
 
         val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
         storageManager.storageVolumes
