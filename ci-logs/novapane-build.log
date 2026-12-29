@@ -31,11 +31,12 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeExtDexDebug
 
 > Task :app:compileDebugKotlin
-e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/ApkReverseEngine.kt:163:60 Argument type mismatch: actual type is 'Int', but 'Long' was expected.
-e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/RootShellRepository.kt:96:9 Return type mismatch: expected 'Result<Unit>', actual 'Result<String>'.
-e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/RootShellRepository.kt:145:9 Return type mismatch: expected 'Result<Unit>', actual 'Result<String>'.
-e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/WorkspaceRepository.kt:1128:37 Unresolved reference 'path' on receiver of type 'StorageVolume'.
-e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DocumentStorageScreen.kt:96:115 Unresolved reference 'lastPathSegment' on receiver of type 'String'.
+e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/RootShellRepository.kt:27:9 Platform declaration clash: The following declarations have the same JVM signature (setEnabled(Z)V):
+    fun `<set-enabled>`(value: Boolean): Unit defined in com.example.data.RootShellRepository
+    fun setEnabled(value: Boolean): Unit defined in com.example.data.RootShellRepository
+e: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/RootShellRepository.kt:29:5 Platform declaration clash: The following declarations have the same JVM signature (setEnabled(Z)V):
+    fun `<set-enabled>`(value: Boolean): Unit defined in com.example.data.RootShellRepository
+    fun setEnabled(value: Boolean): Unit defined in com.example.data.RootShellRepository
 
 > Task :app:compileDebugKotlin FAILED
 
@@ -46,10 +47,12 @@ FAILURE: Build failed with an exception.
 * What went wrong:
 Execution failed for task ':app:compileDebugKotlin'.
 > A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
-   > Kotlin compiler: ARGUMENT_TYPE_MISMATCH
+   > Kotlin compiler: CONFLICTING_JVM_DECLARATIONS
        Kotlin compiler error
-         Argument type mismatch: actual type is 'Int', but 'Long' was expected.
-         Location: /home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/ApkReverseEngine.kt line 163
+         Platform declaration clash: The following declarations have the same JVM signature (setEnabled(Z)V):
+             fun `<set-enabled>`(value: Boolean): Unit defined in com.example.data.RootShellRepository
+             fun setEnabled(value: Boolean): Unit defined in com.example.data.RootShellRepository
+         Location: /home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/RootShellRepository.kt line 27
 
 * Try:
 > Run with --info or --debug option to get more log output.
@@ -199,7 +202,9 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:132)
 	... 30 more
-Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Argument type mismatch: actual type is 'Int', but 'Long' was expected.
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Platform declaration clash: The following declarations have the same JVM signature (setEnabled(Z)V):
+    fun `<set-enabled>`(value: Boolean): Unit defined in com.example.data.RootShellRepository
+    fun setEnabled(value: Boolean): Unit defined in com.example.data.RootShellRepository
 	at org.jetbrains.kotlin.gradle.plugin.diagnostics.DefaultCompilerDiagnosticsProblemsReporter.reportCompilerMessage(CompilerDiagnosticsProblemsReporter.kt:63)
 	at org.jetbrains.kotlin.compilerRunner.btapi.ProblemsApiCompilerMessageRenderer.replayTo(ProblemsApiCompilerMessageRenderer.kt:88)
 	at org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork.execute(BuildToolsApiCompilationWork.kt:251)
@@ -235,5 +240,5 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Argument
 	... 2 more
 
 
-BUILD FAILED in 2m 54s
+BUILD FAILED in 2m 29s
 13 actionable tasks: 13 executed
