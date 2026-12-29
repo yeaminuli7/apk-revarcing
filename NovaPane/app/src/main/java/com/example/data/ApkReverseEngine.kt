@@ -152,6 +152,30 @@ object ApkReverseEngine {
             result.sortedWith(compareByDescending<InstalledAppInfo> { it.packageName == context.packageName }.thenBy { it.label.lowercase() })
         }
 
+    /** Returns authorities which Android can expose to another app through URI grants. */
+    suspend fun listProviderAuthorities(context: Context, packageName: String): List<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val pm = context.packageManager
+                val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(
+                        packageName,
+                        PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS)
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(packageName, PackageManager.GET_PROVIDERS)
+                }
+                packageInfo.providers.orEmpty()
+                    .filter { it.exported && it.grantUriPermissions }
+                    .flatMap { it.authority.orEmpty().split(';') }
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .sorted()
+            }.getOrDefault(emptyList())
+        }
+
     suspend fun extractInstalledApk(app: InstalledAppInfo, destDir: File): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {

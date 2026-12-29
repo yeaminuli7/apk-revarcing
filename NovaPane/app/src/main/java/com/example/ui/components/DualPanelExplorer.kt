@@ -35,6 +35,8 @@ import com.example.data.*
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalNovaColors
 import com.example.viewmodel.NovaUiState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -58,6 +60,8 @@ fun DualPanelExplorerScreen(
     onOpenSort: (PanelSide) -> Unit,
     onToggleHidden: () -> Unit,
     onToggleBookmark: (String) -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenTargetAppProvider: () -> Unit,
     onSetAsHome: (String) -> Unit,
     onSwapPanels: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -88,6 +92,7 @@ fun DualPanelExplorerScreen(
     val active = state.activePanel
     val isInRecycleBin = active.currentPath == recycleBinPath
     var menuExpanded by remember { mutableStateOf(false) }
+    var rightMenuExpanded by remember { mutableStateOf(false) }
 
     val primaryDisk = state.storageStats.firstOrNull()
     val folderCount = remember(active.filteredEntries) { active.filteredEntries.count { it.isDirectory } }
@@ -167,6 +172,9 @@ fun DualPanelExplorerScreen(
                         }
                         OverflowMenuItem(Icons.Rounded.UploadFile, "Import file") {
                             menuExpanded = false; onOpenImport()
+                        }
+                        OverflowMenuItem(Icons.Rounded.Bookmark, "Bookmarks") {
+                            menuExpanded = false; onOpenBookmarks()
                         }
                         OverflowMenuItem(Icons.Rounded.BookmarkAdd, "Add bookmark") {
                             menuExpanded = false; onToggleBookmark(active.currentPath)
@@ -265,17 +273,43 @@ fun DualPanelExplorerScreen(
                             )
                         }
                     }
-                    // Hamburger 3-line Menu on the RIGHT
+                }
+                // Right overflow remains available in selection and browse modes.
+                Box {
                     IconButton(
-                        onClick = onOpenDrawer,
-                        modifier = Modifier.testTag("drawer_menu_button")
+                        onClick = { rightMenuExpanded = true },
+                        modifier = Modifier.testTag("right_overflow_menu_button")
                     ) {
                         Icon(
-                            Icons.Rounded.Menu,
-                            contentDescription = "Open navigation drawer",
+                            Icons.Rounded.MoreVert,
+                            contentDescription = "More options",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    DropdownMenu(
+                        expanded = rightMenuExpanded,
+                        onDismissRequest = { rightMenuExpanded = false },
+                        containerColor = nova.menuSurface
+                    ) {
+                        OverflowMenuItem(Icons.Rounded.FolderOpen, "Target app storage") {
+                            rightMenuExpanded = false
+                            onOpenTargetAppProvider()
+                        }
+                        OverflowMenuItem(Icons.Rounded.Settings, "Storage preferences") {
+                            rightMenuExpanded = false
+                            onOpenSettings()
+                        }
+                    }
+                }
+                IconButton(
+                    onClick = onOpenDrawer,
+                    modifier = Modifier.testTag("drawer_menu_button")
+                ) {
+                    Icon(
+                        Icons.Rounded.Menu,
+                        contentDescription = "Open navigation drawer",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
@@ -573,13 +607,35 @@ private fun FlushFilePane(
         if (isActive) nova.panelActiveBg else nova.panelInactiveBg,
         label = "paneBg"
     )
+    val borderColor = if (isActive) nova.panelActiveBorder else nova.panelInactiveBorder
     val displayed = panel.filteredEntries
 
     Column(
         modifier = modifier
             .background(bgColor)
+            .border(if (isActive) 2.dp else 1.dp, borderColor)
             .clickable(onClick = onActivate)
+            .pointerInput(onActivate) {
+                var wasPressed = false
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.any { it.pressed }
+                        if (pressed && !wasPressed) onActivate()
+                        wasPressed = pressed
+                    }
+                }
+            }
     ) {
+        val cue = panel.folderTransitionCue
+        var cueVisible by remember(cue?.id) { mutableStateOf(cue != null) }
+        LaunchedEffect(cue?.id) {
+            cueVisible = cue != null
+            if (cue != null) {
+                delay(650)
+                cueVisible = false
+            }
+        }
         // Subtle razor active indicator line at top of active window
         Box(
             modifier = Modifier
@@ -587,6 +643,38 @@ private fun FlushFilePane(
                 .height(2.dp)
                 .background(if (isActive) MaterialTheme.colorScheme.primary else Color.Transparent)
         )
+
+        if (cueVisible && cue != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        if (cue.entering) Icons.Rounded.FolderOpen else Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = if (cue.entering) {
+                            "Entered ${File(cue.toPath).name.ifEmpty { cue.toPath }}"
+                        } else {
+                            "Left ${File(cue.fromPath).name.ifEmpty { cue.fromPath }}"
+                        },
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
 
         // Compact inline banner ONLY when inside an archive or Recycle Bin
         if (panel.isInsideArchive && panel.archiveFilePath != null) {
@@ -662,7 +750,8 @@ private fun FlushFilePane(
 
             else -> {
                 val canGoUp = panel.isInsideArchive || panel.searchQuery != null ||
-                    (panel.currentPath != rootPath &&
+                    (panel.currentPath != "/" &&
+                        panel.currentPath != rootPath &&
                         panel.currentPath != extPath &&
                         (deviceStoragePath == null || panel.currentPath != deviceStoragePath))
 
@@ -728,11 +817,21 @@ private fun FlushFilePane(
                             entry = entry,
                             isActivePane = isActive,
                             selected = entry.uniqueKey in panel.selectedKeys,
+                            highlighted = entry.path == panel.highlightedEntryPath,
                             showPermissions = showPermissions,
                             compactDensity = compactDensity,
-                            onClick = { onEntryClick(entry) },
-                            onLongClick = { onEntryLongClick(entry) },
-                            onToggleSelect = { onToggleSelect(entry) }
+                            onClick = {
+                                onActivate()
+                                onEntryClick(entry)
+                            },
+                            onLongClick = {
+                                onActivate()
+                                onEntryLongClick(entry)
+                            },
+                            onToggleSelect = {
+                                onActivate()
+                                onToggleSelect(entry)
+                            }
                         )
                     }
                 }
@@ -747,6 +846,7 @@ private fun CleanFileRow(
     entry: FileEntry,
     isActivePane: Boolean,
     selected: Boolean,
+    highlighted: Boolean = false,
     showPermissions: Boolean = true,
     compactDensity: Boolean = true,
     onClick: () -> Unit,
@@ -770,7 +870,18 @@ private fun CleanFileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (selected) nova.selectedRowBg else Color.Transparent)
+            .background(
+                when {
+                    selected -> nova.selectedRowBg
+                    highlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    else -> Color.Transparent
+                }
+            )
+            .then(
+                if (highlighted && !selected) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                } else Modifier
+            )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .heightIn(min = if (compactDensity) 42.dp else 58.dp)
             .padding(horizontal = 8.dp, vertical = if (compactDensity) 3.dp else 6.dp),

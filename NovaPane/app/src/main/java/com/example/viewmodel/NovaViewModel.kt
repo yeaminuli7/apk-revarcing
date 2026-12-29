@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import java.util.zip.Deflater
@@ -31,7 +32,10 @@ data class NovaUiState(
     val bookmarks: List<BookmarkEntry> = emptyList(),
     val logs: List<OperationLogEntry> = emptyList(),
     val storageStats: List<StorageStats> = emptyList(),
+    val documentStorages: List<DocumentStorageEntry> = emptyList(),
     val storageAccessGranted: Boolean = true,
+    val rootBackendEnabled: Boolean = false,
+    val rootBackendChecking: Boolean = false,
     val isInitializing: Boolean = true,
     val currentScreen: AppScreen = AppScreen.Explorer,
     val screenStack: List<AppScreen> = emptyList(),
@@ -69,11 +73,17 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             bookmarks = emptyList(),
             logs = emptyList(),
             storageStats = emptyList(),
+            documentStorages = emptyList(),
             storageAccessGranted = repository.hasStorageAccess(),
+            rootBackendEnabled = repository.rootBackendEnabled,
             isInitializing = true
         )
     )
     val uiState: StateFlow<NovaUiState> = _uiState.asStateFlow()
+
+    private val directoryCache = mutableMapOf<String, List<FileEntry>>()
+    private val navigationRequests = mutableMapOf<PanelSide, Long>()
+    private var nextNavigationRequest = 0L
 
     private val _snackbarEvents = MutableSharedFlow<String>()
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
@@ -85,13 +95,16 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                 val bookmarks = repository.getBookmarks()
                 val logs = repository.getLogs()
                 val stats = repository.getStorageStats()
+                val documentStorages = repository.getDocumentStorages()
                 val accessGranted = repository.hasStorageAccess()
                 _uiState.update {
                     it.copy(
                         bookmarks = bookmarks,
                         logs = logs,
                         storageStats = stats,
-                        storageAccessGranted = accessGranted
+                        documentStorages = documentStorages,
+                        storageAccessGranted = accessGranted,
+                        rootBackendEnabled = repository.rootBackendEnabled
                     )
                 }
             }.onFailure { error ->
@@ -113,12 +126,14 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             val bookmarks = repository.getBookmarks()
             val logs = repository.getLogs()
             val stats = repository.getStorageStats()
+            val documentStorages = repository.getDocumentStorages()
             val accessGranted = repository.hasStorageAccess()
             _uiState.update {
                 it.copy(
                     bookmarks = bookmarks,
                     logs = logs,
                     storageStats = stats,
+                    documentStorages = documentStorages,
                     storageAccessGranted = accessGranted
                 )
             }
@@ -130,13 +145,45 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             repository.ensureWorkspaceInitialized()
             val accessGranted = repository.hasStorageAccess()
             val stats = repository.getStorageStats()
+            val documentStorages = repository.getDocumentStorages()
             _uiState.update {
                 it.copy(
                     storageAccessGranted = accessGranted,
-                    storageStats = stats
+                    storageStats = stats,
+                    documentStorages = documentStorages,
+                    rootBackendEnabled = repository.rootBackendEnabled
                 )
             }
         }
+    }
+
+    /** Enables su only after the explicit verification succeeds. */
+    fun enableRootBackend() {
+        if (_uiState.value.rootBackendChecking || _uiState.value.rootBackendEnabled) return
+        _uiState.update { it.copy(rootBackendChecking = true) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { repository.checkRootBackendAccess() }
+            if (result.isSuccess) {
+                repository.setRootBackendEnabled(true)
+                _uiState.update {
+                    it.copy(rootBackendChecking = false, rootBackendEnabled = true)
+                }
+                toast("Optional privileged backend enabled")
+            } else {
+                repository.setRootBackendEnabled(false)
+                _uiState.update {
+                    it.copy(rootBackendChecking = false, rootBackendEnabled = false)
+                }
+                toast("su access was not granted; the privileged backend remains disabled")
+            }
+        }
+    }
+
+    fun disableRootBackend() {
+        repository.setRootBackendEnabled(false)
+        _uiState.update { it.copy(rootBackendEnabled = false, rootBackendChecking = false) }
+        toast("Optional privileged backend disabled")
+        refreshBothPanels()
     }
 
     fun setActivePanel(side: PanelSide) {
@@ -218,6 +265,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshBothPanels() {
+        directoryCache.clear()
         refreshPanel(PanelSide.LEFT)
         refreshPanel(PanelSide.RIGHT)
         refreshMeta()
@@ -225,68 +273,142 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshPanel(side: PanelSide) {
         val panel = if (side == PanelSide.LEFT) _uiState.value.leftPanel else _uiState.value.rightPanel
+        directoryCache.keys.removeAll { it.startsWith(panel.currentPath + "\n") }
         if (panel.isInsideArchive && panel.archiveFilePath != null) {
             openArchiveInPanel(side, panel.archiveFilePath, panel.archiveInternalPath)
         } else {
-            navigatePanel(side, panel.currentPath, keepSelection = false)
+            navigatePanel(
+                side,
+                panel.currentPath,
+                keepSelection = false,
+                useCache = false,
+                highlightPath = panel.highlightedEntryPath
+            )
         }
     }
 
-    fun navigatePanel(side: PanelSide, path: String, keepSelection: Boolean = false, recordHistory: Boolean = true) {
+    fun navigatePanel(
+        side: PanelSide,
+        path: String,
+        keepSelection: Boolean = false,
+        recordHistory: Boolean = true,
+        useCache: Boolean = true,
+        highlightPath: String? = null
+    ) {
+        val requestId = ++nextNavigationRequest
+        navigationRequests[side] = requestId
         if (!repository.canAccessPath(path)) {
-            updatePanel(side) {
-                it.copy(isLoading = false, errorMessage = "Device storage access is required for this folder")
+            val message = if (repository.isPrivilegedPath(path) && !repository.rootBackendEnabled) {
+                "Protected directory requires the optional privileged backend"
+            } else {
+                "Device storage access is required for this folder"
             }
-            toast("Allow device storage access in system settings")
+            updatePanel(side) { it.copy(isLoading = false, errorMessage = message) }
+            toast(message)
             return
         }
-        updatePanel(side) { it.copy(isLoading = true, errorMessage = null, searchQuery = null, isContentSearch = false) }
-        val panel = getPanel(side)
+
+        val previousPanel = getPanel(side)
+        val previousPath = previousPanel.currentPath
+        val wasInsideArchive = previousPanel.isInsideArchive
         val showHidden = _uiState.value.showHidden
+        val cacheKey = "$path\n${previousPanel.sortField}\n${previousPanel.sortOrder}\n$showHidden"
+        val cached = if (useCache) directoryCache[cacheKey] else null
+        val shouldPush = recordHistory && path != previousPath && !wasInsideArchive
+        val entering = isChildPath(path, previousPath)
+        val cue = if (path != previousPath) {
+            FolderTransitionCue(requestId, previousPath, path, entering)
+        } else null
+
+        updatePanel(side) { panel ->
+            val newHistory = if (shouldPush) {
+                panel.history.take(panel.historyIndex + 1) + path
+            } else panel.history
+            panel.copy(
+                currentPath = path,
+                archiveFilePath = null,
+                archiveInternalPath = "",
+                entries = cached.orEmpty(),
+                selectedKeys = if (keepSelection) panel.selectedKeys else emptySet(),
+                history = newHistory,
+                historyIndex = if (shouldPush) newHistory.lastIndex else panel.historyIndex,
+                isLoading = cached == null,
+                errorMessage = null,
+                searchQuery = null,
+                isContentSearch = false,
+                highlightedEntryPath = highlightPath,
+                folderTransitionCue = cue ?: panel.folderTransitionCue
+            )
+        }
+
+        // A cache hit is a complete navigation, not a loading state. Explicit
+        // refreshes pass useCache=false and still read the directory again.
+        if (cached != null) return
+
         viewModelScope.launch {
-            val result = repository.listDirectory(path, showHidden, panel.sortField, panel.sortOrder)
+            val result = repository.listDirectory(path, showHidden, previousPanel.sortField, previousPanel.sortOrder)
             result.onSuccess { list ->
-                updatePanel(side) { p ->
-                    val shouldPush = recordHistory && path != p.currentPath && !p.isInsideArchive
-                    val newHistory = if (shouldPush) p.history.take(p.historyIndex + 1) + path else p.history
-                    val newIdx = if (shouldPush) newHistory.lastIndex else p.historyIndex
-                    p.copy(
-                        currentPath = path,
-                        archiveFilePath = null,
-                        archiveInternalPath = "",
-                        entries = list,
-                        selectedKeys = if (keepSelection) p.selectedKeys else emptySet(),
-                        history = newHistory,
-                        historyIndex = newIdx,
-                        isLoading = false,
-                        errorMessage = null
-                    )
+                if (isCurrentNavigationRequest(side, requestId, path)) {
+                    cacheDirectory(cacheKey, list)
+                    updatePanel(side) { panel ->
+                        if (panel.currentPath != path) panel else panel.copy(
+                            entries = list,
+                            isLoading = false,
+                            errorMessage = null,
+                            highlightedEntryPath = highlightPath
+                        )
+                    }
                 }
-            }.onFailure { err ->
-                updatePanel(side) {
-                    it.copy(isLoading = false, errorMessage = err.message ?: "Unable to read directory")
+            }.onFailure { error ->
+                if (isCurrentNavigationRequest(side, requestId, path)) {
+                    updatePanel(side) { panel ->
+                        panel.copy(
+                            isLoading = false,
+                            errorMessage = error.message ?: "Unable to read directory"
+                        )
+                    }
                 }
             }
         }
+    }
+
+    private fun isChildPath(child: String, parent: String): Boolean {
+        val childFile = File(child).absoluteFile
+        val parentFile = File(parent).absoluteFile
+        return childFile != parentFile && childFile.path.startsWith(parentFile.path.trimEnd('/') + "/")
+    }
+
+    private fun isCurrentNavigationRequest(side: PanelSide, requestId: Long, path: String): Boolean {
+        val panel = getPanel(side)
+        return navigationRequests[side] == requestId && panel.currentPath == path && !panel.isInsideArchive
+    }
+
+    private fun cacheDirectory(key: String, entries: List<FileEntry>) {
+        if (key !in directoryCache && directoryCache.size >= 32) {
+            directoryCache.keys.firstOrNull()?.let(directoryCache::remove)
+        }
+        directoryCache[key] = entries
     }
 
     fun navigateHistoryBack(side: PanelSide) {
-        val p = getPanel(side)
-        if (p.canGoBack) {
-            val targetIdx = p.historyIndex - 1
-            val targetPath = p.history[targetIdx]
+        val panel = getPanel(side)
+        if (panel.canGoBack) {
+            val targetIdx = panel.historyIndex - 1
+            val targetPath = panel.history[targetIdx]
+            val highlightPath = panel.currentPath
             updatePanel(side) { it.copy(historyIndex = targetIdx) }
-            navigatePanel(side, targetPath, recordHistory = false)
+            navigatePanel(side, targetPath, recordHistory = false, highlightPath = highlightPath)
         }
     }
 
     fun navigateHistoryForward(side: PanelSide) {
-        val p = getPanel(side)
-        if (p.canGoForward) {
-            val targetIdx = p.historyIndex + 1
-            val targetPath = p.history[targetIdx]
+        val panel = getPanel(side)
+        if (panel.canGoForward) {
+            val targetIdx = panel.historyIndex + 1
+            val targetPath = panel.history[targetIdx]
+            val highlightPath = panel.currentPath
             updatePanel(side) { it.copy(historyIndex = targetIdx) }
-            navigatePanel(side, targetPath, recordHistory = false)
+            navigatePanel(side, targetPath, recordHistory = false, highlightPath = highlightPath)
         }
     }
 
@@ -308,6 +430,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openArchiveInPanel(side: PanelSide, archivePath: String, internalPath: String = "") {
+        navigationRequests[side] = ++nextNavigationRequest
         updatePanel(side) { it.copy(isLoading = true, errorMessage = null, searchQuery = null) }
         val panel = getPanel(side)
         viewModelScope.launch {
@@ -341,7 +464,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         if (panel.isInsideArchive) {
             val trimmed = panel.archiveInternalPath.trim('/')
             return if (trimmed.isEmpty()) {
-                navigatePanel(side, panel.currentPath)
+                navigatePanel(side, panel.currentPath, highlightPath = panel.archiveFilePath)
                 true
             } else {
                 val parentInternal = if (trimmed.contains('/')) trimmed.substringBeforeLast('/') else ""
@@ -353,7 +476,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         if (repository.isNavigationRoot(curr.absolutePath)) return false
         val parent = curr.parentFile
         return if (parent != null && repository.canAccessPath(parent.absolutePath)) {
-            navigatePanel(side, parent.absolutePath)
+            navigatePanel(side, parent.absolutePath, highlightPath = panel.currentPath)
             true
         } else {
             false
@@ -819,7 +942,72 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // --- DocumentsProvider storage ---
+    fun addDocumentStorage(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { repository.addDocumentStorage(uri) }
+            result.onSuccess { entry ->
+                _uiState.update { it.copy(documentStorages = repository.getDocumentStorages()) }
+                toast("Added ${entry.label}")
+                openScreen(AppScreen.DocumentStorage(entry.uri, entry.label))
+            }.onFailure { error ->
+                toast("Unable to add local storage: ${error.message ?: "provider access was denied"}")
+            }
+        }
+    }
+
+    /** Persists a target-app provider only after package/authority verification. */
+    fun addTargetDocumentStorage(uri: Uri, targetPackage: String, targetLabel: String?) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                repository.addTargetDocumentStorage(uri, targetPackage, targetLabel)
+            }
+            result.onSuccess { entry ->
+                _uiState.update { it.copy(documentStorages = repository.getDocumentStorages()) }
+                toast("Added ${entry.label} · ${entry.targetPackage}")
+                openScreen(
+                    AppScreen.DocumentStorage(
+                        entry.uri,
+                        entry.label,
+                        entry.targetPackage,
+                        entry.providerAuthority
+                    )
+                )
+            }.onFailure { error ->
+                toast("Target provider access was not granted: ${error.message ?: "provider verification failed"}")
+            }
+        }
+    }
+
+    fun removeDocumentStorage(uri: String) {
+        repository.removeDocumentStorage(uri)
+        _uiState.update { it.copy(documentStorages = repository.getDocumentStorages()) }
+        toast("Local storage removed")
+    }
+
+    fun openDocumentStorage(entry: DocumentStorageEntry) {
+        openScreen(
+            AppScreen.DocumentStorage(
+                entry.uri,
+                entry.label,
+                entry.targetPackage,
+                entry.providerAuthority
+            )
+        )
+    }
+
     // --- Bookmarks ---
+    fun openBookmark(bookmark: BookmarkEntry) {
+        if (bookmark.path.startsWith("content://")) {
+            val entry = _uiState.value.documentStorages.find { it.uri == bookmark.path }
+                ?: DocumentStorageEntry(bookmark.label, bookmark.path)
+            openDocumentStorage(entry)
+        } else {
+            switchRootScreen(AppScreen.Explorer)
+            navigatePanel(_uiState.value.activeSide, bookmark.path)
+        }
+    }
+
     fun toggleBookmark(path: String) {
         val list = repository.getBookmarks().toMutableList()
         val existing = list.find { it.path == path }
@@ -827,7 +1015,12 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             list.remove(existing)
             toast("Removed bookmark")
         } else {
-            val label = File(path).name.ifEmpty { "Root" }
+            val label = when {
+                path == "/" -> "Root Directory"
+                path.startsWith("content://") -> _uiState.value.documentStorages.find { it.uri == path }?.label
+                    ?: "Local storage"
+                else -> File(path).name.ifEmpty { path }
+            }
             list.add(BookmarkEntry(UUID.randomUUID().toString(), label, path))
             toast("Bookmarked $label")
         }

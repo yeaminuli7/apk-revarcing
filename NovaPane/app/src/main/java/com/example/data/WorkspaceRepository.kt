@@ -3,12 +3,15 @@ package com.example.data
 import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.storage.StorageManager
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +30,10 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 class WorkspaceRepository(private val context: Context) {
+
+    private val rootShell = RootShellRepository(context)
+
+    val rootBackendEnabled: Boolean get() = rootShell.enabled
 
     companion object {
         /** Returns a single safe file name, rejecting paths and traversal sequences. */
@@ -264,19 +271,6 @@ class WorkspaceRepository(private val context: Context) {
         } catch (_: Exception) {
         }
 
-        // Seed default bookmarks
-        if (getBookmarks().isEmpty()) {
-            saveBookmarks(
-                listOf(
-                    BookmarkEntry(UUID.randomUUID().toString(), "Workspace", rootDir.absolutePath),
-                    BookmarkEntry(UUID.randomUUID().toString(), "Projects", projects.absolutePath),
-                    BookmarkEntry(UUID.randomUUID().toString(), "Download", downloads.absolutePath),
-                    BookmarkEntry(UUID.randomUUID().toString(), "Archives", archives.absolutePath),
-                    BookmarkEntry(UUID.randomUUID().toString(), "Recycle Bin", recycleBinDir.absolutePath)
-                )
-            )
-        }
-
         marker.writeText("ok")
         appendLog(
             OperationLogEntry(
@@ -299,6 +293,10 @@ class WorkspaceRepository(private val context: Context) {
         ensureWorkspaceInitialized()
         runCatching {
             ensureStorageAccess(dirPath)
+            if (rootBackendEnabled && isPrivilegedPath(dirPath)) {
+                val entries = rootShell.listDirectory(dirPath, showHidden).getOrThrow()
+                return@runCatching sortEntries(entries, sortField, sortOrder)
+            }
             val dir = File(dirPath)
             if (!dir.exists() || !dir.isDirectory) {
                 throw IllegalStateException("Directory not accessible: $dirPath")
@@ -463,6 +461,11 @@ class WorkspaceRepository(private val context: Context) {
         runCatching {
             ensureStorageAccess(parentPath)
             val target = childFile(File(parentPath), name)
+            if (rootBackendEnabled && isPrivilegedPath(parentPath)) {
+                val created = rootShell.createFolder(target.absolutePath).getOrThrow()
+                appendLog(log("MKDIR", "Created folder ${created.name}"))
+                return@runCatching created
+            }
             if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
             if (!target.mkdirs()) throw IllegalStateException("Could not create folder")
             appendLog(log("MKDIR", "Created folder ${target.name}"))
@@ -474,6 +477,11 @@ class WorkspaceRepository(private val context: Context) {
         runCatching {
             ensureStorageAccess(parentPath)
             val target = childFile(File(parentPath), name)
+            if (rootBackendEnabled && isPrivilegedPath(parentPath)) {
+                val created = rootShell.createFile(target.absolutePath, content).getOrThrow()
+                appendLog(log("CREATE", "Created file ${created.name}", created.length()))
+                return@runCatching created
+            }
             if (target.exists()) throw IllegalStateException("Already exists: ${target.name}")
             target.writeText(content)
             appendLog(log("CREATE", "Created file ${target.name}", target.length()))
@@ -494,6 +502,11 @@ class WorkspaceRepository(private val context: Context) {
             require(src !in protectedRoots) { "The storage root cannot be renamed" }
             val parent = src.parentFile ?: throw IllegalStateException("Source has no parent folder")
             val dst = childFile(parent, newName)
+            if (rootBackendEnabled && isPrivilegedPath(path)) {
+                val renamed = rootShell.rename(src.absolutePath, newName).getOrThrow()
+                appendLog(log("RENAME", "${src.name} → ${dst.name}"))
+                return@runCatching renamed
+            }
             if (!src.exists()) throw IllegalStateException("Source missing")
             if (dst.exists()) throw IllegalStateException("Target already exists: ${dst.name}")
             if (!src.renameTo(dst)) throw IllegalStateException("Rename failed")
@@ -573,6 +586,19 @@ class WorkspaceRepository(private val context: Context) {
                 externalAppDir?.canonicalFile,
                 deviceStorageDir?.canonicalFile
             )
+            val privilegedFiles = files.filter { isPrivilegedPath(it.absolutePath) }
+            if (privilegedFiles.isNotEmpty()) {
+                require(privilegedFiles.size == files.size) {
+                    "Delete protected and ordinary items separately"
+                }
+                require(permanent) { "Protected items must be permanently deleted; moving them to the private Recycle Bin is not supported" }
+                files.forEach { file ->
+                    require(file !in protectedRoots) { "A storage root cannot be deleted" }
+                    rootShell.delete(file.absolutePath).getOrThrow()
+                }
+                appendLog(log("DELETE", "${files.size} protected item(s)"))
+                return@runCatching files.size
+            }
             files.forEach { file ->
                 require(file.exists()) { "Item missing: ${file.name}" }
                 require(file !in protectedRoots) { "A storage root cannot be deleted" }
@@ -807,6 +833,12 @@ class WorkspaceRepository(private val context: Context) {
                 }
             }
             ensureStorageAccess(archiveFilePath ?: filePath)
+            if (archiveFilePath == null && archiveEntryPath == null &&
+                rootBackendEnabled && isPrivilegedPath(filePath)
+            ) {
+                val bytes = rootShell.readBytes(filePath, maxBytes).getOrThrow()
+                return@runCatching String(bytes, charset)
+            }
             if (archiveFilePath != null && archiveEntryPath != null) {
                 ZipFile(File(archiveFilePath)).use { zip ->
                     val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
@@ -838,6 +870,11 @@ class WorkspaceRepository(private val context: Context) {
                 }
             }
             ensureStorageAccess(archiveFilePath ?: filePath)
+            if (archiveFilePath == null && archiveEntryPath == null &&
+                rootBackendEnabled && isPrivilegedPath(filePath)
+            ) {
+                return@runCatching rootShell.readBytes(filePath, maxBytes).getOrThrow()
+            }
             if (archiveFilePath != null && archiveEntryPath != null) {
                 ZipFile(File(archiveFilePath)).use { zip ->
                     val entry = zip.getEntry(archiveEntryPath) ?: throw IllegalStateException("Entry not found")
@@ -876,6 +913,12 @@ class WorkspaceRepository(private val context: Context) {
                 return@runCatching
             }
             ensureStorageAccess(filePath)
+            if (rootBackendEnabled && isPrivilegedPath(filePath)) {
+                require(charset == Charsets.UTF_8) { "Privileged text saving currently supports UTF-8" }
+                rootShell.writeText(filePath, content).getOrThrow()
+                appendLog(log("SAVE", "Saved ${File(filePath).name}", content.toByteArray().size.toLong()))
+                return@runCatching
+            }
             val f = File(filePath)
             f.parentFile?.mkdirs()
             f.writeText(content, charset)
@@ -1007,16 +1050,45 @@ class WorkspaceRepository(private val context: Context) {
         return candidate == root || candidate.path.startsWith(root.path + File.separator)
     }
 
-    fun canAccessPath(path: String): Boolean = !isSharedStoragePath(path) || hasStorageAccess()
+    fun canAccessPath(path: String): Boolean {
+        if (isPrivilegedPath(path)) return rootBackendEnabled
+        return !isSharedStoragePath(path) || hasStorageAccess()
+    }
+
+    /** Paths which ordinary Android apps generally cannot enumerate or modify. */
+    fun isPrivilegedPath(path: String): Boolean {
+        val normalized = File(path).absolutePath
+        val roots = listOf(
+            "/data", "/system", "/vendor", "/product", "/odm", "/apex",
+            "/storage/emulated/0/Android/data", "/storage/emulated/0/Android/obb",
+            "/sdcard/Android/data", "/sdcard/Android/obb"
+        )
+        return roots.any { root -> normalized == root || normalized.startsWith("$root/") }
+    }
+
+    fun setRootBackendEnabled(enabled: Boolean) {
+        rootShell.setEnabled(enabled)
+    }
+
+    suspend fun checkRootBackendAccess(): Result<Unit> = rootShell.checkAccess()
 
     fun isNavigationRoot(path: String): Boolean {
         val candidate = File(path).canonicalFile
         if (candidate == rootDir.canonicalFile) return true
         if (externalAppDir?.canonicalFile == candidate) return true
+        if (candidate == File("/").canonicalFile) return true
         return deviceStorageDir?.canonicalFile == candidate
     }
 
     private fun ensureStorageAccess(path: String) {
+        if (isPrivilegedPath(path)) {
+            if (!rootBackendEnabled) {
+                throw SecurityException("Protected directory requires the optional privileged backend")
+            }
+            // Privileged file operations are dispatched to RootShellRepository.
+            // Do not turn this flag into a blanket bypass for shared storage.
+            return
+        }
         if (!canAccessPath(path)) {
             throw SecurityException("Allow device storage access in system settings, then try again")
         }
@@ -1024,21 +1096,162 @@ class WorkspaceRepository(private val context: Context) {
 
     fun getStorageStats(): List<StorageStats> {
         val list = mutableListOf<StorageStats>()
-        fun add(label: String, file: File) {
+        fun add(label: String, file: File, requireExists: Boolean = true) {
             runCatching {
-                if (!file.exists()) return@runCatching
-                val stats = StatFs(file.absolutePath)
-                val total = stats.totalBytes
-                val free = stats.availableBytes
-                list.add(StorageStats(label, file.absolutePath, total, total - free, free))
+                if (requireExists && !file.exists()) return@runCatching
+                val stats = runCatching { StatFs(file.absolutePath) }.getOrNull()
+                val total = stats?.totalBytes ?: 0L
+                val free = stats?.availableBytes ?: 0L
+                list.add(StorageStats(label, file.absolutePath, total, (total - free).coerceAtLeast(0L), free))
             }
         }
-        add("App Workspace", rootDir)
-        externalAppDir?.let { add("App External Storage", it) }
-        deviceStorageDir?.let { add("Device Storage", it) }
-        publicStorageDirectories.filter { it.exists() }.forEach { add(it.name, it) }
+
+        // Local contains storage roots only. Public subfolders and NovaPane's
+        // private workspace are deliberately not repeated here.
+        @Suppress("DEPRECATION")
+        val primaryStorage = deviceStorageDir ?: Environment.getExternalStorageDirectory()
+        add("Storage Directory", primaryStorage, requireExists = false)
+        add("Root Directory", File("/"), requireExists = false)
+
+        val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as StorageManager
+        storageManager.storageVolumes
+            .filter { volume ->
+                !volume.isPrimary &&
+                    (volume.state == Environment.MEDIA_MOUNTED ||
+                        volume.state == Environment.MEDIA_MOUNTED_READ_ONLY)
+            }
+            .forEach { volume ->
+                val directory = runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volume.directory
+                    else {
+                        @Suppress("DEPRECATION")
+                        File(volume.path)
+                    }
+                }.getOrNull() ?: return@forEach
+                if (directory.canonicalFile != primaryStorage.canonicalFile) {
+                    val suffix = volume.uuid?.let { " ($it)" }.orEmpty()
+                    add("SD Card$suffix", directory)
+                }
+            }
         return list
     }
+
+    // --- Persisted DocumentsProvider storage locations ---
+    fun getDocumentStorages(): List<DocumentStorageEntry> {
+        val raw = prefs.getString("document_storages_json", null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val label = item.optString("label").ifBlank { "Local storage" }
+                    val uri = item.optString("uri")
+                    val targetPackage = item.optString("targetPackage").ifBlank { null }
+                    val providerAuthority = item.optString("providerAuthority").ifBlank { null }
+                    if (uri.startsWith("content://")) {
+                        add(DocumentStorageEntry(label, uri, targetPackage, providerAuthority))
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun addDocumentStorage(uri: Uri): Result<DocumentStorageEntry> = runCatching {
+        persistDocumentStorage(uri, null, null, null)
+    }
+
+    /** Adds a provider only after verifying that it belongs to the selected app. */
+    fun addTargetDocumentStorage(
+        uri: Uri,
+        targetPackage: String,
+        targetLabel: String? = null
+    ): Result<DocumentStorageEntry> = runCatching {
+        require(DocumentsContract.isTreeUri(uri)) { "Choose a provider folder, not a single document" }
+        val authority = uri.authority
+            ?: throw SecurityException("The selected provider has no authority")
+        @Suppress("DEPRECATION")
+        val provider = context.packageManager.resolveContentProvider(authority, 0)
+        require(provider?.packageName == targetPackage && provider.exported && provider.grantUriPermissions) {
+            "The selected provider is not an exported, URI-granting provider of $targetPackage"
+        }
+        val entry = persistDocumentStorage(uri, targetPackage, authority, targetLabel)
+        val persisted = context.contentResolver.persistedUriPermissions.any { it.uri == uri }
+        if (!persisted) {
+            removeDocumentStorage(uri.toString())
+            throw SecurityException("The provider did not grant persistent access; the root was not saved")
+        }
+        entry
+    }
+
+    private fun persistDocumentStorage(
+        uri: Uri,
+        targetPackage: String?,
+        providerAuthority: String?,
+        targetLabel: String?
+    ): DocumentStorageEntry {
+        val resolver = context.contentResolver
+        val readWrite = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolver.takePersistableUriPermission(uri, readWrite)
+        } catch (_: SecurityException) {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val entry = DocumentStorageEntry(
+            label = targetLabel ?: documentLabel(uri),
+            uri = uri.toString(),
+            targetPackage = targetPackage,
+            providerAuthority = providerAuthority
+        )
+        val locations = getDocumentStorages().filterNot { it.uri == entry.uri }.toMutableList()
+        locations.add(0, entry)
+        prefs.edit().putString("document_storages_json", locations.toJsonArray().toString()).apply()
+        return entry
+    }
+
+    fun removeDocumentStorage(uri: String) {
+        val locations = getDocumentStorages().filterNot { it.uri == uri }
+        prefs.edit().putString("document_storages_json", locations.toJsonArray().toString()).apply()
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(uri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+    }
+
+    private fun documentLabel(uri: Uri): String {
+        return runCatching {
+            val documentId = DocumentsContract.getTreeDocumentId(uri)
+            val documentUri = DocumentsContract.buildDocumentUriUsingTree(uri, documentId)
+            context.contentResolver.query(
+                documentUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val column = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    if (column >= 0) cursor.getString(column) else null
+                } else null
+            }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.takeIf { it.isNotBlank() }
+            ?: "Local storage"
+    }
+
+    private fun List<DocumentStorageEntry>.toJsonArray(): JSONArray =
+        JSONArray().apply {
+            forEach { entry ->
+                put(
+                    JSONObject()
+                        .put("label", entry.label)
+                        .put("uri", entry.uri)
+                        .put("targetPackage", entry.targetPackage ?: JSONObject.NULL)
+                        .put("providerAuthority", entry.providerAuthority ?: JSONObject.NULL)
+                )
+            }
+        }
 
     private fun File.toFileEntry(originalPathForTrash: String? = null): FileEntry {
         val perms = buildString {
@@ -1055,7 +1268,9 @@ class WorkspaceRepository(private val context: Context) {
             sizeBytes = if (isDirectory) 0L else length(),
             lastModifiedMs = lastModified(),
             permissions = perms,
-            childCount = if (isDirectory) (list()?.size ?: 0) else 0,
+            // Directory metadata is intentionally lazy. Listing every child just
+            // to show an item count doubles I/O on every folder navigation.
+            childCount = null,
             originalPathForTrash = originalPathForTrash
         )
     }

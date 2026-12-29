@@ -29,7 +29,7 @@ data class FileEntry(
     val sizeBytes: Long,
     val lastModifiedMs: Long,
     val permissions: String,
-    val childCount: Int = 0,
+    val childCount: Int? = null,
     val isHidden: Boolean = name.startsWith("."),
     val isArchiveEntry: Boolean = false,
     val archiveFilePath: String? = null,
@@ -93,7 +93,9 @@ data class PanelState(
     val errorMessage: String? = null,
     val searchQuery: String? = null,
     val isContentSearch: Boolean = false,
-    val scrollIndex: Int = 0
+    val scrollIndex: Int = 0,
+    val highlightedEntryPath: String? = null,
+    val folderTransitionCue: FolderTransitionCue? = null
 ) {
     val isInsideArchive: Boolean get() = archiveFilePath != null
     val hasSelection: Boolean get() = selectedKeys.isNotEmpty()
@@ -119,6 +121,22 @@ data class BookmarkEntry(
     val id: String,
     val label: String,
     val path: String
+)
+
+/** A user-granted DocumentsProvider root, persisted as a content URI. */
+data class DocumentStorageEntry(
+    val label: String,
+    val uri: String,
+    val targetPackage: String? = null,
+    val providerAuthority: String? = null
+)
+
+/** A short, non-blocking indication of a folder transition in one panel. */
+data class FolderTransitionCue(
+    val id: Long,
+    val fromPath: String,
+    val toPath: String,
+    val entering: Boolean
 )
 
 data class OperationLogEntry(
@@ -260,6 +278,14 @@ sealed class AppScreen {
     data object FolderCompare : AppScreen()
     data object TaskLog : AppScreen()
     data object DeviceInfo : AppScreen()
+    data object Bookmarks : AppScreen()
+    data class DocumentStorage(
+        val rootUri: String,
+        val title: String,
+        val targetPackage: String? = null,
+        val providerAuthority: String? = null
+    ) : AppScreen()
+    data object TargetAppProvider : AppScreen()
     data object Settings : AppScreen()
     data object AppManager : AppScreen()
     data class ApkLab(val prefillPath: String? = null) : AppScreen()

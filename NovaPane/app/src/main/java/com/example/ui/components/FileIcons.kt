@@ -84,11 +84,7 @@ fun formatTimestamp(ms: Long): String {
 }
 
 fun formatDisplayPath(rawPath: String, rootPath: String, extPath: String?): String {
-    return when {
-        rawPath == rootPath -> "/Workspace"
-        rawPath.startsWith("$rootPath/") -> "/Workspace/${rawPath.removePrefix("$rootPath/")}"
-        extPath != null && rawPath == extPath -> "/External"
-        extPath != null && rawPath.startsWith("$extPath/") -> "/External/${rawPath.removePrefix("$extPath/")}"
-        else -> rawPath
-    }
+    // Keep real paths visible. NovaPane's private workspace is an implementation
+    // detail, not a second storage location in the UI.
+    return rawPath
 }

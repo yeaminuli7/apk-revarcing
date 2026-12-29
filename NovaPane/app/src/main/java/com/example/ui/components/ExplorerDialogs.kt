@@ -515,7 +515,12 @@ fun FilePropertiesDialog(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PropRow("Name", entry.name)
                 PropRow("Path", entry.path)
-                PropRow("Type", if (entry.isDirectory) "Directory (${entry.childCount} items)" else entry.category.name)
+                PropRow(
+                    "Type",
+                    if (entry.isDirectory) {
+                        entry.childCount?.let { "Directory ($it items)" } ?: "Directory"
+                    } else entry.category.name
+                )
                 if (!entry.isDirectory) PropRow("Size", "${formatFileSize(entry.sizeBytes)} (${entry.sizeBytes} B)")
                 PropRow("Permissions", entry.permissions)
                 PropRow("Modified", formatTimestamp(entry.lastModifiedMs))
@@ -625,7 +630,7 @@ fun EntryContextMenuSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${if (entry.isDirectory) "${entry.childCount} items" else formatFileSize(entry.sizeBytes)} · ${entry.permissions}",
+                        "${if (entry.isDirectory) entry.childCount?.let { "$it items" } ?: "Directory" else formatFileSize(entry.sizeBytes)} · ${entry.permissions}",
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 10.sp,
                         color = nova.mutedText

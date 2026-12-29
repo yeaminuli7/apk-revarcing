@@ -305,11 +305,14 @@ fun SettingsScreen(
     showPermissions: Boolean,
     compactDensity: Boolean,
     splitMode: SplitLayoutMode,
+    rootBackendEnabled: Boolean,
+    rootBackendChecking: Boolean,
     onToggleDark: () -> Unit,
     onToggleHidden: () -> Unit,
     onTogglePermissions: () -> Unit,
     onToggleCompact: () -> Unit,
     onSelectSplitMode: (SplitLayoutMode) -> Unit,
+    onToggleRootBackend: () -> Unit,
     onBack: () -> Unit
 ) {
     val nova = LocalNovaColors.current
@@ -335,6 +338,14 @@ fun SettingsScreen(
             SettingToggleCard("Show Hidden Files", "Display dotfiles like .recycle_bin", showHidden, onToggleHidden)
             SettingToggleCard("Show Permissions", "Display Unix rwx badges on rows", showPermissions, onTogglePermissions)
             SettingToggleCard("Compact Density", "Show more entries per panel", compactDensity, onToggleCompact)
+            SettingToggleCard(
+                "Optional privileged backend (su)",
+                if (rootBackendChecking) "Verifying su access…" else
+                    "Off by default. Enable only for protected directories; / remains available in normal mode.",
+                rootBackendEnabled,
+                onToggleRootBackend,
+                enabled = !rootBackendChecking
+            )
 
             Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -363,18 +374,24 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingToggleCard(title: String, subtitle: String, checked: Boolean, onToggle: () -> Unit) {
+private fun SettingToggleCard(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    enabled: Boolean = true
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle)
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggle)
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = checked, onCheckedChange = { onToggle() })
+            Switch(checked = checked, enabled = enabled, onCheckedChange = { onToggle() })
         }
     }
 }

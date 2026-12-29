@@ -2,7 +2,10 @@ package com.example
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -23,10 +26,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.ContextCompat
 import com.example.data.*
 import com.example.ui.components.*
 import com.example.ui.theme.NovaPaneTheme
@@ -89,11 +94,54 @@ private fun NovaPaneApp(
     var compressTargets by remember { mutableStateOf<List<FileEntry>?>(null) }
     var propertiesTarget by remember { mutableStateOf<FileEntry?>(null) }
     var contextMenuTarget by remember { mutableStateOf<Pair<PanelSide, FileEntry>?>(null) }
+    var showRootBackendConfirm by remember { mutableStateOf(false) }
+    var pendingTargetPackage by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingTargetLabel by rememberSaveable { mutableStateOf<String?>(null) }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.importUri(uri)
+    }
+
+    val localStorageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) viewModel.addDocumentStorage(uri)
+        else viewModel.toastExternal("No local storage selected")
+    }
+
+    val targetProviderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        val targetPackage = pendingTargetPackage
+        val targetLabel = pendingTargetLabel
+        pendingTargetPackage = null
+        pendingTargetLabel = null
+        if (uri != null && targetPackage != null) {
+            viewModel.addTargetDocumentStorage(uri, targetPackage, targetLabel)
+        } else {
+            viewModel.toastExternal("No target-app provider folder selected")
+        }
+    }
+
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                viewModel.refreshStorageAccess()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
+            addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+            addAction(Intent.ACTION_MEDIA_EJECT)
+            addAction(Intent.ACTION_MEDIA_REMOVED)
+            addAction(Intent.ACTION_MEDIA_CHECKING)
+            addDataScheme("file")
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
     }
 
     var pendingStoragePath by remember { mutableStateOf<String?>(null) }
@@ -246,16 +294,17 @@ private fun NovaPaneApp(
                 drawerContent = {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         NavDrawerContent(
-                            rootPath = rootPath,
-                            extPath = extPath,
                             recycleBinPath = recycleBinPath,
-                            bookmarks = state.bookmarks,
                             storageStats = state.storageStats,
+                            documentStorages = state.documentStorages,
                             storageAccessGranted = state.storageAccessGranted,
                             darkTheme = state.darkTheme,
                             onNavigatePlace = ::navigateToPlace,
+                            onOpenDocumentStorage = viewModel::openDocumentStorage,
+                            onAddLocalStorage = { localStorageLauncher.launch(null) },
+                            onRemoveDocumentStorage = viewModel::removeDocumentStorage,
                             onRequestStorageAccess = { requestStorageAccess() },
-                            onRemoveBookmark = viewModel::removeBookmark,
+                            onRefreshStorage = viewModel::refreshStorageAccess,
                             onOpenScreen = viewModel::openScreen,
                             onToggleTheme = viewModel::toggleDarkTheme,
                             onCloseDrawer = { scope.launch { drawerState.close() } }
@@ -290,6 +339,10 @@ private fun NovaPaneApp(
                         onOpenSort = { side -> showSortForSide = side },
                         onToggleHidden = viewModel::toggleShowHidden,
                         onToggleBookmark = viewModel::toggleBookmark,
+                        onOpenBookmarks = { viewModel.openScreen(AppScreen.Bookmarks) },
+                        onOpenTargetAppProvider = {
+                            viewModel.openScreen(AppScreen.TargetAppProvider)
+                        },
                         onSetAsHome = viewModel::setAsHome,
                         onSwapPanels = viewModel::swapPanels,
                         onOpenSettings = { viewModel.openScreen(AppScreen.Settings) },
@@ -493,6 +546,52 @@ private fun NovaPaneApp(
                     )
                 }
 
+                is AppScreen.Bookmarks -> {
+                    BookmarksScreen(
+                        bookmarks = state.bookmarks,
+                        onBack = { viewModel.navigateBack() },
+                        onOpenBookmark = viewModel::openBookmark,
+                        onRemoveBookmark = viewModel::removeBookmark
+                    )
+                }
+
+                is AppScreen.TargetAppProvider -> {
+                    TargetAppProviderScreen(
+                        documentStorages = state.documentStorages,
+                        onBack = { viewModel.navigateBack() },
+                        onOpenStorage = viewModel::openDocumentStorage,
+                        onOpenApp = { packageName ->
+                            runCatching {
+                                val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+                                    ?: throw ActivityNotFoundException("No launch intent")
+                                context.startActivity(intent)
+                            }.onFailure {
+                                viewModel.toastExternal("Cannot open $packageName; install or enable its provider first")
+                            }
+                        },
+                        onChooseProvider = { packageName, label ->
+                            pendingTargetPackage = packageName
+                            pendingTargetLabel = label
+                            targetProviderLauncher.launch(null)
+                        }
+                    )
+                }
+
+                is AppScreen.DocumentStorage -> {
+                    DocumentStorageScreen(
+                        storage = DocumentStorageEntry(
+                            label = screen.title,
+                            uri = screen.rootUri,
+                            targetPackage = screen.targetPackage,
+                            providerAuthority = screen.providerAuthority
+                        ),
+                        onBack = { viewModel.navigateBack() },
+                        onMessage = { message ->
+                            scope.launch { snackbarHostState.showSnackbar(message) }
+                        }
+                    )
+                }
+
                 is AppScreen.TaskLog -> {
                     TaskLogScreen(
                         logs = state.logs,
@@ -515,11 +614,17 @@ private fun NovaPaneApp(
                         showPermissions = state.showPermissions,
                         compactDensity = state.compactDensity,
                         splitMode = state.splitMode,
+                        rootBackendEnabled = state.rootBackendEnabled,
+                        rootBackendChecking = state.rootBackendChecking,
                         onToggleDark = viewModel::toggleDarkTheme,
                         onToggleHidden = viewModel::toggleShowHidden,
                         onTogglePermissions = viewModel::toggleShowPermissions,
                         onToggleCompact = viewModel::toggleCompactDensity,
                         onSelectSplitMode = viewModel::setSplitMode,
+                        onToggleRootBackend = {
+                            if (state.rootBackendEnabled) viewModel.disableRootBackend()
+                            else showRootBackendConfirm = true
+                        },
                         onBack = { viewModel.navigateBack() }
                     )
                 }
@@ -546,6 +651,29 @@ private fun NovaPaneApp(
     }
 
     // --- Dialogs & Bottom Sheets ---
+    if (showRootBackendConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRootBackendConfirm = false },
+            title = { Text("Enable optional privileged backend?") },
+            text = {
+                Text(
+                    "This can request su access for protected directories such as /data and /system. " +
+                        "Normal mode remains the default and / can still be browsed without root. " +
+                        "The backend stays disabled unless su verification succeeds. Other-app private data still requires a target-app DocumentsProvider."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRootBackendConfirm = false
+                    viewModel.enableRootBackend()
+                }) { Text("Verify su and enable") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRootBackendConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showCreateDialog) {
         CreateEntryDialog(
             onDismiss = { showCreateDialog = false },
