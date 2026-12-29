@@ -20,6 +20,9 @@ import com.example.data.ApkReverseEngine
 import com.example.data.DocumentStorageEntry
 import com.example.data.InstalledAppInfo
 import com.example.ui.theme.LocalNovaColors
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,9 +48,12 @@ fun TargetAppProviderScreen(
         scope.launch {
             val loadedApps = ApkReverseEngine.listInstalledApps(context, includeSystem = includeSystem)
             apps = loadedApps
-            val discovered = mutableMapOf<String, List<String>>()
-            loadedApps.forEach { app ->
-                discovered[app.packageName] = ApkReverseEngine.listProviderAuthorities(context, app.packageName)
+            val discovered = coroutineScope {
+                loadedApps.map { app ->
+                    async {
+                        app.packageName to ApkReverseEngine.listProviderAuthorities(context, app.packageName)
+                    }
+                }.awaitAll().toMap()
             }
             providerAuthorities = discovered
             loading = false
@@ -73,7 +79,7 @@ fun TargetAppProviderScreen(
                 },
                 title = { Text("Target app provider") },
                 actions = {
-                    IconButton(onClick = ::load) {
+                    IconButton(onClick = { load() }) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Refresh apps")
                     }
                 }
@@ -165,7 +171,7 @@ fun TargetAppProviderScreen(
             } else if (filtered.isEmpty()) {
                 item {
                     Text(
-                        "No visible apps match. Check package visibility or choose a provider from Android’s picker afterward.",
+                        "No visible apps match. Check package visibility or open an app to enable its provider.",
                         color = nova.mutedText,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(12.dp)
@@ -177,7 +183,7 @@ fun TargetAppProviderScreen(
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = authorities.isNotEmpty()) {
+                        modifier = Modifier.fillMaxWidth().clickable {
                             onChooseProvider(app.packageName, app.label)
                         }
                     ) {
@@ -192,7 +198,7 @@ fun TargetAppProviderScreen(
                             )
                             Text(
                                 if (authorities.isEmpty()) {
-                                    "No exported provider detected; open the app to enable one"
+                                    "No exported provider detected; open the app, then try Android’s picker"
                                 } else {
                                     "Provider: ${authorities.joinToString()}"
                                 },
@@ -206,7 +212,6 @@ fun TargetAppProviderScreen(
                                     Text("Open app", fontSize = 11.sp)
                                 }
                                 TextButton(
-                                    enabled = authorities.isNotEmpty(),
                                     onClick = { onChooseProvider(app.packageName, app.label) }
                                 ) {
                                     Text("Choose provider", fontSize = 11.sp)

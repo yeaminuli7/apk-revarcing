@@ -355,7 +355,14 @@ private fun DocumentStorageRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text("DocumentsProvider storage", fontSize = 10.sp, color = nova.mutedText)
+            Text(
+                if (storage.targetPackage != null) "Target app provider · ${storage.targetPackage}"
+                else "User-granted SAF · not verified target-app access",
+                fontSize = 10.sp,
+                color = nova.mutedText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         IconButton(onClick = onRemove) {
             Icon(Icons.Rounded.Close, contentDescription = "Remove ${storage.label}", tint = nova.mutedText, modifier = Modifier.size(18.dp))

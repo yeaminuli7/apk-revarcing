@@ -23,6 +23,16 @@ import java.util.zip.ZipOutputStream
 @Config(sdk = [36])
 class WorkspaceRepositoryTest {
     @Test
+    fun appOwnedWorkspaceIsNotMisclassifiedAsPrivileged() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = WorkspaceRepository(context)
+
+        assertFalse(repository.isPrivilegedPath(repository.rootDir.absolutePath))
+        assertTrue(repository.canAccessPath(repository.rootDir.absolutePath))
+        assertTrue(repository.isPrivilegedPath("/data/user/0/another.app/files"))
+    }
+
+    @Test
     fun zipCreationExcludesItselfAndExtractionRestoresFiles() {
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()

@@ -93,7 +93,12 @@ fun DocumentStorageScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text(if (currentUri == storage.uri) storage.label else storage.label + "/" + currentUri.lastPathSegment) },
+                title = {
+                    Text(
+                        if (currentUri == storage.uri) storage.label
+                        else storage.label + "/" + (Uri.parse(currentUri).lastPathSegment ?: "folder")
+                    )
+                },
                 actions = {
                     IconButton(onClick = { createDirectory = true }) {
                         Icon(Icons.Rounded.CreateNewFolder, contentDescription = "New folder")

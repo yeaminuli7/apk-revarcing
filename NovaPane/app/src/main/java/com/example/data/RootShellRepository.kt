@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import android.util.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -33,7 +34,10 @@ class RootShellRepository(context: Context) {
      * Checks su only when the user explicitly requests backend verification.
      * The backend stays disabled until this check succeeds.
      */
-    suspend fun checkAccess(): Result<Unit> = execute("id", requireEnabled = false).map { Unit }
+    suspend fun checkAccess(): Result<Unit> = execute("id", requireEnabled = false).map { output ->
+        require(Regex("uid=0\\b").containsMatchIn(output)) { "su did not return a root id" }
+        Unit
+    }
 
     suspend fun listDirectory(path: String, showHidden: Boolean): Result<List<FileEntry>> =
         withContext(Dispatchers.IO) {
@@ -58,6 +62,7 @@ class RootShellRepository(context: Context) {
                     if (columns.size != 5 || columns[0] !in setOf("d", "f")) return@mapNotNull null
                     val name = columns[1]
                     if (name.isBlank() || name == "." || name == ".." || name.contains('/')) return@mapNotNull null
+                    if (name.contains('\t') || name.contains('\n') || name.contains('\r')) return@mapNotNull null
                     if (!showHidden && name.startsWith('.')) return@mapNotNull null
                     val isDirectory = columns[0] == "d"
                     FileEntry(
@@ -75,12 +80,14 @@ class RootShellRepository(context: Context) {
 
     suspend fun readBytes(path: String, maxBytes: Int): Result<ByteArray> = withContext(Dispatchers.IO) {
         runCatching {
-            require(maxBytes > 0) { "Byte limit must be positive" }
+            require(maxBytes > 0 && maxBytes < Int.MAX_VALUE) { "Byte limit must be positive and bounded" }
             val quoted = shellQuote(requireAbsolutePath(path))
             // Base64 keeps arbitrary bytes intact while crossing the shell
             // boundary. head bounds the amount read for preview operations.
-            val encoded = execute("head -c ${maxBytes + 1} $quoted | base64")
-                .getOrThrow()
+            val encoded = execute(
+                "if [ ! -f $quoted ] || [ ! -r $quoted ]; then exit 1; fi; " +
+                    "head -c ${maxBytes + 1} $quoted | base64"
+            ).getOrThrow()
                 .replace(Regex("\\s"), "")
             val bytes = try {
                 Base64.decode(encoded, Base64.NO_WRAP)
@@ -101,6 +108,7 @@ class RootShellRepository(context: Context) {
                 ?: throw IOException("File has no parent folder")
             execute("mkdir -p ${shellQuote(parent)}").getOrThrow()
             execute("printf '%s' '${encoded}' | base64 -d > ${shellQuote(target)}").getOrThrow()
+            Unit
         }
     }
 
@@ -149,26 +157,52 @@ class RootShellRepository(context: Context) {
                 "if [ ! -e ${shellQuote(target)} ] && [ ! -L ${shellQuote(target)} ]; then exit 1; fi; " +
                     "rm -rf -- ${shellQuote(target)}"
             ).getOrThrow()
+            Unit
         }
     }
 
-    suspend fun copyOrMove(sourcePath: String, targetDirectory: String, isMove: Boolean): Result<File> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val source = requireAbsolutePath(sourcePath)
-                val targetDir = requireAbsolutePath(targetDirectory)
-                requireSafeMutation(source)
-                requireSafeMutationDirectory(targetDir)
-                val destination = File(targetDir, File(source).name).absolutePath
-                requireSafeMutation(destination)
-                val command = if (isMove) "mv" else "cp -R"
-                execute(
-                    "if [ -e ${shellQuote(destination)} ] || [ -L ${shellQuote(destination)} ]; then exit 1; fi; " +
-                        "$command ${shellQuote(source)} ${shellQuote(destination)}"
-                ).getOrThrow()
-                File(destination)
-            }
+    suspend fun pathExists(path: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val quoted = shellQuote(requireAbsolutePath(path))
+            val output = execute("if [ -e $quoted ] || [ -L $quoted ]; then printf 1; else printf 0; fi").getOrThrow()
+            output.trim() == "1"
         }
+    }
+
+    suspend fun ensureDirectory(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val directory = requireAbsolutePath(path)
+            requireSafeMutationDirectory(directory)
+            execute("mkdir -p ${shellQuote(directory)}").getOrThrow()
+            Unit
+        }
+    }
+
+    suspend fun copyOrMove(
+        sourcePath: String,
+        targetDirectory: String,
+        isMove: Boolean,
+        destinationName: String? = null,
+        overwrite: Boolean = false
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val source = requireAbsolutePath(sourcePath)
+            val targetDir = requireAbsolutePath(targetDirectory)
+            requireSafeMutation(source)
+            requireSafeMutationDirectory(targetDir)
+            val safeName = destinationName?.let(WorkspaceRepository::requireSafeFileName)
+                ?: WorkspaceRepository.requireSafeFileName(File(source).name)
+            val destination = File(targetDir, safeName).absolutePath
+            requireSafeMutation(destination)
+            val command = if (isMove) "mv" else "cp -R"
+            val overwriteCommand = if (overwrite) "rm -rf -- ${shellQuote(destination)}; " else
+                "if [ -e ${shellQuote(destination)} ] || [ -L ${shellQuote(destination)} ]; then exit 1; fi; "
+            execute(
+                overwriteCommand + "$command ${shellQuote(source)} ${shellQuote(destination)}"
+            ).getOrThrow()
+            File(destination)
+        }
+    }
 
     private fun requireAbsolutePath(path: String): String {
         require(path.startsWith('/')) { "Privileged paths must be absolute" }
@@ -181,6 +215,10 @@ class RootShellRepository(context: Context) {
 
     private fun requireSafeMutationDirectory(path: String) {
         val normalized = File(path).absolutePath
+        require(
+            !normalized.startsWith("/proc/") && !normalized.startsWith("/sys/") &&
+                !normalized.startsWith("/dev/") && normalized !in setOf("/proc", "/sys", "/dev")
+        ) { "Mutating pseudo-filesystems is not allowed" }
         val forbidden = setOf(
             "/",
             File(appContext.filesDir, "workspace").absolutePath,
@@ -191,8 +229,12 @@ class RootShellRepository(context: Context) {
 
     private fun requireSafeMutation(path: String) {
         val normalized = File(path).absolutePath
+        require(
+            !normalized.startsWith("/proc/") && !normalized.startsWith("/sys/") &&
+                !normalized.startsWith("/dev/")
+        ) { "Mutating pseudo-filesystems is not allowed" }
         val forbidden = setOf(
-            "/", "/data", "/system", "/vendor", "/product", "/odm", "/apex",
+            "/", "/data", "/system", "/vendor", "/product", "/odm", "/apex", "/proc", "/sys", "/dev", "/etc",
             "/storage", "/storage/emulated", "/storage/emulated/0",
             File(appContext.filesDir, "workspace").absolutePath,
             File(appContext.filesDir, "workspace/.recycle_bin").absolutePath
@@ -242,6 +284,10 @@ class RootShellRepository(context: Context) {
                 throw IOException(text.ifBlank { "Root command failed (exit $exitCode)" })
             }
             Result.success(text)
+        } catch (error: TimeoutCancellationException) {
+            process?.destroy()
+            output?.cancel()
+            Result.failure(IOException("Root shell output timed out; disable the privileged backend and retry"))
         } catch (error: CancellationException) {
             process?.destroy()
             output?.cancel()

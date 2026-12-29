@@ -95,6 +95,7 @@ private fun NovaPaneApp(
     var propertiesTarget by remember { mutableStateOf<FileEntry?>(null) }
     var contextMenuTarget by remember { mutableStateOf<Pair<PanelSide, FileEntry>?>(null) }
     var showRootBackendConfirm by remember { mutableStateOf(false) }
+    var showTargetProviderConfirm by remember { mutableStateOf(false) }
     var pendingTargetPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTargetLabel by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -572,7 +573,7 @@ private fun NovaPaneApp(
                         onChooseProvider = { packageName, label ->
                             pendingTargetPackage = packageName
                             pendingTargetLabel = label
-                            targetProviderLauncher.launch(null)
+                            showTargetProviderConfirm = true
                         }
                     )
                 }
@@ -651,6 +652,37 @@ private fun NovaPaneApp(
     }
 
     // --- Dialogs & Bottom Sheets ---
+    if (showTargetProviderConfirm) {
+        AlertDialog(
+            onDismissRequest = {
+                showTargetProviderConfirm = false
+                pendingTargetPackage = null
+                pendingTargetLabel = null
+            },
+            title = { Text("Grant target-app provider access?") },
+            text = {
+                Text(
+                    "Choose a folder exposed by ${pendingTargetLabel ?: "the target app"} " +
+                        "(${pendingTargetPackage ?: "unknown package"}). Android must show and grant its DocumentsProvider. " +
+                        "NovaPane will verify the provider owner before saving it; this does not bypass private-app permissions."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showTargetProviderConfirm = false
+                    if (pendingTargetPackage != null) targetProviderLauncher.launch(null)
+                }) { Text("Choose provider folder") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showTargetProviderConfirm = false
+                    pendingTargetPackage = null
+                    pendingTargetLabel = null
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showRootBackendConfirm) {
         AlertDialog(
             onDismissRequest = { showRootBackendConfirm = false },

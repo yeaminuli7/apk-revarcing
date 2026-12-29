@@ -519,6 +519,14 @@ class WorkspaceRepository(private val context: Context) {
         ensureStorageAccess(targetDir)
         sourcePaths.forEach(::ensureStorageAccess)
         val target = File(targetDir).canonicalFile
+        if (rootBackendEnabled && (isPrivilegedPath(targetDir) || sourcePaths.any(::isPrivilegedPath))) {
+            return@withContext sourcePaths.mapNotNull { sp ->
+                val src = File(sp).canonicalFile
+                val destination = File(target, src.name)
+                val exists = rootShell.pathExists(destination.absolutePath).getOrThrow()
+                if (exists && destination.canonicalFile != src) src.name else null
+            }
+        }
         sourcePaths.mapNotNull { sp ->
             val src = File(sp).canonicalFile
             val destination = File(target, src.name)
@@ -543,6 +551,54 @@ class WorkspaceRepository(private val context: Context) {
             )
             require(sourcePaths.map { File(it).canonicalFile }.none { it in protectedSources }) {
                 "A storage root cannot be moved"
+            }
+            if (rootBackendEnabled && (isPrivilegedPath(targetDir) || sourcePaths.any(::isPrivilegedPath))) {
+                require(sourcePaths.isNotEmpty()) { "Select at least one item" }
+                val target = File(targetDir).canonicalFile
+                val sources = sourcePaths.map { File(it).canonicalFile }.distinct()
+                sources.forEach { source ->
+                    require(rootShell.pathExists(source.absolutePath).getOrThrow()) {
+                        "Source missing: ${source.name}"
+                    }
+                    require(source != target) { "Cannot transfer a folder to itself" }
+                    require(!target.absolutePath.startsWith(source.absolutePath + File.separator)) {
+                        "Cannot transfer a folder into itself"
+                    }
+                }
+                rootShell.ensureDirectory(target.absolutePath).getOrThrow()
+                var count = 0
+                for (source in sources) {
+                    val base = source.name.substringBeforeLast('.')
+                    val extension = if (source.name.contains('.')) ".${source.name.substringAfterLast('.')}" else ""
+                    var destinationName = source.name
+                    var overwrite = false
+                    var destination = File(target, destinationName)
+                    if (rootShell.pathExists(destination.absolutePath).getOrThrow()) {
+                        when (conflictAction) {
+                            ConflictAction.SKIP -> continue
+                            ConflictAction.OVERWRITE -> overwrite = true
+                            ConflictAction.KEEP_BOTH -> {
+                                var suffix = 1
+                                do {
+                                    destinationName = "${base}_copy$suffix$extension"
+                                    suffix++
+                                    destination = File(target, destinationName)
+                                } while (rootShell.pathExists(destination.absolutePath).getOrThrow())
+                            }
+                        }
+                    }
+                    require(destination.canonicalFile != source) { "Source and destination are identical" }
+                    rootShell.copyOrMove(
+                        source.absolutePath,
+                        target.absolutePath,
+                        isMove,
+                        destinationName,
+                        overwrite
+                    ).getOrThrow()
+                    count++
+                }
+                appendLog(log(if (isMove) "MOVE" else "COPY", "$count item(s) → ${target.name}"))
+                return@runCatching count
             }
             val target = File(targetDir)
             val summary = FileTransfer.execute(sourcePaths, target, isMove, conflictAction)
@@ -1057,9 +1113,21 @@ class WorkspaceRepository(private val context: Context) {
 
     /** Paths which ordinary Android apps generally cannot enumerate or modify. */
     fun isPrivilegedPath(path: String): Boolean {
-        val normalized = File(path).absolutePath
+        val normalized = runCatching { File(path).canonicalFile.absolutePath }
+            .getOrElse { File(path).absolutePath }
+        val appOwnedRoots = listOfNotNull(
+            runCatching { context.filesDir.canonicalFile }.getOrNull(),
+            runCatching { context.cacheDir.canonicalFile }.getOrNull(),
+            runCatching { File(context.applicationInfo.dataDir).canonicalFile }.getOrNull(),
+            runCatching { externalAppDir?.canonicalFile }.getOrNull()
+        )
+        if (appOwnedRoots.any { root ->
+                normalized == root.absolutePath || normalized.startsWith(root.absolutePath + File.separator)
+            }
+        ) return false
         val roots = listOf(
             "/data", "/system", "/vendor", "/product", "/odm", "/apex",
+            "/proc", "/sys", "/dev", "/etc",
             "/storage/emulated/0/Android/data", "/storage/emulated/0/Android/obb",
             "/sdcard/Android/data", "/sdcard/Android/obb"
         )
@@ -1124,8 +1192,11 @@ class WorkspaceRepository(private val context: Context) {
                 val directory = runCatching {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volume.directory
                     else {
-                        @Suppress("DEPRECATION")
-                        File(volume.path)
+                        // StorageVolume.path was removed from the public SDK
+                        // surface; reflect it only on pre-Android-11 devices.
+                        val legacyPath = volume.javaClass.getMethod("getPath").invoke(volume) as? String
+                            ?: throw IllegalStateException("Storage volume path is unavailable")
+                        File(legacyPath)
                     }
                 }.getOrNull() ?: return@forEach
                 if (directory.canonicalFile != primaryStorage.canonicalFile) {
@@ -1171,7 +1242,7 @@ class WorkspaceRepository(private val context: Context) {
             ?: throw SecurityException("The selected provider has no authority")
         @Suppress("DEPRECATION")
         val provider = context.packageManager.resolveContentProvider(authority, 0)
-        require(provider?.packageName == targetPackage && provider.exported && provider.grantUriPermissions) {
+        require(provider != null && provider.packageName == targetPackage && provider.exported && provider.grantUriPermissions) {
             "The selected provider is not an exported, URI-granting provider of $targetPackage"
         }
         val entry = persistDocumentStorage(uri, targetPackage, authority, targetLabel)
@@ -1206,6 +1277,28 @@ class WorkspaceRepository(private val context: Context) {
         locations.add(0, entry)
         prefs.edit().putString("document_storages_json", locations.toJsonArray().toString()).apply()
         return entry
+    }
+
+    /** Revalidates persisted target-provider metadata before opening a saved root. */
+    fun verifyTargetDocumentStorage(entry: DocumentStorageEntry): Result<Unit> = runCatching {
+        val targetPackage = entry.targetPackage ?: return@runCatching
+        val uri = Uri.parse(entry.uri)
+        require(DocumentsContract.isTreeUri(uri)) { "Saved target root is not a provider tree" }
+        val authority = uri.authority
+            ?: throw SecurityException("Saved target provider has no authority")
+        require(entry.providerAuthority == null || entry.providerAuthority == authority) {
+            "Saved provider authority does not match its URI"
+        }
+        @Suppress("DEPRECATION")
+        val provider = context.packageManager.resolveContentProvider(authority, 0)
+        if (provider != null) {
+            require(provider.packageName == targetPackage && provider.exported && provider.grantUriPermissions) {
+                "The saved provider is no longer exported by $targetPackage"
+            }
+        }
+        require(context.contentResolver.persistedUriPermissions.any { it.uri == uri }) {
+            "Android permission for this provider root is missing; grant it again"
+        }
     }
 
     fun removeDocumentStorage(uri: String) {

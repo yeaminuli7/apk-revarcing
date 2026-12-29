@@ -160,7 +160,7 @@ object ApkReverseEngine {
                 val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.getPackageInfo(
                         packageName,
-                        PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS)
+                        PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS.toLong())
                     )
                 } else {
                     @Suppress("DEPRECATION")

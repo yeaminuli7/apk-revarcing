@@ -134,7 +134,8 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                     logs = logs,
                     storageStats = stats,
                     documentStorages = documentStorages,
-                    storageAccessGranted = accessGranted
+                    storageAccessGranted = accessGranted,
+                    rootBackendEnabled = repository.rootBackendEnabled
                 )
             }
         }
@@ -169,6 +170,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(rootBackendChecking = false, rootBackendEnabled = true)
                 }
                 toast("Optional privileged backend enabled")
+                refreshBothPanels()
             } else {
                 repository.setRootBackendEnabled(false)
                 _uiState.update {
@@ -430,27 +432,33 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openArchiveInPanel(side: PanelSide, archivePath: String, internalPath: String = "") {
-        navigationRequests[side] = ++nextNavigationRequest
+        val requestId = ++nextNavigationRequest
+        navigationRequests[side] = requestId
         updatePanel(side) { it.copy(isLoading = true, errorMessage = null, searchQuery = null) }
         val panel = getPanel(side)
         viewModelScope.launch {
             val result = repository.listArchiveEntries(archivePath, internalPath, panel.sortField, panel.sortOrder)
             result.onSuccess { list ->
-                updatePanel(side) {
-                    it.copy(
-                        archiveFilePath = archivePath,
-                        archiveInternalPath = internalPath,
-                        entries = list,
-                        selectedKeys = emptySet(),
-                        isLoading = false,
-                        errorMessage = null
-                    )
+                if (navigationRequests[side] == requestId) {
+                    updatePanel(side) {
+                        it.copy(
+                            archiveFilePath = archivePath,
+                            archiveInternalPath = internalPath,
+                            entries = list,
+                            selectedKeys = emptySet(),
+                            isLoading = false,
+                            errorMessage = null,
+                            highlightedEntryPath = archivePath
+                        )
+                    }
                 }
             }.onFailure { err ->
-                updatePanel(side) {
-                    it.copy(isLoading = false, errorMessage = err.message ?: "Invalid archive")
+                if (navigationRequests[side] == requestId) {
+                    updatePanel(side) {
+                        it.copy(isLoading = false, errorMessage = err.message ?: "Invalid archive")
+                    }
+                    toast("Cannot open archive: ${err.message}")
                 }
-                toast("Cannot open archive: ${err.message}")
             }
         }
     }
@@ -574,17 +582,23 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             refreshPanel(side)
             return
         }
+        val requestId = ++nextNavigationRequest
+        navigationRequests[side] = requestId
         updatePanel(side) { it.copy(isLoading = true, searchQuery = query, isContentSearch = contentSearch) }
         viewModelScope.launch {
             repository.searchFiles(panel.currentPath, query, contentSearch, useRegex, caseSensitive)
                 .onSuccess { list ->
-                    updatePanel(side) {
-                        it.copy(entries = list, selectedKeys = emptySet(), isLoading = false, errorMessage = null)
+                    if (navigationRequests[side] == requestId && getPanel(side).searchQuery == query) {
+                        updatePanel(side) {
+                            it.copy(entries = list, selectedKeys = emptySet(), isLoading = false, errorMessage = null)
+                        }
+                        toast("Found ${list.size} match(es)")
                     }
-                    toast("Found ${list.size} match(es)")
                 }
                 .onFailure { e ->
-                    updatePanel(side) { it.copy(isLoading = false, errorMessage = e.message) }
+                    if (navigationRequests[side] == requestId && getPanel(side).searchQuery == query) {
+                        updatePanel(side) { it.copy(isLoading = false, errorMessage = e.message) }
+                    }
                 }
         }
     }
@@ -965,14 +979,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess { entry ->
                 _uiState.update { it.copy(documentStorages = repository.getDocumentStorages()) }
                 toast("Added ${entry.label} · ${entry.targetPackage}")
-                openScreen(
-                    AppScreen.DocumentStorage(
-                        entry.uri,
-                        entry.label,
-                        entry.targetPackage,
-                        entry.providerAuthority
-                    )
-                )
+                showDocumentStorage(entry)
             }.onFailure { error ->
                 toast("Target provider access was not granted: ${error.message ?: "provider verification failed"}")
             }
@@ -986,6 +993,19 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openDocumentStorage(entry: DocumentStorageEntry) {
+        if (entry.targetPackage == null) {
+            showDocumentStorage(entry)
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { repository.verifyTargetDocumentStorage(entry) }
+            result.onSuccess { showDocumentStorage(entry) }.onFailure { error ->
+                toast("Target provider is unavailable: ${error.message ?: "grant it again"}")
+            }
+        }
+    }
+
+    private fun showDocumentStorage(entry: DocumentStorageEntry) {
         openScreen(
             AppScreen.DocumentStorage(
                 entry.uri,
