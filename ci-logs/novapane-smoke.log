@@ -1,0 +1,971 @@
++ SDK=/usr/local/lib/android/sdk
++ export PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/emulator:/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ SM=/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
++ export ANDROID_AVD_HOME=/home/runner/.android/avd
++ ANDROID_AVD_HOME=/home/runner/.android/avd
++ export ANDROID_SDK_HOME=/home/runner/.android
++ ANDROID_SDK_HOME=/home/runner/.android
++ mkdir -p /home/runner/.android/avd
++ AVD_NAME=novapane-smoke
++ IMAGE='system-images;android-36;google_apis;x86_64'
++ RESULT=0
++ EMULATOR_PID=
++ STORAGE_TEST_DIR=/sdcard/NovaPaneSmoke
++ trap cleanup EXIT
++ yes
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+yes: standard output: Broken pipe
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager emulator platform-tools 'platforms;android-36' 'system-images;android-36;google_apis;x86_64'
+Loading package information...                                                  Loading local repository...                                                     [                                       ] 3% Loading local repository...        [                                       ] 3% Fetch remote repository...         [=                                      ] 3% Fetch remote repository...         [=                                      ] 4% Fetch remote repository...         [=                                      ] 5% Fetch remote repository...         [==                                     ] 5% Fetch remote repository...         [==                                     ] 6% Fetch remote repository...         [==                                     ] 7% Fetch remote repository...         [==                                     ] 7% Computing updates...               [===                                    ] 8% Computing updates...               [===                                    ] 10% Computing updates...              [===                                    ] 10% Installing Android Emulator       [===                                    ] 10% Downloading emulator-linux_x64-169[====                                   ] 10% Downloading emulator-linux_x64-169[====                                   ] 11% Downloading emulator-linux_x64-169[====                                   ] 12% Downloading emulator-linux_x64-169[=====                                  ] 13% Downloading emulator-linux_x64-169[=====                                  ] 14% Downloading emulator-linux_x64-169[=====                                  ] 15% Downloading emulator-linux_x64-169[======                                 ] 15% Downloading emulator-linux_x64-169[======                                 ] 16% Downloading emulator-linux_x64-169[======                                 ] 17% Downloading emulator-linux_x64-169[=======                                ] 18% Downloading emulator-linux_x64-169[=======                                ] 19% Downloading emulator-linux_x64-169[=======                                ] 20% Downloading emulator-linux_x64-169[========                               ] 20% Downloading emulator-linux_x64-169[========                               ] 21% Downloading emulator-linux_x64-169[========                               ] 21% Unzipping...                      [========                               ] 21% Unzipping... emulator/            [========                               ] 21% Unzipping... emulator/resources/  [========                               ] 21% Unzipping... emulator/qsn         [========                               ] 21% Unzipping... emulator/emulator    [========                               ] 21% Unzipping... emulator/netsimd     [========                               ] 22% Unzipping... emulator/netsimd     [========                               ] 22% Unzipping... emulator/bin64/      [========                               ] 22% Unzipping... emulator/qemu/       [========                               ] 22% Unzipping... emulator/NOTICE.txt  [========                               ] 22% Unzipping... emulator/crashpad_han[========                               ] 22% Unzipping... emulator/source.prope[========                               ] 22% Unzipping... emulator/nimble_bridg[========                               ] 22% Unzipping... emulator/LICENSE     [========                               ] 22% Unzipping... emulator/lib/        [========                               ] 22% Unzipping... emulator/qemu-img    [========                               ] 22% Unzipping... emulator/include/    [========                               ] 22% Unzipping... emulator/NOTICE.csv  [========                               ] 22% Unzipping... emulator/lib64/      [========                               ] 22% Unzipping... emulator/emulator-che[========                               ] 22% Unzipping... emulator/crashreport [========                               ] 22% Unzipping... emulator/mksdcard    [========                               ] 22% Unzipping... emulator/resources/To[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/To[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/To[========                               ] 22% Unzipping... emulator/resources/ma[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/sk[========                               ] 22% Unzipping... emulator/resources/de[========                               ] 22% Unzipping... emulator/resources/ma[========                               ] 22% Unzipping... emulator/resources/po[========                               ] 22% Unzipping... emulator/resources/ma[=========                              ] 23% Unzipping... emulator/resources/ma[=========                              ] 23% Unzipping... emulator/resources/sk[=========                              ] 23% Unzipping... emulator/resources/ma[=========                              ] 23% Unzipping... emulator/bin64/e2fsck[=========                              ] 23% Unzipping... emulator/bin64/fsck.e[=========                              ] 23% Unzipping... emulator/bin64/tune2f[=========                              ] 23% Unzipping... emulator/bin64/resize[=========                              ] 23% Unzipping... emulator/bin64/mkfs.e[=========                              ] 23% Unzipping... emulator/qemu/linux-x[=========                              ] 24% Unzipping... emulator/qemu/linux-x[=========                              ] 25% Unzipping... emulator/qemu/linux-x[==========                             ] 25% Unzipping... emulator/qemu/linux-x[==========                             ] 26% Unzipping... emulator/qemu/linux-x[==========                             ] 26% Unzipping... emulator/lib/emulator[==========                             ] 26% Unzipping... emulator/lib/rtc_serv[==========                             ] 26% Unzipping... emulator/lib/advanced[==========                             ] 26% Unzipping... emulator/lib/cmake/  [==========                             ] 26% Unzipping... emulator/lib/emulator[==========                             ] 26% Unzipping... emulator/lib/control_[==========                             ] 26% Unzipping... emulator/lib/emulated[==========                             ] 26% Unzipping... emulator/lib/rtc_serv[==========                             ] 26% Unzipping... emulator/lib/emu-orig[==========                             ] 26% Unzipping... emulator/lib/hardware[==========                             ] 26% Unzipping... emulator/lib/pkgconfi[==========                             ] 26% Unzipping... emulator/lib/pc-bios/[==========                             ] 26% Unzipping... emulator/lib/snapshot[==========                             ] 26% Unzipping... emulator/lib/adb_serv[==========                             ] 26% Unzipping... emulator/lib/hostapd.[==========                             ] 26% Unzipping... emulator/lib/grpc_end[==========                             ] 26% Unzipping... emulator/lib/ca-bundl[==========                             ] 26% Unzipping... emulator/lib/ui_contr[==========                             ] 26% Unzipping... emulator/lib/snapshot[==========                             ] 26% Unzipping... emulator/lib/ice_conf[==========                             ] 26% Unzipping... emulator/lib/libflatb[==========                             ] 26% Unzipping... emulator/lib/emulator[==========                             ] 26% Unzipping... emulator/lib/waterfal[==========                             ] 26% Unzipping... emulator/lib/emulated[==========                             ] 26% Unzipping... emulator/lib/cmake/fl[==========                             ] 26% Unzipping... emulator/lib/pkgconfi[==========                             ] 26% Unzipping... emulator/lib/pc-bios/[==========                             ] 26% Unzipping... emulator/include/flat[==========                             ] 26% Unzipping... emulator/lib64/libgli[==========                             ] 26% Unzipping... emulator/lib64/libpro[==========                             ] 26% Unzipping... emulator/lib64/qt/   [==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/libgfx[==========                             ] 26% Unzipping... emulator/lib64/gles_l[==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/vulkan[==========                             ] 26% Unzipping... emulator/lib64/gles_s[==========                             ] 26% Unzipping... emulator/lib64/libemu[==========                             ] 26% Unzipping... emulator/lib64/libpro[==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/libtcm[==========                             ] 26% Unzipping... emulator/lib64/libima[==========                             ] 26% Unzipping... emulator/lib64/libc++[==========                             ] 26% Unzipping... emulator/lib64/liband[==========                             ] 26% Unzipping... emulator/lib64/libabs[==========                             ] 26% Unzipping... emulator/lib64/gles_a[==========                             ] 26% Unzipping... emulator/lib64/libsha[==========                             ] 26% Unzipping... emulator/lib64/libc++[==========                             ] 26% Unzipping... emulator/lib64/qt/res[==========                             ] 26% Unzipping... emulator/lib64/qt/lib[==========                             ] 26% Unzipping... emulator/lib64/qt/tra[==========                             ] 26% Unzipping... emulator/lib64/qt/plu[==========                             ] 26% Unzipping... emulator/lib64/qt/res[==========                             ] 27% Unzipping... emulator/lib64/qt/res[==========                             ] 27% Unzipping... emulator/lib64/qt/lib[===========                            ] 28% Unzipping... emulator/lib64/qt/lib[===========                            ] 29% Unzipping... emulator/lib64/qt/lib[===========                            ] 30% Unzipping... emulator/lib64/qt/lib[============                           ] 30% Unzipping... emulator/lib64/qt/lib[============                           ] 30% Unzipping... emulator/lib64/qt/tra[============                           ] 30% Unzipping... emulator/lib64/qt/plu[============                           ] 30% Unzipping... emulator/lib64/gles_l[============                           ] 31% Unzipping... emulator/lib64/gles_l[============                           ] 31% Unzipping... emulator/lib64/vulkan[============                           ] 32% Unzipping... emulator/lib64/vulkan[============                           ] 32% Unzipping... emulator/lib64/gles_s[============                           ] 32% Unzipping... emulator/lib64/gles_a[=============                          ] 33% Unzipping... emulator/lib64/gles_a[=====================                  ] 55% Unzipping... emulator/lib64/gles_a[=====================                  ] 55% Installing Google APIs Intel x86_6[=====================                  ] 55% Downloading x86_64-36_r07.zip... e[======================                 ] 55% Downloading x86_64-36_r07.zip... e[======================                 ] 56% Downloading x86_64-36_r07.zip... e[======================                 ] 57% Downloading x86_64-36_r07.zip... e[=======================                ] 58% Downloading x86_64-36_r07.zip... e[=======================                ] 59% Downloading x86_64-36_r07.zip... e[=======================                ] 60% Downloading x86_64-36_r07.zip... e[========================               ] 60% Downloading x86_64-36_r07.zip... e[========================               ] 61% Downloading x86_64-36_r07.zip... e[========================               ] 62% Downloading x86_64-36_r07.zip... e[=========================              ] 63% Downloading x86_64-36_r07.zip... e[=========================              ] 64% Downloading x86_64-36_r07.zip... e[=========================              ] 65% Downloading x86_64-36_r07.zip... e[==========================             ] 65% Downloading x86_64-36_r07.zip... e[==========================             ] 66% Downloading x86_64-36_r07.zip... e[==========================             ] 66% Unzipping... emulator/lib64/gles_a[==========================             ] 66% Unzipping... x86_64/NOTICE.txt    [==========================             ] 66% Unzipping... x86_64/VerifiedBootPa[==========================             ] 66% Unzipping... x86_64/advancedFeatur[==========================             ] 66% Unzipping... x86_64/build.prop    [==========================             ] 66% Unzipping... x86_64/data/empty_dat[==========================             ] 66% Unzipping... x86_64/data/local.pro[==========================             ] 66% Unzipping... x86_64/data/misc/Gold[==========================             ] 66% Unzipping... x86_64/data/misc/emul[==========================             ] 66% Unzipping... x86_64/data/misc/mode[==========================             ] 66% Unzipping... x86_64/data/misc/pixe[==========================             ] 66% Unzipping... x86_64/encryptionkey.[==========================             ] 66% Unzipping... x86_64/kernel-ranchu [==========================             ] 66% Unzipping... x86_64/kernel_cmdline[==========================             ] 66% Unzipping... x86_64/ramdisk.img   [==========================             ] 66% Unzipping... x86_64/source.propert[==========================             ] 66% Unzipping... x86_64/system.img    [==========================             ] 67% Unzipping... x86_64/system.img    [===========================            ] 68% Unzipping... x86_64/system.img    [===========================            ] 69% Unzipping... x86_64/system.img    [===========================            ] 70% Unzipping... x86_64/system.img    [============================           ] 70% Unzipping... x86_64/system.img    [============================           ] 71% Unzipping... x86_64/system.img    [============================           ] 72% Unzipping... x86_64/system.img    [=============================          ] 73% Unzipping... x86_64/system.img    [=============================          ] 74% Unzipping... x86_64/system.img    [=============================          ] 75% Unzipping... x86_64/system.img    [==============================         ] 75% Unzipping... x86_64/system.img    [==============================         ] 76% Unzipping... x86_64/system.img    [==============================         ] 77% Unzipping... x86_64/system.img    [==============================         ] 77% Unzipping... x86_64/vendor.img    [==============================         ] 78% Unzipping... x86_64/vendor.img    [=======================================] 100% Unzipping... x86_64/vendor.img   
+
++ '[' 0 -eq 0 ']'
++ echo no
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/avdmanager create avd --force -n novapane-smoke --package 'system-images;android-36;google_apis;x86_64' --device pixel_6
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/avdmanager list avd
+Available Android Virtual Devices:
+    Name: novapane-smoke
+  Device: pixel_6 (Google)
+    Path: /home/runner/.android/avd/novapane-smoke.avd
+  Target: Google APIs (Google Inc.)
+          Based on: Android 16.0 ("Baklava") Tag/ABI: google_apis/x86_64
+  Sdcard: 512 MB
++ ls -la /home/runner/.android/avd
+total 16
+drwxr-xr-x 3 runner runner 4096 Dec 29 01:57 .
+drwxr-xr-x 4 runner runner 4096 Dec 29 01:56 ..
+drwxr-xr-x 2 runner runner 4096 Dec 29 01:57 novapane-smoke.avd
+-rw-r--r-- 1 runner runner   91 Dec 29 01:57 novapane-smoke.ini
++ '[' 0 -eq 0 ']'
++ EMULATOR_PID=2935
++ /usr/local/lib/android/sdk/emulator/emulator -avd novapane-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot -wipe-data
++ '[' 0 -eq 0 ']'
++ BOOTED=0
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 1
++ adb shell getprop sys.boot_completed
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ sleep 2
++ for i in $(seq 1 90)
++ adb shell getprop sys.boot_completed
++ grep -q 1
++ BOOTED=1
++ break
++ adb devices
+List of devices attached
+emulator-5554	device
+
++ '[' 1 -ne 1 ']'
++ '[' 0 -eq 0 ']'
++ PKG=com.aistudio.novapane.mgrxkv
++ ACT=com.example.MainActivity
++ APK=NovaPane/app/build/outputs/apk/debug/app-debug.apk
++ TEST_APK=NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
++ adb uninstall com.aistudio.novapane.mgrxkv
+Failure [DELETE_FAILED_INTERNAL_ERROR]
++ true
++ adb install -r NovaPane/app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
++ '[' 0 -eq 0 ']'
++ '[' '!' -f NovaPane/app/build/outputs/apk/debug/app-debug.apk ']'
++ '[' '!' -f NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ']'
++ '[' 0 -eq 0 ']'
++ adb install -r NovaPane/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+Performing Streamed Install
+Success
++ '[' 0 -eq 0 ']'
++ adb shell mkdir -p /sdcard/NovaPaneSmoke
++ adb shell sh -c 'echo storage-ok > /sdcard/NovaPaneSmoke/note.txt'
++ adb shell mkdir -p /sdcard/Download /sdcard/Documents /sdcard/Pictures
++ adb shell sh -c 'echo public-ok > /sdcard/Download/novapane-smoke.txt'
++ adb shell sh -c 'echo public-ok > /sdcard/Documents/novapane-smoke.txt'
++ adb shell sh -c 'echo public-ok > /sdcard/Pictures/novapane-smoke.txt'
++ adb shell appops set --uid com.aistudio.novapane.mgrxkv MANAGE_EXTERNAL_STORAGE deny
++ adb shell am force-stop com.aistudio.novapane.mgrxkv
++ '[' 0 -eq 0 ']'
++ adb shell am start -n com.aistudio.novapane.mgrxkv/com.example.MainActivity
+Starting: Intent { cmp=com.aistudio.novapane.mgrxkv/com.example.MainActivity }
++ sleep 6
++ adb shell input keyevent KEYCODE_BACK
++ sleep 3
++ adb shell dumpsys activity activities
++ grep -q 'mResumedActivity.*com.aistudio.novapane.mgrxkv'
++ grep -q 'mResumedActivity.*com.android.settings'
++ adb shell dumpsys activity activities
++ echo 'STARTUP_DENY_CLOSE_OK: denial closed the app'
+STARTUP_DENY_CLOSE_OK: denial closed the app
++ adb shell appops set --uid com.aistudio.novapane.mgrxkv MANAGE_EXTERNAL_STORAGE allow
++ adb shell appops get --uid com.aistudio.novapane.mgrxkv MANAGE_EXTERNAL_STORAGE
+Uid mode: MANAGE_EXTERNAL_STORAGE: allow
++ adb shell am force-stop com.aistudio.novapane.mgrxkv
++ '[' 0 -eq 0 ']'
++ adb shell pm path com.aistudio.novapane.mgrxkv
++ grep -q base.apk
++ '[' 0 -eq 0 ']'
++ adb shell rm -f /sdcard/NovaPaneSmoke/instrumentation-result.txt /sdcard/NovaPaneSmoke/archive-instrumentation-result.txt
++ adb shell am instrument -w -e class com.example.SharedStorageInstrumentedTest com.aistudio.novapane.mgrxkv.test/androidx.test.runner.AndroidJUnitRunner
+
+com.example.SharedStorageInstrumentedTest:..
+
+Time: 4.992
+
+OK (2 tests)
+
+
++ adb shell cat /sdcard/NovaPaneSmoke/instrumentation-result.txt
++ grep -q STORAGE_OPERATIONS_OK
++ echo 'STORAGE_OPERATIONS_OK: root and public shared-storage operations passed'
+STORAGE_OPERATIONS_OK: root and public shared-storage operations passed
++ adb shell cat /sdcard/NovaPaneSmoke/archive-instrumentation-result.txt
++ grep -q ARCHIVE_OPERATIONS_OK
++ echo 'ARCHIVE_OPERATIONS_OK: add, edit, move, delete and read-back passed'
+ARCHIVE_OPERATIONS_OK: add, edit, move, delete and read-back passed
++ '[' 0 -eq 0 ']'
++ adb logcat -c
++ adb shell am start -W -n com.aistudio.novapane.mgrxkv/com.example.MainActivity
+Starting: Intent { cmp=com.aistudio.novapane.mgrxkv/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aistudio.novapane.mgrxkv/com.example.MainActivity
+TotalTime: 4961
+WaitTime: 4979
+Complete
++ sleep 20
+++ adb shell pidof com.aistudio.novapane.mgrxkv
+++ tr -d '\r'
++ PID=3448
++ echo 'NovaPane PID=3448'
+NovaPane PID=3448
++ '[' -z 3448 ']'
++ '[' 0 -eq 0 ']'
++ python3 -
+STORAGE_STARTUP_ROOT_OK: /storage/emulated/0/ -> NovaPaneSmoke
+Tap Open navigation drawer at 1006,207
+Tap  at 675,572
+Tap NovaPaneSmoke at 300,1619
+STORAGE_BROWSE_OK: Storage Directory -> NovaPaneSmoke -> note.txt
+Tap Open navigation drawer at 1006,207
+Tap  at 675,1038
+STORAGE_PUBLIC_BROWSE_OK: Download -> novapane-smoke.txt
+Tap Open navigation drawer at 1006,207
+Tap  at 675,1271
+STORAGE_PUBLIC_BROWSE_OK: Documents -> novapane-smoke.txt
+Tap Open navigation drawer at 1006,207
+Tap  at 675,1504
+STORAGE_PUBLIC_BROWSE_OK: Pictures -> novapane-smoke.txt
+Tap More options at 74,207
+Tap Jump to path at 275,464
+Tap Folder path input at 540,1195
+Tap Open at 794,996
+STORAGE_PATH_JUMP_OK: overflow menu -> /storage/emulated/0/NovaPaneSmoke -> note.txt
++ adb logcat -d -t 500
+--------- beginning of main
+12-29 02:00:39.820  6126  6126 I AconfigPackage: com.android.net.flags is mapped to com.android.tethering
+12-29 02:00:39.820  6126  6126 I AconfigPackage: android.net.vcn is mapped to com.android.tethering
+12-29 02:00:39.820  6126  6126 I AconfigPackage: com.android.nearby.flags is mapped to com.android.tethering
+12-29 02:00:39.820  6126  6126 I AconfigPackage: android.net.http is mapped to com.android.tethering
+12-29 02:00:39.820  6126  6126 I AconfigPackage: com.android.net.thread.flags is mapped to com.android.tethering
+12-29 02:00:39.820  6126  6126 I AconfigPackage: com.android.system.virtualmachine.flags is mapped to com.android.virt
+12-29 02:00:39.820  6126  6126 E FeatureFlagsImplExport: android.os.flagging.AconfigStorageReadException: ERROR_PACKAGE_NOT_FOUND: package android.xr cannot be found on the device
+12-29 02:00:39.826  6126  6126 D UiAutomationConnection: Created on user UserHandle{0}
+12-29 02:00:39.826  6126  6126 I UiAutomation: Initialized for user 0 on display 0
+12-29 02:00:39.827  6126  6126 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+--------- beginning of system
+12-29 02:00:39.834   623  1748 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-29 02:00:39.834   623  1748 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation, flags=0x0) when called by user 0
+12-29 02:00:39.838   623  1748 V AccessibilityManagerService: onUserStateChangedLocked for userId: 0, forceUpdate: false
+12-29 02:00:39.842   623  1748 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-29 02:00:39.842   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.844   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.845   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.845   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.845   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.845   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.845   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.846   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.846   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.846   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.846  6126  6138 V UiAutomation: Init UiAutomation@b66def7[id=34, displayId=0, flags=0]
+12-29 02:00:39.847   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.848   623  1818 V AccessibilityManagerService: onUserStateChangedLocked for userId: 0, forceUpdate: false
+12-29 02:00:39.849   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.850   623  1818 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-29 02:00:39.853   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.853   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.853   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.853   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.853   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.853   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.855   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.855   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.855   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.858  2682  2857 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-29 02:00:39.859   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.861   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.862  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:39.862  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:39.862  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:39.862  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:39.862  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:39.862  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:39.863  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:39.863  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:39.863  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:39.863  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:39.863  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-29 02:00:39.864  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-29 02:00:39.866   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.866   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.874   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.874   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.875   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.875   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.880   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:39.880   623   623 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-29 02:00:39.887  1277  1277 D SsBaseTemplateCard: No text view can be set up
+12-29 02:00:39.887  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:39.887  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:39.887  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:39.887  1277  1277 I SsBaseTemplateCard: Secondary card pane is null
+12-29 02:00:39.888  2682  3614 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-29 02:00:39.888  1021  1021 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-29 02:00:39.888  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:39.888  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:39.888  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:39.888  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:39.895  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:39.896  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:39.896  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:39.896  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:39.896  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:39.896  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:39.904  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-29 02:00:39.924  1485  1485 W TooltipLifecycleManager: TooltipLifecycleManager.dismissTooltips():154 Tooltip with id undo_access_point_promotion_banner not found in tooltipManager.
+12-29 02:00:39.932  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-29 02:00:39.941  1277  1277 D SsBaseTemplateCard: No text view can be set up
+12-29 02:00:39.941  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:39.941  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:39.941  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:39.941  1277  1277 I SsBaseTemplateCard: Secondary card pane is null
+12-29 02:00:39.957  1021  1021 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-29 02:00:39.969   623  1362 I ImeTracker: system_server:ecde381: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false
+12-29 02:00:39.970   623   681 I ImeTracker: system_server:ecde381: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-29 02:00:40.119   623   931 D WifiClientModeImpl[36871:wlan0]: updateLinkLayerStatsRssiSpeedFrequencyCapabilities rssi=-50 TxLinkspeed=1 freq=2437 RxLinkSpeed=2
+12-29 02:00:40.119   623   931 D WifiDataStall: tx tput in kbps: 37000
+12-29 02:00:40.119   623   931 D WifiDataStall: rx tput in kbps: 37000
+12-29 02:00:40.119   623   931 V WifiConfigManager: Updating scan detail cache freq=2437 BSSID=02:15:b2:00:00:01 RSSI=-50 for "AndroidWifi"NONE
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:40.119   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:40.120   623   931 D WifiScoreCard: BSSID update SIGNAL_POLL ID: 1107451103 SSID: "AndroidWifi", BSSID: 02:15:b2:00:00:01, MAC: 02:15:b2:00:00:00, IP: /10.0.2.16, Security type: 0, Supplicant state: COMPLETED, Wi-Fi standard: legacy, RSSI: -50, Link speed: 1Mbps, Tx Link speed: 1Mbps, Max Supported Tx Link speed: 54Mbps, Rx Link speed: 2Mbps, Max Supported Rx Link speed: 54Mbps, Frequency: 2437MHz, Net ID: 0, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: 1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none>"AndroidWifi"openMLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>
+12-29 02:00:40.120   623   931 D WifiScoreCard: txRate: 2 txSpeed: 1
+12-29 02:00:40.120   623   931 D WifiScoreCard: network update SIGNAL_POLL "AndroidWifi" ID: 2060200054 RSSI -50 txSpeed -1
+12-29 02:00:40.120   623   931 D WifiClientModeImpl[36871:wlan0]:  ClientModeImpl$L2ConnectedState screen=on 1 0 "AndroidWifi" 02:15:b2:00:00:01 rssi=-50 f=2437 sc=60 link=1 tx=1.4, 0.0, 0.0 rx=10.9 bcn=0 [on:0 tx:0 rx:0 period:3004] from screen [on:0 period:-1081656904] score=60
+12-29 02:00:40.893  1191  1464 D SatelliteController: iisInCarrierRoamingNbIotNtn: satellite is disabled
+12-29 02:00:40.944  6126  6126 W AccessibilityNodeInfoDumper: Fetch time: 28ms
+12-29 02:00:40.945   623  1748 V AccessibilityManagerService: onUserStateChangedLocked for userId: 0, forceUpdate: false
+12-29 02:00:40.947  2682  3614 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-29 02:00:40.947   623  1748 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-29 02:00:40.947  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:40.948  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:40.948  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:40.948  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:40.948   623  1748 D AccessibilityManagerService: restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+12-29 02:00:40.948   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.948  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:40.948   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.948   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.948   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.948   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:40.949  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:40.949  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:40.949  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.949   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:40.950   623   623 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-29 02:00:40.950  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-29 02:00:40.951  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-29 02:00:40.951  6126  6139 W IPCThreadState: call to talkWithDriver in joinThreadPool returned error: -9 (Bad file descriptor), FD: -1
+12-29 02:00:40.951  6126  6126 D AndroidRuntime: Shutting down VM
+12-29 02:00:40.951  6126  6136 W IPCThreadState: call to talkWithDriver in joinThreadPool returned error: -9 (Bad file descriptor), FD: -1
+12-29 02:00:40.952  6126  6135 W IPCThreadState: call to talkWithDriver in joinThreadPool returned error: -9 (Bad file descriptor), FD: -1
+12-29 02:00:40.957  1277  1277 D SsBaseTemplateCard: No text view can be set up
+12-29 02:00:40.957  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:40.957  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:40.957  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:40.957  1277  1277 I SsBaseTemplateCard: Secondary card pane is null
+12-29 02:00:40.958  1021  1021 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-29 02:00:41.273   623   766 D ActivityManager: freezing 2306 com.google.android.as.oss
+12-29 02:00:41.274   623   937 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-29 02:00:41.275   623   937 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-29 02:00:41.275   623   937 D InetDiagMessage: Destroyed live tcp sockets for uids={10142} in 0ms
+12-29 02:00:41.435   623   980 D BackgroundInstallControlService: Package event received: 0
+12-29 02:00:41.462   447   473 I netd    : tetherGetStats() -> {[]} <0.41ms>
+12-29 02:00:41.862  6143  6143 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-29 02:00:41.866  6143  6143 I AndroidRuntime: Using default boot image
+12-29 02:00:41.866  6143  6143 I AndroidRuntime: Leaving lock profiling enabled
+12-29 02:00:41.868  6143  6143 I app_process: Core platform API reporting enabled, enforcing=false
+12-29 02:00:41.868  6143  6143 I app_process: Using CollectorTypeCMC GC.
+12-29 02:00:41.935  6143  6143 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-29 02:00:41.943  6143  6143 D nativeloader: Load libicu_jni.so using APEX ns com_android_art for caller /apex/com.android.art/javalib/core-oj.jar: ok
+12-29 02:00:41.943  6143  6143 D app_process: u_setTimeZoneFilesDirectory("/apex/com.android.tzdata/etc/tz/versioned/9/icu") succeeded. 
+12-29 02:00:41.943  6143  6143 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt76l.dat
+12-29 02:00:41.944  6143  6143 D nativeloader: Load libjavacore.so using APEX ns com_android_art for caller /apex/com.android.art/javalib/core-oj.jar: ok
+12-29 02:00:41.944  6143  6143 D nativeloader: Load libopenjdk.so using APEX ns com_android_art for caller /apex/com.android.art/javalib/core-oj.jar: ok
+12-29 02:00:41.946  6143  6143 W app_process: Unexpected CPU variant for x86: x86_64.
+12-29 02:00:41.946  6143  6143 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, default
+12-29 02:00:41.947  6143  6143 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*2789897741]#PCL[/system/framework/android.test.mock.jar*3361312393]} | PCL[])
+12-29 02:00:41.947  6143  6143 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*895143020]#PCL[/system/framework/android.test.base.jar*2789897741]} | PCL[/system/framework/android.test.runner.jar*895143020])
+12-29 02:00:41.962  6143  6143 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-29 02:00:41.963  6143  6143 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 02:00:41.965  6143  6143 I AconfigPackage: android.media.swcodec.flags is mapped to com.android.media.swcodec
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.google.android.settings.simplemode.flags is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.google.android.systemui is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.google.android.apps.nexuslauncher is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.settings.accessibility is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.settings.flags is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.google.android.apps.miphone.aiai.matchmaker.overview.ui is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.google.android.settings.flags is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.launcher3 is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.wallpaper is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.settings.media_drm is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.systemui.accessibility.accessibilitymenu is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.settings.keyboard is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.server.policy.feature.flags is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.settings.factory_reset is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.google.android.haptics.flags is mapped to system_ext
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.permission.flags is mapped to com.android.permission
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.icu is mapped to com.android.i18n
+12-29 02:00:41.966  6143  6143 I AconfigPackage: com.android.appsearch.flags is mapped to com.android.appsearch
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.uprobestats.mainline.flags is mapped to com.android.uprobestats
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.provider.flags is mapped to com.android.configinfrastructure
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.deviceconfig is mapped to com.android.configinfrastructure
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.nfc.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.admin.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.database.sqlite is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.providers.calendar is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.power.feature.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.performance.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.contextualsearch.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.ondeviceintelligence.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.projection.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.companion is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.service.controls.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.text.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.providers.contactkeys.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.intentresolver is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.companion.virtualdevice.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.uprobestats.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.net.thread.platform.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.view.contentprotection.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.dreams is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.graphics.surfaceflinger.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.hardware.input is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.sdk is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.input.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.tracing is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.biometrics is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.view.contentcapture.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.job is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.content.res is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.net.platform.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.aconfig.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.graphics.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.server.app is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.speech.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.stats is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.hardware.biometrics is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.car.feature is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.adpf is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.location.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.settingslib.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.managedprovisioning.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.assist.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.net is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.settingslib.widget.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.internal.camera.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.hardware.libsensor.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.internal.jank is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.providers.settings is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.multiuser is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.power.optimization is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.calllogbackup is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.graphics.libvulkan.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.appfunctions.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.smartspace.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.providers.contacts.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.shell.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.aaudio is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.hardware.radio is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.google.wear.services.infra.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: suspend_service.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.media.midi is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.libcore.readonly is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.settingslib.widget.selectorwithwidgetpreference.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.service.notification is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.systemui.shared is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.jank is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.wearable is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.audio is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.service.chooser is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.compat is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.alarm is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.apex.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.service.quickaccesswallet is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.usage is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.accessibility is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app.supervision.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.utils is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.chre.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.content.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.media.codec is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.internal.os is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.nfc.nci.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.app is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.security.keystore2 is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.crashrecovery.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.tradeinmode.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.hardware.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.telecom.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.settingslib.media.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.policy is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.media.audiopolicy is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.egg.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.internal.compat.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.security is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.service.autofill is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.example.android.aconfig.demo.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.view.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.companion.virtual.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.aconfig_new_storage is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.feature.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.systemui is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.power.batterysaver is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.widget.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.editing.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.codec.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.powerstats is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.graphics.egl.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.media.audioserver is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: com.android.server.deviceidle is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.nfc is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.permission.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.service.voice.flags is mapped to system
+12-29 02:00:41.967  6143  6143 I AconfigPackage: android.content.pm is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.power.hint is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.os is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.service.dreams is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.graphics.libgui.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.hardware.usb.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.provider is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.job is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.internal.foldables.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.internal.telephony.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.webkit is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.credentials.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.display.feature.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.notification is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.appwidget.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.frameworks.sensorservice.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.printspooler.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.window.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.adaptiveauth is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.net.wifi.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.media.tv.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.usb.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.os.vibrator is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.hardware.devicestate.feature.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.usage is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.server is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.wm.shell is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.view.inputmethod is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.graphics.hwui.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.backup is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.internal.pm.pkg.component.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.view.accessibility is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.google.wear.sdk is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: android.media.audio is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.server.am is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.media.playback.flags is mapped to system
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.art.flags is mapped to com.android.art
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.libcore is mapped to com.android.art
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.media.extractor.flags is mapped to com.android.media
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.media.mainline.flags is mapped to com.android.media
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.wifi.flags is mapped to com.android.wifi
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.org.conscrypt.flags is mapped to com.android.conscrypt
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.healthfitness.flags is mapped to com.android.healthfitness
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.google.android.input.twoshay.flags is mapped to vendor
+12-29 02:00:41.968  6143  6143 I AconfigPackage: libgooglecamerahal.flags is mapped to vendor
+12-29 02:00:41.968  6143  6143 I AconfigPackage: com.android.ipsec.flags is mapped to com.android.ipsec
+12-29 02:00:41.969  6143  6143 I AconfigPackage: com.android.nfc.module.flags is mapped to com.android.nfcservices
+12-29 02:00:41.969  6143  6143 I AconfigPackage: com.android.adservices.ondevicepersonalization.flags is mapped to com.android.ondevicepersonalization
+12-29 02:00:41.969  6143  6143 I AconfigPackage: com.android.bluetooth.flags is mapped to com.android.bt
+12-29 02:00:41.969  6143  6143 I AconfigPackage: com.android.devicelock.flags is mapped to com.android.devicelock
+12-29 02:00:41.971  6143  6143 I AconfigPackage: android.os.profiling is mapped to com.android.profiling
+12-29 02:00:41.971  6143  6143 I AconfigPackage: com.android.os.statsd.flags is mapped to com.android.os.statsd
+12-29 02:00:41.972  6143  6143 I AconfigPackage: com.android.cellbroadcastreceiver.flags is mapped to com.android.cellbroadcast
+12-29 02:00:41.972  6143  6143 I AconfigPackage: com.android.adservices.flags is mapped to com.android.adservices
+12-29 02:00:41.972  6143  6143 I AconfigPackage: com.android.sdksandbox.flags is mapped to com.android.adservices
+12-29 02:00:41.973  6143  6143 I AconfigPackage: com.android.uwb.flags is mapped to com.android.uwb
+12-29 02:00:41.973  6143  6143 I AconfigPackage: com.android.ranging.flags is mapped to com.android.uwb
+12-29 02:00:41.973  6143  6143 I AconfigPackage: android.graphics.pdf.flags is mapped to com.android.mediaprovider
+12-29 02:00:41.973  6143  6143 I AconfigPackage: com.android.providers.media.flags is mapped to com.android.mediaprovider
+12-29 02:00:41.973  6143  6143 I AconfigPackage: android.graphics.pdf.flags.readonly is mapped to com.android.mediaprovider
+12-29 02:00:41.974  6143  6143 I AconfigPackage: com.android.net.ct.flags is mapped to com.android.tethering
+12-29 02:00:41.974  6143  6143 I AconfigPackage: com.android.net.flags is mapped to com.android.tethering
+12-29 02:00:41.974  6143  6143 I AconfigPackage: android.net.vcn is mapped to com.android.tethering
+12-29 02:00:41.974  6143  6143 I AconfigPackage: com.android.nearby.flags is mapped to com.android.tethering
+12-29 02:00:41.974  6143  6143 I AconfigPackage: android.net.http is mapped to com.android.tethering
+12-29 02:00:41.974  6143  6143 I AconfigPackage: com.android.net.thread.flags is mapped to com.android.tethering
+12-29 02:00:41.975  6143  6143 I AconfigPackage: com.android.system.virtualmachine.flags is mapped to com.android.virt
+12-29 02:00:41.975  6143  6143 E FeatureFlagsImplExport: android.os.flagging.AconfigStorageReadException: ERROR_PACKAGE_NOT_FOUND: package android.xr cannot be found on the device
+12-29 02:00:41.978  6143  6143 D UiAutomationConnection: Created on user UserHandle{0}
+12-29 02:00:41.978  6143  6143 I UiAutomation: Initialized for user 0 on display 0
+12-29 02:00:41.978  6143  6143 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-29 02:00:41.979   623  1362 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-29 02:00:41.979   623  1362 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation, flags=0x0) when called by user 0
+12-29 02:00:41.979   623  1362 V AccessibilityManagerService: onUserStateChangedLocked for userId: 0, forceUpdate: false
+12-29 02:00:41.980   623  1362 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-29 02:00:41.980   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.981   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.981   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.981  2682  3614 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-29 02:00:41.981   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.981   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.981   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.981   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:41.982   623   623 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-29 02:00:41.986  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:41.986  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:41.986  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:41.986  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:41.987  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:41.987  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:41.987  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:41.987  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:41.987  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:41.987  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:41.987  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-29 02:00:41.987  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-29 02:00:41.988  1277  1277 D SsBaseTemplateCard: No text view can be set up
+12-29 02:00:41.988  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:41.988  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:41.988  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:41.988  1277  1277 I SsBaseTemplateCard: Secondary card pane is null
+12-29 02:00:41.994  1021  1021 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-29 02:00:41.996  6143  6155 V UiAutomation: Init UiAutomation@d2ed261[id=35, displayId=0, flags=0]
+12-29 02:00:41.997   623  1362 V AccessibilityManagerService: onUserStateChangedLocked for userId: 0, forceUpdate: false
+12-29 02:00:42.004   623  1362 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-29 02:00:42.006  2682  2857 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-29 02:00:42.006   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.006   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.006   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.007   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.007   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.007   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.008  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:42.008  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:42.008  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:42.008  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:42.008  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:42.008  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-29 02:00:42.009   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.009  1021  1021 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-29 02:00:42.009   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.009   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.009   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.009   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.010   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:42.010  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:42.010  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:42.010  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:42.010  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:42.010  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:42.011  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-29 02:00:42.014  1277  1277 D SsBaseTemplateCard: No text view can be set up
+12-29 02:00:42.014  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:42.014  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:42.014  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:42.014  1277  1277 I SsBaseTemplateCard: Secondary card pane is null
+12-29 02:00:42.960   623   937 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-29 02:00:42.960   623   937 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-29 02:00:42.960   623   937 D InetDiagMessage: Destroyed live tcp sockets for uids={10196} in 1ms
+12-29 02:00:42.961   623   937 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-29 02:00:42.961   623   937 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-29 02:00:42.961   623   937 D InetDiagMessage: Destroyed live tcp sockets for uids={20196} in 1ms
+12-29 02:00:43.032  6143  6143 W AccessibilityNodeInfoDumper: Fetch time: 18ms
+12-29 02:00:43.033   623  1677 V AccessibilityManagerService: onUserStateChangedLocked for userId: 0, forceUpdate: false
+12-29 02:00:43.034   623  1677 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-29 02:00:43.034  2682  3647 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-29 02:00:43.035   623  1677 D AccessibilityManagerService: restoreCurrentUserForTestAutomationIfNeededLocked(): ignoring because device doesn't support visible background users
+12-29 02:00:43.035  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:43.035   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.035  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:43.035  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:43.035  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:43.035   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.035   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.035  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:43.035   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.035   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.035  2682  2770 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-29 02:00:43.035  2682  2770 I AiAiEcho: EchoTargets: 
+12-29 02:00:43.035  2682  2770 I AiAiEcho: Filtered by AiAi flag check: 
+12-29 02:00:43.035  2682  2770 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-29 02:00:43.035   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.035  2682  2770 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-29 02:00:43.036   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.036   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.036  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-29 02:00:43.036  2682  2770 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-29 02:00:43.037   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.037  1277  1277 D SsBaseTemplateCard: No text view can be set up
+12-29 02:00:43.037  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:43.037  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:43.037  1277  1277 D SsBaseTemplateCard: Passed-in item info is null
+12-29 02:00:43.037  1277  1277 I SsBaseTemplateCard: Secondary card pane is null
+12-29 02:00:43.038  6143  6143 D AndroidRuntime: Shutting down VM
+12-29 02:00:43.038  6143  6156 W IPCThreadState: call to talkWithDriver in joinThreadPool returned error: -9 (Bad file descriptor), FD: -1
+12-29 02:00:43.038  6143  6153 W IPCThreadState: call to talkWithDriver in joinThreadPool returned error: -9 (Bad file descriptor), FD: -1
+12-29 02:00:43.038   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.038   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.039  6143  6152 W IPCThreadState: call to talkWithDriver in joinThreadPool returned error: -9 (Bad file descriptor), FD: -1
+12-29 02:00:43.039   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.041  1021  1021 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-29 02:00:43.042   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.042   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.042   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.042   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.042   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.042   623   623 W IPCThreadState: Sending oneway calls to frozen process.
+12-29 02:00:43.043   623   623 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-29 02:00:43.122   623   931 D WifiClientModeImpl[36871:wlan0]: updateLinkLayerStatsRssiSpeedFrequencyCapabilities rssi=-50 TxLinkspeed=24 freq=2437 RxLinkSpeed=2
+12-29 02:00:43.123   623   931 D WifiDataStall: tx tput in kbps: 37000
+12-29 02:00:43.123   623   931 D WifiDataStall: rx tput in kbps: 37000
+12-29 02:00:43.123   623   931 V WifiConfigManager: Updating scan detail cache freq=2437 BSSID=02:15:b2:00:00:01 RSSI=-50 for "AndroidWifi"NONE
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  utilization (LLS) 80 isBluetoothConnected: false final utilization: 80
+12-29 02:00:43.123   623   931 D WifiThroughputPredictor:  BW: 0 RSSI: -50 Nss: 1 Mode: 1 symDur: 4000 snrDb 30 bitPerTone: 4500 rate: 54 throughput: 37
+12-29 02:00:43.124   623   931 D WifiScoreCard: BSSID update SIGNAL_POLL ID: 1107451103 SSID: "AndroidWifi", BSSID: 02:15:b2:00:00:01, MAC: 02:15:b2:00:00:00, IP: /10.0.2.16, Security type: 0, Supplicant state: COMPLETED, Wi-Fi standard: legacy, RSSI: -50, Link speed: 24Mbps, Tx Link speed: 24Mbps, Max Supported Tx Link speed: 54Mbps, Rx Link speed: 2Mbps, Max Supported Rx Link speed: 54Mbps, Frequency: 2437MHz, Net ID: 0, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: 1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none>"AndroidWifi"openMLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>
+12-29 02:00:43.124   623   931 D WifiScoreCard: txRate: 2 txSpeed: 24
+12-29 02:00:43.124   623   931 D WifiScoreCard: network update SIGNAL_POLL "AndroidWifi" ID: 2060200054 RSSI -50 txSpeed -1
+12-29 02:00:43.124   623   931 D WifiClientModeImpl[36871:wlan0]:  ClientModeImpl$L2ConnectedState screen=on 1 0 "AndroidWifi" 02:15:b2:00:00:01 rssi=-50 f=2437 sc=60 link=24 tx=1.3, 0.0, 0.0 rx=4.4 bcn=0 [on:0 tx:0 rx:0 period:3004] from screen [on:0 period:-1081653900] score=60
++ adb shell rm -rf /sdcard/NovaPaneSmoke
++ '[' -f ci-logs/emulator.log ']'
++ echo '=== emulator output ==='
+=== emulator output ===
++ cat ci-logs/emulator.log
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath /usr/local/lib/android/sdk/system-images/android-36/google_apis/x86_64/
+INFO         | Saving last run QEMU version for the AVD to 2
+INFO         | Guest usage of host flag 'VulkanVirtualQueue' will be ignored.
+INFO         | Increasing RAM size to 2560MB
+##############################################################################
+##                        WARNING - ACTION REQUIRED                         ##
+##  Consider using the '-metrics-collection' flag to help improve the       ##
+##  emulator by sending anonymized usage data. Or use the '-no-metrics'     ##
+##  flag to bypass this warning and turn off the metrics collection.        ##
+##  In a future release this warning will turn into a one-time blocking     ##
+##  prompt to ask for explicit user input regarding metrics collection.     ##
+##                                                                          ##
+##  Please see '-help-metrics-collection' for more details. You can use     ##
+##  '-metrics-to-file' or '-metrics-to-console' flags to see what type of   ##
+##  data is being collected by emulator as part of usage statistics.        ##
+##############################################################################
+INFO         | Guest GLES Driver: Auto (ext controls)
+INFO         | emuglConfig_init: vulkan_mode_selected:swiftshader gles_mode_selected:swiftshader
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `novapane-smoke` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `novapane-smoke` are met
+WARNING      | Feature QuickbootFileBacked is disabled due to stability issues, if you really want that, the environment variable ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED need to set to 1
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 2935
+INFO         | Initializing gfxstream backend
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | 
+INFO         | initIcdPaths: ICD set to 'swiftshader', using Swiftshader ICD
+INFO         | Setting ICD filenames for the loader = /usr/local/lib/android/sdk/emulator/lib64/vulkan/vk_swiftshader_icd.json
+INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so]
+INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so.1]
+INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so]
+INFO         | Added library: /usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so
+INFO         | Selecting Vulkan device: SwiftShader Device (Subzero), Version: 1.3.0
+INFO         | Using Vulkan externalMemoryMode: OpaqueFd for VkEmulation
+INFO         | Format VK_FORMAT_G10X6_B10X6R10X6_2PLANE_422_UNORM_3PACK16 does not support YCbCr sampler conversion
+INFO         | SharedLibrary::open for [libX11]
+WARNING      | Could not open libX11.so, try libX11.so.6
+INFO         | SharedLibrary::open for [libX11.so.6]
+INFO         | SharedLibrary::open for [libX11-xcb]
+WARNING      | Could not open libX11-xcb.so, try libX11-xcb.so.1
+INFO         | SharedLibrary::open for [libX11-xcb.so.1]
+INFO         | queryConfigs: Host EGL config 0x10 was not added
+INFO         | queryConfigs: Host EGL config 0x11 was not added
+INFO         | queryConfigs: Host EGL config 0x12 was not added
+INFO         | queryConfigs: Host EGL config 0x13 was not added
+INFO         | queryConfigs: Host EGL config 0x14 was not added
+INFO         | queryConfigs: Host EGL config 0x15 was not added
+INFO         | queryConfigs: Host EGL config 0x17 was not added
+INFO         | queryConfigs: Host EGL config 0x18 was not added
+INFO         | queryConfigs: Host EGL config 0x19 was not added
+INFO         | queryConfigs: Host EGL config 0x1a was not added
+INFO         | queryConfigs: Host EGL config 0x1b was not added
+INFO         | queryConfigs: Host EGL config 0x1c was not added
+INFO         | queryConfigs: Host EGL config 0x1d was not added
+INFO         | queryConfigs: Host EGL config 0x1e was not added
+INFO         | queryConfigs: Host EGL config 0x1f was not added
+INFO         | queryConfigs: Host EGL config 0x21 was not added
+INFO         | queryConfigs: Host EGL config 0x22 was not added
+INFO         | queryConfigs: Host EGL config 0x23 was not added
+INFO         | queryConfigs: Host EGL config 0x24 was not added
+INFO         | queryConfigs: Host EGL config 0x25 was not added
+INFO         | queryConfigs: Host EGL config 0x26 was not added
+INFO         | queryConfigs: Host EGL config 0x27 was not added
+INFO         | queryConfigs: Host EGL config 0x28 was not added
+INFO         | queryConfigs: Host EGL config 0x29 was not added
+INFO         | queryConfigs: Host EGL config 0x2a was not added
+INFO         | queryConfigs: Host EGL config 0x2b was not added
+INFO         | queryConfigs: Host EGL config 0x2c was not added
+INFO         | queryConfigs: Host EGL config 0x2d was not added
+INFO         | queryConfigs: Host EGL config 0x2e was not added
+INFO         | queryConfigs: Host EGL config 0x2f was not added
+INFO         | queryConfigs: Host EGL config 0x30 was not added
+INFO         | queryConfigs: Host EGL config 0x31 was not added
+INFO         | queryConfigs: Host EGL config 0x32 was not added
+INFO         | queryConfigs: Host EGL config 0x33 was not added
+INFO         | queryConfigs: Host EGL config 0x35 was not added
+INFO         | queryConfigs: Host EGL config 0x36 was not added
+INFO         | queryConfigs: Host EGL config 0x37 was not added
+INFO         | queryConfigs: Host EGL config 0x38 was not added
+INFO         | queryConfigs: Host EGL config 0x39 was not added
+INFO         | queryConfigs: Host EGL config 0x3a was not added
+INFO         | queryConfigs: Host EGL config 0x3b was not added
+INFO         | queryConfigs: Host EGL config 0x3c was not added
+INFO         | queryConfigs: Host EGL config 0x3d was not added
+INFO         | queryConfigs: Host EGL config 0x3f was not added
+INFO         | queryConfigs: Host EGL config 0x40 was not added
+INFO         | queryConfigs: Host EGL config 0x41 was not added
+INFO         | queryConfigs: Host EGL config 0x42 was not added
+INFO         | queryConfigs: Host EGL config 0x43 was not added
+INFO         | queryConfigs: Host EGL config 0x44 was not added
+INFO         | queryConfigs: Host EGL config 0x45 was not added
+INFO         | queryConfigs: Host EGL config 0x46 was not added
+INFO         | queryConfigs: Host EGL config 0x47 was not added
+INFO         | queryConfigs: Host EGL config 0x48 was not added
+INFO         | queryConfigs: Host EGL config 0x49 was not added
+INFO         | queryConfigs: Host EGL config 0x4a was not added
+INFO         | queryConfigs: Host EGL config 0x4b was not added
+INFO         | queryConfigs: Host EGL config 0x1 was not added
+INFO         | queryConfigs: Host EGL config 0x2 was not added
+INFO         | queryConfigs: Host EGL config 0x3 was not added
+INFO         | queryConfigs: Host EGL config 0x5 was not added
+INFO         | queryConfigs: Host EGL config 0x6 was not added
+INFO         | queryConfigs: Host EGL config 0x7 was not added
+INFO         | queryConfigs: Host EGL config 0x8 was not added
+INFO         | queryConfigs: Host EGL config 0xa was not added
+INFO         | queryConfigs: Host EGL config 0xb was not added
+INFO         | queryConfigs: Host EGL config 0xc was not added
+INFO         | queryConfigs: Host EGL config 0xd was not added
+INFO         | queryConfigs: Host EGL config 0xe was not added
+INFO         | queryConfigs: Host EGL config 0xf was not added
+INFO         | Initializing VkEmulation features:
+INFO         |     glInteropSupported: false
+INFO         |     useDeferredCommands: true
+INFO         |     createResourceWithRequirements: true
+INFO         |     useVulkanComposition: false
+INFO         |     useVulkanNativeSwapchain: false
+INFO         |     enable guestRenderDoc: false
+INFO         |     enable Ycbcr emulation: false
+INFO         |     guestVulkanOnly: false
+INFO         |     useDedicatedAllocations: false
+INFO         |     guestVulkanMaxApiVersion: 1.3.0
+INFO         |     enableProtectedMemoryEmulation: false
+INFO         |     VulkanDisableShaderFloatControls2: disabled ((vk_util::extensionSupported(mDeviceInfo.extensions, VK_KHR_SHADER_FLOAT_CONTROLS_2_EXTENSION_NAME) || mDeviceInfo.physdevProps.apiVersion >= VK_API_VERSION_1_4) && mDeviceInfo.physdevProps.vendorID == 0x1010)
+INFO         | Graphics Adapter Vendor Google (Google Inc.)
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+INFO         | Graphics Device Extensions N/A
+INFO         | Disabling sparse binding feature support
+INFO         | Sending adb public key [QAAAAPOzuH3F4jujzPvvsjrU5KmiIbwGWyqkiHAHKWGbnPxOUMPcFYE8vlvWtM3NY3l81Um+Maj9CMDqDxLgnjQPIOYsxvcxvjx90zFvqu31UrizOldYzqPXb0RXG+4zEhtCdHXkX4nYdShhtdZzaW+F4fAMXaVP0xzCM2Es+x1uW4b6RDQecKTk1/gUkDS0XFNsHj+iw0m07YRWAN1vk5Uqt3ximyjy7xUUoFHSlObwhqNzPr5020LzKIWiNaQ6z58k8vJPsAaiPrcuogNQifLxfwVce3+wXTgtzTYGdiDf1YIXV/skYxDTRlIBDNlsyfFe1wuxqDieyRuNzRaHpL89WCjluWizTnR0Gya9xVbzeEewn/NU0M4J7bFdWZ5izAz/fIHiB7GZIvSxB6ZaFvOokCX9k/j7EBLThiwVQS69xVqCYwo+7zjIDpvflXINqZi5yN4hF0QQOGuk1xaGFQ+y86c82uNI9OT6lAsVkWOzy90BdVtq6ok3tLL7e8V9jpi/TnCqSy73kiInKW6pArVTUIYGUIThCP6otXgBY1+TWwXl5H2F1Qp1W5q1BqXzSP5xsuHLpdcknwQXpgb1NhevviSTON5iDUlqfgMxYhTpBM9IEwWWFc0S9/1AqBFW/UbUMen8NttigYmomKhkla+hwgk25fLyQe+1JxXu0sS/3WOS7IxMmQEAAQA= runner@unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196608
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAPOzuH3F4jujzPvvsjrU5KmiIbwGWyqkiHAHKWGbnPxOUMPcFYE8vlvWtM3NY3l81Um+Maj9CMDqDxLgnjQPIOYsxvcxvjx90zFvqu31UrizOldYzqPXb0RXG+4zEhtCdHXkX4nYdShhtdZzaW+F4fAMXaVP0xzCM2Es+x1uW4b6RDQecKTk1/gUkDS0XFNsHj+iw0m07YRWAN1vk5Uqt3ximyjy7xUUoFHSlObwhqNzPr5020LzKIWiNaQ6z58k8vJPsAaiPrcuogNQifLxfwVce3+wXTgtzTYGdiDf1YIXV/skYxDTRlIBDNlsyfFe1wuxqDieyRuNzRaHpL89WCjluWizTnR0Gya9xVbzeEewn/NU0M4J7bFdWZ5izAz/fIHiB7GZIvSxB6ZaFvOokCX9k/j7EBLThiwVQS69xVqCYwo+7zjIDpvflXINqZi5yN4hF0QQOGuk1xaGFQ+y86c82uNI9OT6lAsVkWOzy90BdVtq6ok3tLL7e8V9jpi/TnCqSy73kiInKW6pArVTUIYGUIThCP6otXgBY1+TWwXl5H2F1Qp1W5q1BqXzSP5xsuHLpdcknwQXpgb1NhevviSTON5iDUlqfgMxYhTpBM9IEwWWFc0S9/1AqBFW/UbUMen8NttigYmomKhkla+hwgk25fLyQe+1JxXu0sS/3WOS7IxMmQEAAQA= runner@unknown
+INFO         |   androidboot.qemu.avd_name=novapane-smoke
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=7466b5c28e6a3e1427b22ed2c317c6c7066294bde838d4d5243cce5d37992bd5
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6848
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7f1034001000 as it is in the protected range from 0x7f0f94000000 to 0x7f1034200000
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/2935/jwks/9629c7ef-e7c3-44a6-8989-d3ddfb5efb63/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/2935/jwks/9629c7ef-e7c3-44a6-8989-d3ddfb5efb63 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: /run/user/1001/avd/running/pid_2935.ini
+INFO         | Activated packet streamer for uwb emulation
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 45696 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+INFO         | Created VkInstance:0x56219d3ba000 for application:'' engine:''.
+INFO         | Destroyed VkInstance:0x56219d3ba000 for application:'' engine:''.
++ set +x

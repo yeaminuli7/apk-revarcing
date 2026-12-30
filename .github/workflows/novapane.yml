@@ -1,0 +1,114 @@
+name: NovaPane CI
+
+on:
+  push:
+    branches:
+      - arena/44b9edb3-apk-revarcing
+    paths:
+      - "NovaPane/**"
+      - ".github/workflows/novapane.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: novapane-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          {
+            yes | "$SM" --licenses > /dev/null 2>&1 || true
+            "$SM" "platform-tools"
+            "$SM" "platforms;android-36"
+            "$SM" "build-tools;36.0.0"
+          } 2>&1 | tee ci-logs/novapane-setup.log
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x NovaPane/gradlew
+
+      - name: Build debug APKs and run unit tests
+        working-directory: NovaPane
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-logs
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --stacktrace --no-daemon --no-configuration-cache --max-workers=2 2>&1 | tee ../ci-logs/novapane-build.log
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaPane-debug-apk
+          path: NovaPane/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish APK, checksum and build logs to this branch
+        if: always() && github.ref == 'refs/heads/arena/44b9edb3-apk-revarcing'
+        run: |
+          set -e
+          mkdir -p artifacts ci-logs
+          apk=$(find NovaPane/app/build/outputs/apk/debug -maxdepth 1 -name 'app-debug.apk' -type f 2>/dev/null | head -1 || true)
+          if [ -n "$apk" ]; then
+            cp "$apk" artifacts/NovaPane-1.0-debug.apk
+            (cd artifacts && sha256sum NovaPane-1.0-debug.apk > NovaPane-1.0-debug.apk.sha256)
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Do not stage the smoke workflow's log or unrelated generated files.
+          git add -f \
+            artifacts/NovaPane-1.0-debug.apk \
+            artifacts/NovaPane-1.0-debug.apk.sha256 \
+            ci-logs/novapane-build.log || true
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: NovaPane build outputs [skip ci]"
+            # CI and emulator smoke can finish around the same time. Rebase and
+            # retry instead of losing the build log or failing the whole run.
+            for attempt in 1 2 3; do
+              if git push origin "HEAD:$GITHUB_REF_NAME"; then
+                exit 0
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+              fi
+            done
+            exit 1
+          fi
+
+      - name: Publish NovaPane GitHub release
+        if: success() && github.ref == 'refs/heads/arena/44b9edb3-apk-revarcing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="novapane-v1.0-debug"
+          APK="artifacts/NovaPane-1.0-debug.apk"
+          SUM="artifacts/NovaPane-1.0-debug.apk.sha256"
+          test -f "$APK"
+          test -f "$SUM"
+          SHA=$(cut -d' ' -f1 "$SUM")
+          NOTES="NovaPane debug build with the original dual-panel file manager, shared-storage support, ZIP/APK/JAR entry editing, and path jumping. Device root and public folders can be managed after granting Android storage access (All files access on Android 11+). CI builds the app and instrumentation tests and runs unit tests; emulator smoke covers shared-storage operations, archive round trips, drawer navigation, and path jumping. Android 7.0+ (minSdk 24). Debug-signed with Android v2 signing. SHA-256: $SHA. This is a debug build, not a Play Store release; it is not a complete MT Manager clone."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$SUM" --clobber
+            gh release edit "$TAG" --title "NovaPane v1.0 Debug APK" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK" "$SUM" --target "$(git rev-parse HEAD)" --title "NovaPane v1.0 Debug APK" --notes "$NOTES"
+          fi

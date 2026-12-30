@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaPane</string>
+    <string name="cd_open_drawer">Open navigation drawer</string>
+    <string name="cd_switch_layout">Switch split panel layout</string>
+    <string name="cd_search">Search files</string>
+    <string name="cd_toggle_hidden">Toggle hidden files</string>
+    <string name="cd_sort_options">Sort options</string>
+    <string name="cd_parent_folder">Go to parent folder</string>
+    <string name="cd_bookmark">Toggle bookmark</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_more_options">More options</string>
+</resources>
