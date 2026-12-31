@@ -153,41 +153,41 @@ jobs:
 
           What is fixed in this version (all found on a real phone):
 
-- the download no longer runs again and again. Each format the engine tried
-  was a fresh multi-hundred-megabyte transfer: a connection that dropped mid
-  file was read as "this format is not published", so it quietly started the
-  next one, and the bar kept going back to 0. A failed transfer is now
-  reported as a failed transfer, and only a repository that genuinely lacks a
-  format moves on.
-- files are downloaded one at a time, straight into the phone's cache. What
-  arrives is kept even if the next file fails, so "download again" continues
-  from where it stopped instead of starting from zero.
-- a model no longer downloads twice over: the old path held the whole file in
-  memory and stored it only at the very end, so a 2 GB file could use 4 GB at
-  peak and throw away everything it had fetched when that failed. It now
-  streams to the cache a chunk at a time, and a half-downloaded file is never
-  stored as if it were whole.
-- "The model isn't on this phone yet" no longer appears right after a
-  successful download. The list of finished downloads recorded the format that
-  was *asked for* — but the engine can end up on another one, so the check
-  looked for a name that was never written. The format the engine actually
-  loaded is what gets recorded now, and the question "is it here?" is answered
-  by looking in the cache rather than trusting the list.
-- a damaged or incomplete model file now says so, instead of claiming the
-  model is not downloaded and sending you back to download it again.
-- a long download can be stopped: the bar has a "Stop downloading" button, and
-  what has already arrived is kept.
+          - the download no longer runs again and again. Each format the engine tried
+            was a fresh multi-hundred-megabyte transfer: a connection that dropped mid
+            file was read as "this format is not published", so it quietly started the
+            next one, and the bar kept going back to 0. A failed transfer is now
+            reported as a failed transfer, and only a repository that genuinely lacks a
+            format moves on.
+          - files are downloaded one at a time, straight into the phone's cache. What
+            arrives is kept even if the next file fails, so "download again" continues
+            from where it stopped instead of starting from zero.
+          - a model no longer downloads twice over: the old path held the whole file in
+            memory and stored it only at the very end, so a 2 GB file could use 4 GB at
+            peak and throw away everything it had fetched when that failed. It now
+            streams to the cache a chunk at a time, and a half-downloaded file is never
+            stored as if it were whole.
+          - "The model isn't on this phone yet" no longer appears right after a
+            successful download. The list of finished downloads recorded the format that
+            was *asked for* — but the engine can end up on another one, so the check
+            looked for a name that was never written. The format the engine actually
+            loaded is what gets recorded now, and the question "is it here?" is answered
+            by looking in the cache rather than trusting the list.
+          - a damaged or incomplete model file now says so, instead of claiming the
+            model is not downloaded and sending you back to download it again.
+          - a long download can be stopped: the bar has a "Stop downloading" button, and
+            what has already arrived is kept.
 
-Also from 1.3 (unchanged): the memory check counts the peak while loading and
-the real sizes from each repository, so an oversized model is refused with an
-explanation instead of being killed by Android at 0%; the uncensored models
-download and answer (Dolphin's `decoder_model_merged_q4.onnx` is found, a
-repository with no chat template in tokenizer_config.json falls back to
-ChatML); a model the phone cannot run can still be downloaded; and a failure
-says whether the files could not be fetched or the repository has no file this
-engine can load.
+          Also from 1.3 (unchanged): the memory check counts the peak while loading and
+          the real sizes from each repository, so an oversized model is refused with an
+          explanation instead of being killed by Android at 0%; the uncensored models
+          download and answer (Dolphin's `decoder_model_merged_q4.onnx` is found, a
+          repository with no chat template in tokenizer_config.json falls back to
+          ChatML); a model the phone cannot run can still be downloaded; and a failure
+          says whether the files could not be fetched or the repository has no file this
+          engine can load.
 
-From 1.2: the Assistant chip no longer turns the screen black (a
+          From 1.2: the Assistant chip no longer turns the screen black (a
           render error now shows a message), the chat home screen is tidy,
           "Use" on the Models screen downloads or uses with live progress,
           headers no longer sit under the status bar.
