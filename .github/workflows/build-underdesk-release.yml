@@ -5,7 +5,8 @@ name: Build Underdesk Release APK
 # This workflow never runs assembleDebug / installDebug / `build` (which would
 # include debug). The only APK it builds, verifies, uploads and publishes is the
 # release-signed `assembleRelease` APK: android:debuggable=false, signed with the
-# app's own upload key (v1+v2+v3), minify off because Capacitor's bridge is
+# app's own upload key (v2/v3 — minSdk 26 means AGP omits the v1 JAR signature,
+# which is correct for Android 8+), minify off because Capacitor's bridge is
 # reflection-based (the web bundle is minified by Vite instead).
 
 on:
