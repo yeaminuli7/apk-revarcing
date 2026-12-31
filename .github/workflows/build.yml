@@ -87,8 +87,12 @@ jobs:
           BUILD_TOOLS="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
           echo "build-tools: $BUILD_TOOLS"
 
-          # v1 (JAR) signature must be present (older Android / installers)
-          if unzip -l "$APK" | grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)'; then
+          # v1 (JAR) signature must be present (older Android / installers).
+          # Capture to a file first: with pipefail, `unzip | grep -q` can
+          # fail spuriously via SIGPIPE when grep exits after the first
+          # match while unzip is still writing a long listing.
+          unzip -l "$APK" > /tmp/apk-list.txt
+          if grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)' /tmp/apk-list.txt; then
             echo "v1 (JAR) signature present"
           else
             echo "no v1 signature"; exit 1
@@ -98,18 +102,25 @@ jobs:
           if [ -x "$BUILD_TOOLS/apksigner" ]; then
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           else
-            keytool -printcert -jarfile "$APK" | grep -E 'Owner|Valid|SHA256:' | head -4 || true
+            keytool -printcert -jarfile "$APK" > /tmp/cert.txt 2>&1 || true
+            grep -E 'Owner|Valid|SHA256:' /tmp/cert.txt | head -4 || true
           fi
 
           # Version must match the release tag / file name below
-          "$BUILD_TOOLS/aapt2" dump badging "$APK" | head -1
-          "$BUILD_TOOLS/aapt2" dump badging "$APK" | head -1 | grep -q "versionName='1.0.1'"
+          # (file capture again — avoids the same pipefail/SIGPIPE race)
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" > /tmp/badging.txt
+          head -1 /tmp/badging.txt
+          grep -q "versionName='1.0.1'" /tmp/badging.txt
 
           # Must NOT be debuggable — this is what separates release from debug
           "$BUILD_TOOLS/aapt2" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.txt
+          grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute in manifest)"
           python3 - <<'PY'
           import re, sys
           text = open("/tmp/manifest.txt").read()
+          if re.search(r"android:debuggable[^=\n]*=\s*true", text):
+              print("ERROR: android:debuggable=true — debug APK!")
+              sys.exit(1)
           m = re.search(r"android:debuggable[^=\n]*=\(type 0x12\)0x([0-9a-fA-F]+)", text)
           if m and int(m.group(1), 16) != 0:
               print(f"ERROR: android:debuggable=true (0x{m.group(1)}) — debug APK!")
@@ -182,14 +193,29 @@ jobs:
       - name: Publish build log on failure (diagnostics)
         if: failure()
         run: |
-          set -e
+          set +e
           mkdir -p ci-logs
           {
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "sha: $GITHUB_SHA"
+            echo "--- verify diagnostics (re-run, each check isolated) ---"
+            APK=app/build/outputs/apk/release/app-release.apk
+            SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            BUILD_TOOLS="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+            echo "SDK=$SDK BUILD_TOOLS=$BUILD_TOOLS"
+            ls "$SDK/build-tools" 2>&1 || true
+            ls -lhR app/build/outputs/apk 2>&1 || true
+            unzip -l "$APK" > /tmp/diag-list.txt 2>&1; echo "unzip exit=$?"
+            grep -E 'META-INF/[^/]+\.(SF|RSA|EC)' /tmp/diag-list.txt || echo "no v1 signature entries found"
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1; echo "apksigner exit=$?"
+            "$BUILD_TOOLS/aapt2" dump badging "$APK" > /tmp/diag-badging.txt 2>&1; echo "aapt2 badging exit=$?"
+            head -3 /tmp/diag-badging.txt || true
+            "$BUILD_TOOLS/aapt2" dump xmltree "$APK" AndroidManifest.xml > /tmp/diag-manifest.txt 2>&1; echo "aapt2 xmltree exit=$?"
+            grep -i -A2 -B2 debuggable /tmp/diag-manifest.txt || echo "(no debuggable attribute)"
             echo "--- assembleRelease log (tail -n 600) ---"
             tail -n 600 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log captured)"
-          } > ci-logs/last-failure.txt
+          } > ci-logs/last-failure.txt 2>&1
+          set -e
           cat ci-logs/last-failure.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
