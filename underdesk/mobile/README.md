@@ -61,15 +61,17 @@ You need Node.js 24 (for the Capacitor CLI), JDK 21, and the Android SDK
 
 The app is released, not debugged: `assembleRelease`, signed with the app's own
 key (`keystore/underdesk-release.jks`), `android:debuggable=false`,
-`versionName 1.1`.
+`versionName 1.2` (versionCode 3).
 
 The build runs on GitHub Actions — `.github/workflows/build-underdesk-release.yml`
 — because that is where the Android SDK is. It never runs `assembleDebug`,
 verifies the result before publishing (`apksigner verify`, `aapt2 dump badging`,
 "no `android:debuggable`"), and publishes the APK to the release tag
-`v1.1-underdesk`:
+`v1.2-underdesk`:
 
-<https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.1-underdesk>
+<https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.2-underdesk>
+
+The previous build is at `v1.1-underdesk`.
 
 To build it yourself:
 
