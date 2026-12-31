@@ -697,3 +697,100 @@ weight file this engine can load".
 - The repo layouts behind the download fixes were read from the Hugging Face API
   (`/api/models/<repo>/tree/main/onnx`), not assumed.
 - Not verified here: the APK on a device (no emulator in this sandbox).
+
+---
+
+# Eighth pass — the download that would not stay downloaded (1.4)
+
+The phone showed two things after 1.3: the download finished, then started
+again from 0%, again and again, and after all that the app could still say
+*"The model isn't on this phone yet. Download it from the Models screen while
+you have a connection."* Both came from the same place — a download that was
+never checked.
+
+## 1. Why the download looped
+
+`load()` in the worker tried the weight formats in turn: the one asked for,
+then the rest of `q4, q8, fp32`, on the theory that a repository might not
+publish the first one. Only an out-of-memory error stopped that chain. Every
+*other* failure — a dropped connection, a truncated body, a bad cache entry —
+fell through to the next format, and each format is another multi-hundred-MB
+download. One flaky connection therefore meant: q4 downloads, fails, q8
+downloads, fails, fp32 downloads, fails.
+
+Worse, the failure was invisible: `isMissingFile()` matched `failed to fetch`,
+`Unexpected token` and `invalid response`, so a transfer that had simply been
+cut off was read as "this repository does not publish this format" — a reason
+to start the next download.
+
+And the download itself could throw everything away: transformers.js reads a
+file into one buffer and stores it in the cache only after the last byte, so a
+~2 GB weight file peaks at ~4 GB. On a small phone that allocation fails *after*
+the download had finished, nothing is cached, and the next attempt downloads the
+same file again.
+
+What changed:
+
+- **One file at a time, streamed into the cache.** `downloadFiles()` asks
+  `ModelRegistry.get_files()` which files the format needs and fetches each one
+  with `fetch()`, piping the body straight into
+  `cache.put(url, new Response(stream))`. Memory holds one chunk, not the
+  whole file, and the Cache API only commits the entry when the stream ends — a
+  half-downloaded file can no longer look like a whole one. The cache key is the
+  file's URL, which is the key transformers.js looks it up under, so the engine
+  then loads from the phone with no network involved.
+- **A finished file stays finished.** Each file is cached as it completes, so
+  retrying a model continues with whatever is still missing.
+- **Only a real 404 moves to the next format.** `isMissingFile()` now matches
+  only a genuine 404 / "Could not locate file", and a fetch that was
+  interrupted is reported as exactly that ("The download did not finish … the
+  files already on the phone are kept") instead of silently starting another
+  download.
+- **The load fallback is limited to what is on the phone.** After the download,
+  only the format just fetched plus smaller formats already in the cache are
+  tried. Losing to a bigger format would otherwise re-download gigabytes again.
+- **A stop button.** The card's button becomes *Stop downloading* during a
+  transfer; it aborts the request on the wire, keeps every file that already
+  arrived, and marks the model as not finished.
+- **One progress bar for all the files.** The percentage covers every file in
+  the model, and the line under the bar names the file currently arriving.
+
+## 2. Why it still said "not on this phone yet"
+
+The Models screen records finished downloads in `localStorage` under
+`${model.id}:${dtype}`, where `dtype` was the format it *asked* the worker for.
+The worker can end up on a different one (a repository that publishes only one
+format), so a completed download could be recorded under a name the check never
+looks for — `Chat.tsx` asks whether any key starts with `${id}:`. The download
+was done, and the app still said it was not there.
+
+- The worker now reports the format it actually loaded, and the Models screen
+  records that one.
+- "Is this model here?" is answered by the worker from the cache itself
+  (`ModelRegistry.is_cached_files`), not from the localStorage list. The list is
+  a shortcut, not the truth: `Chat.tsx` only refuses to send when the files
+  really are absent.
+- `friendly()` no longer turns a *404* into "download it from the Models
+  screen" — a repository with no loadable weight file is not something another
+  download will fix. A damaged or incomplete file now says which it is, and
+  what to do about it.
+
+## 3. GGUF
+
+The engine is transformers.js on ONNX Runtime WebAssembly; it can only load
+ONNX graphs. A GGUF file needs llama.cpp or ONNX Runtime GenAI, neither of
+which is in this app or can be dropped in without a native library — so GGUF
+files cannot be downloaded *or* run here, uncensored or not. The same models
+are available in ONNX form, which is what the catalog lists.
+
+## 4. What is verified
+
+- `npx tsc --noEmit` clean, `npm run build` succeeds (46 modules, worker chunk
+  560 kB).
+- The file list the download depends on (`onnx/model_q4.onnx`, `_data` shards,
+  `config.json`, tokenizer files) is the one `ModelRegistry.get_files` returns,
+  which is also the list transformers.js loads from — so the cache keys match
+  by construction.
+- Not verified here: the APK on a device (no emulator in this sandbox); the
+  download loop is reasoned from the source and the sizes read from the
+  Hugging Face API.

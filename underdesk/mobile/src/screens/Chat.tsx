@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MODELS, findModel, resolveModel, type ModelInfo } from "../lib/catalog";
-import { deviceProfile, generate, generateVision, subscribe, type EngineStatus } from "../lib/engine";
+import { deviceProfile, generate, generateVision, modelOnPhone, subscribe, type EngineStatus } from "../lib/engine";
 import {
   PICKABLE_ROLES,
   findRole,
@@ -159,11 +159,19 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
       return onNeedModel();
     }
     // Downloading a model in the middle of a conversation would be a surprise,
-    // so the app says so instead of starting a large transfer.
+    // so the app says so instead of starting a large transfer. The list is a
+    // cache of what finished downloading rather than a source of truth — it can
+    // be stale (an older version recorded the requested format instead of the
+    // one that loaded, or the WebView's storage was cleared) — so the
+    // "not downloaded" path now only stops the send when the files really are
+    // not on the phone.
     const have: string[] = JSON.parse(localStorage.getItem("downloaded-models") ?? "[]");
     if (!have.some((key) => key.startsWith(`${current.id}:`))) {
-      setError(`${current.name} isn't on this phone yet. Download it on the Models screen first.`);
-      return onNeedModel();
+      const here = await modelOnPhone(current).catch(() => false);
+      if (!here) {
+        setError(`${current.name} isn't on this phone yet. Download it on the Models screen first.`);
+        return onNeedModel();
+      }
     }
     const prefs = settings ?? (await loadSettings());
     setSettings(prefs);

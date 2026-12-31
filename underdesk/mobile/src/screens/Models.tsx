@@ -17,7 +17,7 @@ import {
 } from "../lib/capabilities";
 import { needsFp16, phoneDtypes, phoneFit, rolesFor, suggest, usableMb } from "../lib/recommend";
 import { TIER_LABEL, detect, heapUsedMb, type Dtype, type Fit, type Profile } from "../lib/device";
-import { applySettings, load, unloadAll } from "../lib/engine";
+import { applySettings, cancelDownload, load, unloadAll } from "../lib/engine";
 import {
   loadCustomModels,
   loadModelId,
@@ -192,17 +192,29 @@ export function Models() {
 
   async function download(model: ModelInfo) {
     const dtype = dtypeFor(model);
-    const key = `${model.id}:${dtype}`;
+    let key = `${model.id}:${dtype}`;
     setMessage("");
     setStatus((s) => ({ ...s, [key]: { phase: "downloading", progress: 0 } }));
     try {
-      await load(
+      const result = await load(
         model,
         (p) => setStatus((s) => ({ ...s, [key]: { phase: "downloading", progress: p.progress, file: p.file } })),
         // Downloading only: a model the phone cannot hold can still be kept for
         // later. It is refused when it is loaded to run, not here.
         { downloadOnly: true },
       );
+      // The worker can end up on a different format than the one asked for (a
+      // repository that publishes only one). Record the one it actually loaded:
+      // recording the requested one left a finished download counted as "not
+      // on this phone yet", because the check looks for that exact format.
+      // The person cancelled it: what arrived is kept in the cache, but the
+      // model is not finished, so it must not be listed as ready.
+      if (result.stopped) {
+        setStatus((s) => ({ ...s, [key]: { phase: "idle", progress: 0 } }));
+        setMessage(`Download of ${model.name} stopped. The files that arrived are kept — download again to continue.`);
+        return;
+      }
+      if (result.dtype && result.dtype !== dtype) key = `${model.id}:${result.dtype}`;
       markHave(key);
       setStatus((s) => ({ ...s, [key]: { phase: "ready", progress: 1 } }));
       if (!chosen) {
@@ -442,6 +454,10 @@ export function Models() {
               onDownload={() => requestDownload(m)}
               onChoose={() => void choose(m.id)}
               onDelete={() => setConfirmDelete(m)}
+              onCancel={() => {
+                cancelDownload();
+                setStatus((s) => ({ ...s, [`${m.id}:${dtypeFor(m)}`]: { phase: "idle", progress: 0 } }));
+              }}
             />
           ))}
         </ul>
@@ -579,6 +595,7 @@ function ModelCard(props: {
   onDownload(): void;
   onChoose(): void;
   onDelete(): void;
+  onCancel(): void;
   usableMb: number;
   /** One-line answer to "what will this do for me here". */
   roles: string;
@@ -658,7 +675,10 @@ function ModelCard(props: {
             <Progress value={status.progress > 0 ? status.progress : null} label={`Downloading ${model.name}`} />
             <p className="mt-1 flex items-center gap-1.5 text-[0.75rem] text-soft">
               <Spinner size={12} />
-              {status.progress > 0 ? `Downloading… ${Math.round(status.progress * 100)}%` : "Starting the download…"}
+              <span className="min-w-0 truncate">
+                {status.progress > 0 ? `Downloading… ${Math.round(status.progress * 100)}%` : "Starting the download…"}
+                {status.file ? ` · ${status.file.split("/").pop()}` : ""}
+              </span>
             </p>
           </div>
         )}
@@ -671,10 +691,18 @@ function ModelCard(props: {
 
         <div className="flex flex-wrap gap-2 pt-0.5">
           {!downloaded ? (
-            <Button variant="main" onClick={props.onDownload} disabled={status?.phase === "downloading"}>
-              <IconDownload size={16} />
-              {status?.phase === "downloading" ? "Downloading…" : `Download (${megabytes(size)})`}
-            </Button>
+            status?.phase === "downloading" ? (
+              // A long download used to have no way out: the only options were
+              // to wait or to close the app. Stopping keeps what has arrived.
+              <Button variant="line" onClick={props.onCancel}>
+                Stop downloading
+              </Button>
+            ) : (
+              <Button variant="main" onClick={props.onDownload}>
+                <IconDownload size={16} />
+                {`Download (${megabytes(size)})`}
+              </Button>
+            )
           ) : chosen ? (
             <span className="inline-flex min-h-11 items-center gap-1.5 text-[0.875rem] font-semibold text-ok">
               <IconBolt size={15} />

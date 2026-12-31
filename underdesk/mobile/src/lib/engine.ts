@@ -27,7 +27,20 @@ export type EngineStatus = {
   notice: string;
 };
 
-type Result = { stopped: boolean; stats: Stats | null };
+type Result = {
+  stopped: boolean;
+  stats: Stats | null;
+  /**
+   * The weight format the worker actually loaded. It can differ from the one
+   * that was asked for: a repository that publishes only one format, or a phone
+   * that could not hold the bigger one, ends up on another. The Models screen
+   * used to record the *requested* format, so a finished download could still
+   * count as "not downloaded" when the worker had loaded a different one.
+   */
+  dtype?: Dtype | null;
+  /** Only set by the `checkFiles` question. */
+  cached?: boolean;
+};
 
 type Pending = {
   onToken?: (text: string) => void;
@@ -181,6 +194,7 @@ function start(): Worker {
       promptTokens?: number;
       firstTokenMs?: number | null;
       tokPerSecond?: number | null;
+      cached?: boolean;
     };
     const job = pending.get(msg.id);
     if (!job) return;
@@ -207,7 +221,7 @@ function start(): Worker {
       loadedRepo = msg.repo ?? null;
       loadedDtype = msg.dtype ?? null;
       loadedContext = msg.contextTokens ?? 0;
-      job.resolve({ stopped: false, stats: null });
+      job.resolve({ stopped: false, stats: null, dtype: loadedDtype });
       finish(msg.id);
       publish({
         state: "ready",
@@ -219,6 +233,9 @@ function start(): Worker {
         heapMb: msg.heapMb ?? null,
       });
       scheduleIdle();
+    } else if (msg.type === "files") {
+      job.resolve({ stopped: false, stats: null, cached: msg.cached === true });
+      finish(msg.id);
     } else if (msg.type === "unloaded") {
       loadedRepo = null;
       loadedDtype = null;
@@ -329,7 +346,37 @@ export type LoadOptions = {
   downloadOnly?: boolean;
 };
 
+/**
+ * Are this model's files actually on the phone?
+ *
+ * The list the app keeps in localStorage says only that a download *finished*
+ * once; it is not proof. This asks the worker to check the cache the engine
+ * itself reads from, so a model whose files are all present is never reported
+ * as missing, and a model whose files really are gone is not offered as ready.
+ */
+export async function modelOnPhone(model: ModelInfo): Promise<boolean> {
+  const options = resolved(model);
+  const id = nextId++;
+  const reply = await new Promise<Result>((resolve, reject) => {
+    void enqueue(
+      id,
+      (jobId) =>
+        start().postMessage({
+          type: "checkFiles",
+          id: jobId,
+          repo: model.repo,
+          dtypes: options.dtypes.slice(0, 3),
+          modelFile: model.modelFile,
+        }),
+      { resolve, reject },
+    );
+  });
+  return reply.cached === true;
+}
+
 /** Loads a model. Downloads it the first time, then reads it from the phone. */
+let activeDownload: number | null = null;
+
 export function load(model: ModelInfo, onProgress?: (p: Progress) => void, options_: LoadOptions = {}): Promise<Result> {
   // Downloading a model is allowed even when this phone cannot hold it: the
   // files are worth keeping for later. It is *running* one that must be
@@ -346,6 +393,7 @@ export function load(model: ModelInfo, onProgress?: (p: Progress) => void, optio
   const options = resolved(model);
   publish({ state: "loading", error: "", progress: 0, repo: model.repo });
   const id = nextId++;
+  if (options_.downloadOnly) activeDownload = id;
   return new Promise<Result>((resolve, reject) => {
     void enqueue(
       id,
@@ -362,14 +410,30 @@ export function load(model: ModelInfo, onProgress?: (p: Progress) => void, optio
         }),
       {
         onProgress,
-        resolve,
+        resolve: (result) => {
+          if (activeDownload === id) activeDownload = null;
+          resolve(result);
+        },
         reject: (error) => {
+          if (activeDownload === id) activeDownload = null;
           publish({ state: "error", error: error.message });
           reject(error);
         },
       },
     );
   });
+}
+
+/**
+ * Stops an in-flight download. Only the transfer that is on the wire is
+ * aborted — the files that already arrived stay in the cache, so asking for
+ * the model again picks up from there instead of starting from zero.
+ */
+export function cancelDownload(): void {
+  const id = activeDownload;
+  if (id == null) return;
+  activeDownload = null;
+  void start().postMessage({ type: "stop", id });
 }
 
 export type GenerateOptions = {

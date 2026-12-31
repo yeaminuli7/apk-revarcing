@@ -9,6 +9,7 @@ import {
   AutoProcessor,
   AutoModelForImageTextToText,
   env,
+  ModelRegistry,
   pipeline,
   RawImage,
   TextStreamer,
@@ -59,6 +60,8 @@ type Current = {
 let current: Current | null = null;
 let busy = false;
 const stopRequested = new Set<number>();
+/** One abort controller per running job, so a download can be cut off mid-file. */
+const aborts = new Map<number, AbortController>();
 
 type In =
   | { type: "configure"; wasmPaths: string; threads: number }
@@ -99,6 +102,13 @@ type In =
       repetitionPenalty: number;
       contextTokens: number;
     }
+  | {
+      type: "checkFiles";
+      id: number;
+      repo: string;
+      dtypes: Dtype[];
+      modelFile?: string;
+    }
   | { type: "stop"; id: number }
   | { type: "unload"; id: number }
   | { type: "info"; id: number };
@@ -131,12 +141,175 @@ function dtypeChain(requested: Dtype[]): Dtype[] {
   return picked.length ? [...picked, ...rest] : ["q4", "q8", "fp32"];
 }
 
+/** The formats to consider, in the order the main thread asked for them. */
+function orderedDtypes(requested: Dtype[]): Dtype[] {
+  return dtypeChain(requested);
+}
+
+/** Is this format already in the cache the engine reads from? */
+async function isOnPhone(repo: string, dtype: Dtype, modelFile?: string): Promise<boolean> {
+  try {
+    const status = await ModelRegistry.is_cached_files(repo, {
+      dtype,
+      device: "wasm",
+      ...(modelFile ? { model_file_name: modelFile } : {}),
+    });
+    return status.allCached;
+  } catch {
+    return false;
+  }
+}
+
 function isOutOfMemory(text: string): boolean {
   return /out of memory|allocation failed|Array buffer allocation|RangeError|memory access/i.test(text);
 }
 
+/** The repository does not publish this file at all (a 404, or "Could not locate"). */
 function isMissingFile(text: string): boolean {
-  return /could not locate file|failed to fetch|404|not found|Unexpected token|invalid response/i.test(text);
+  return /could not locate file|\b404\b|status 404|no such file/i.test(text);
+}
+
+/**
+ * The transfer started and did not finish: offline, a dropped connection, a
+ * timeout, a truncated body. This must NOT be treated as "this format is not
+ * published", because moving to the next format would start another
+ * multi-hundred-MB download — which is exactly how one flaky connection turned
+ * into "downloads, completes, downloads again".
+ */
+function isInterrupted(text: string): boolean {
+  return /failed to fetch|networkerror|network error|aborted|timeout|timed out|err_|invalid response|unexpected token|connection/i.test(
+    text,
+  );
+}
+
+/**
+ * Downloads one file straight into the cache the engine reads from, and only
+ * keeps it when every byte arrived.
+ *
+ * Why not leave it to `from_pretrained`: that reads the whole file into memory
+ * as a single buffer and stores it in the cache only after the body has been
+ * read to the end. On a phone with a few gigabytes free, a 2 GB weight file
+ * peaks at roughly twice its size and the allocation can fail *after* the
+ * download finished — nothing is kept, and the next attempt downloads the same
+ * file again. Streaming to `cache.put(Response(stream))` reads it a chunk at a
+ * time, so memory never holds more than one chunk, and a dropped connection
+ * leaves the cache untouched (the `put` only commits when the stream ends).
+ *
+ * The cache key is the file's own URL, which is what transformers.js looks the
+ * file up under, so the engine then finds it already there and goes straight
+ * to loading.
+ */
+async function fetchIntoCache(
+  url: string,
+  dtype: Dtype,
+  id: number,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const cache = await caches.open(env.cacheKey);
+  const existing = await cache.match(url);
+  if (existing) {
+    // Already here from an earlier attempt — nothing to download.
+    onProgress(1);
+    return;
+  }
+
+  const response = await fetch(url, signal ? { signal } : undefined);
+  if (response.status === 404) {
+    throw new Error(`Could not locate file: "${url}".`);
+  }
+  if (!response.ok || !response.body) {
+    throw new Error(`Failed to fetch ${url} (status ${response.status}).`);
+  }
+
+  const total = Number(response.headers.get("content-length") ?? 0);
+  const reader = response.body.getReader();
+  let seen = 0;
+  let lastReport = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        seen += value.byteLength;
+        if (total > 0) {
+          const fraction = Math.min(1, seen / total);
+          // Report at most twenty times a second: a progress message per chunk
+          // would clog the main thread on a big file.
+          if (fraction - lastReport > 0.01 || fraction === 1) {
+            lastReport = fraction;
+            onProgress(fraction);
+          }
+        }
+        controller.enqueue(value);
+      } catch (error) {
+        // A dropped connection: hand the failure to the stream so `put` rejects
+        // and the partial body is never committed to the cache.
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      void reader.cancel(reason);
+    },
+  });
+
+  // The Cache API keeps the entry only when the stream ends normally: an
+  // interrupted download cannot leave a half file masquerading as a whole one.
+  await cache.put(url, new Response(stream, { headers: response.headers }));
+  const check = await cache.match(url);
+  if (!check) throw new Error(`Failed to store ${url} on this phone.`);
+  onProgress(1);
+}
+
+/**
+ * Fetches every file the chosen format needs, one at a time, reporting one
+ * combined percentage so the bar does not restart for each file.
+ *
+ * The weights come first (they are the slow part); the small config and
+ * tokenizer files follow. A file that finishes is checkpointed — it stays
+ * cached even if a later file fails — so a retry picks up where it stopped
+ * instead of starting again from zero.
+ */
+async function downloadFiles(
+  repo: string,
+  dtype: Dtype,
+  id: number,
+  modelFile?: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const files = await ModelRegistry.get_files(repo, {
+    dtype,
+    device: "wasm",
+    ...(modelFile ? { model_file_name: modelFile } : {}),
+  });
+  const base = env.remoteHost + env.remotePathTemplate.replace("{model}", repo).replace("{revision}", "main");
+
+  // Weights first: `model(_q4).onnx` and any `_data` shards after it.
+  const ordered = [...files].sort((a, b) => score(b) - score(a));
+  function score(name: string): number {
+    if (/\.onnx(_data.*)?$/.test(name)) return 1;
+    if (/config\.json$/.test(name)) return 0.5;
+    return 0;
+  }
+
+  let done = 0;
+  for (const file of ordered) {
+    const url = base + file;
+    await fetchIntoCache(
+      url,
+      dtype,
+      id,
+      (fraction) => {
+        const overall = (done + fraction) / ordered.length;
+        post({ type: "progress", id, progress: overall, file, dtype });
+      },
+      signal,
+    );
+    done += 1;
+  }
 }
 
 async function load(
@@ -157,12 +330,70 @@ async function load(
   }
   current = null;
 
+  // Download first, file by file, into the cache the engine reads from. Then
+  // the actual load below reads what is already on the phone and needs no
+  // network at all. This is what makes a retry cheap: every file that arrived
+  // stays cached, so only what is missing is fetched again.
+  let downloadError: string | null = null;
+  const missingDownload: string[] = [];
+  let fetched: Dtype | null = null;
+  for (const dtype of dtypeChain(requested)) {
+    try {
+      await downloadFiles(repo, dtype, id, modelFile, aborts.get(id)?.signal);
+      // This format is on the phone now. Keep it and load it below; only move
+      // on to the next format when the repository does not publish this one.
+      fetched = dtype;
+      break;
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      // A 404 for one of the *weights* means this repository does not publish
+      // that format — try the next one. A 404 for a small config/tokenizer
+      // file is a broken repository, not a format problem, so it is reported.
+      const weightsMissing = /model[^/]*\.onnx(_data[^/]*)?\b/i.test(text);
+      if (isMissingFile(text) && weightsMissing) continue;
+      // An interrupted transfer is not a missing format: report it instead of
+      // quietly starting another multi-hundred-megabyte download.
+      if (isMissingFile(text)) missingDownload.push(text);
+      else downloadError = text;
+      break;
+    }
+  }
+  if (downloadError) {
+    throw new Error(
+      /failed to fetch|network|aborted|timeout|timed out|err_|connection/i.test(downloadError)
+        ? `The download did not finish (${downloadError}). Check the connection and try again — the files already on the phone are kept.`
+        : `The download failed (${downloadError}).`,
+    );
+  }
+  if (missingDownload.length) {
+    throw new Error(
+      `This repository has no weight file this phone's engine can load (${missingDownload[0]}). Try another model from the list.`,
+    );
+  }
+
+  // What to try loading: the format that was just downloaded, then the smaller
+  // ones if they are already in the cache (a phone that cannot hold the bigger
+  // one keeps working with a smaller one it already has). Nothing here starts
+  // a fresh download.
+  const loadChain: Dtype[] = [];
+  if (fetched) loadChain.push(fetched);
+  for (const dtype of orderedDtypes(requested)) {
+    if (loadChain.includes(dtype)) continue;
+    if (SIZE_ORDER.indexOf(dtype) > SIZE_ORDER.indexOf(fetched ?? "q4")) continue;
+    if (await isOnPhone(repo, dtype, modelFile)) loadChain.push(dtype);
+  }
+  if (!loadChain.length) loadChain.push(...dtypeChain(requested));
+
   let lastError = "";
   let missingFiles: string[] = [];
   // Once a format runs out of memory, nothing larger is worth trying: it would
   // only fail the same way and take longer to find out.
   let failedAtSize = Number.POSITIVE_INFINITY;
-  for (const dtype of dtypeChain(requested)) {
+  // Only the format that was just downloaded is tried here, plus the smaller
+  // ones already on the phone. Falling through to a format that is *not*
+  // cached would be another multi-hundred-megabyte download started without
+  // the person asking — the behaviour that looked like an endless loop.
+  for (const dtype of loadChain) {
     if (SIZE_ORDER.indexOf(dtype) >= failedAtSize) continue;
     try {
       const started = Date.now();
@@ -225,8 +456,16 @@ async function load(
       lastError = text;
       if (isOutOfMemory(text)) failedAtSize = SIZE_ORDER.indexOf(dtype);
       if (isMissingFile(text)) missingFiles.push(`${dtype}: ${text}`);
-      // A missing weight file just means this repository does not publish that
-      // format; try the next one. Anything else is a real failure.
+      // A transfer that started and did not finish is the connection's fault, not
+      // a missing format: stop here instead of starting another download for the
+      // next weight format.
+      if (isInterrupted(text)) {
+        throw new Error(
+          `The download did not finish (${text}). Check the connection and try the download again — nothing was lost, the files already on the phone are kept.`,
+        );
+      }
+      // A genuinely missing weight file just means this repository does not
+      // publish that format; try the next one. Anything else is a real failure.
       if (!isMissingFile(text) && !isOutOfMemory(text)) throw new Error(friendly(text));
     }
   }
@@ -242,11 +481,8 @@ async function load(
   }
   if (missingFiles.length) {
     const detail = missingFiles[missingFiles.length - 1].replace(/^q\d+: /, "");
-    const unreachable = /failed to fetch|network|aborted|timeout/i.test(detail);
     throw new Error(
-      unreachable
-        ? `The download did not finish: the files for this model could not be fetched (${detail}). Check the connection and try the download again.`
-        : `This repository has no weight file this phone's engine can load (${detail}). Try another model from the list.`,
+      `This repository has no weight file this phone's engine can load (${detail}). Try another model from the list.`,
     );
   }
   throw new Error("That model isn't available for a phone processor. Try another one from the list.");
@@ -504,6 +740,9 @@ self.onmessage = async (event: MessageEvent<In>) => {
   }
   if (msg.type === "stop") {
     stopRequested.add(msg.id);
+    // Cut the transfer that is on the wire. Files that already finished are in
+    // the cache untouched; the cut one is never stored.
+    aborts.get(msg.id)?.abort(new Error("stopped"));
     return;
   }
   if (msg.type === "info") {
@@ -530,7 +769,31 @@ self.onmessage = async (event: MessageEvent<In>) => {
     return;
   }
   busy = true;
+  aborts.set(msg.id, new AbortController());
   try {
+    if (msg.type === "checkFiles") {
+      // Answered from the cache the engine reads from: this is what decides
+      // whether a model really is on the phone, instead of trusting the list of
+      // finished downloads in localStorage.
+      let cached = false;
+      for (const dtype of msg.dtypes) {
+        try {
+          const status = await ModelRegistry.is_cached_files(msg.repo, {
+            dtype,
+            device: "wasm",
+            ...(msg.modelFile ? { model_file_name: msg.modelFile } : {}),
+          });
+          if (status.allCached) {
+            cached = true;
+            break;
+          }
+        } catch {
+          // A repository whose file list cannot be read is simply not cached.
+        }
+      }
+      post({ type: "files", id: msg.id, cached });
+      return;
+    }
     if (msg.type === "load") {
       await load(msg.id, msg.repo, msg.dtypes, msg.threads, msg.contextTokens, msg.vision, msg.modelFile);
     } else if (msg.type === "unload") {
@@ -572,12 +835,22 @@ self.onmessage = async (event: MessageEvent<In>) => {
     else post({ type: "error", id: msg.id, error: friendly(text) });
   } finally {
     stopRequested.delete(msg.id);
+    aborts.delete(msg.id);
     busy = false;
   }
 };
 
 function friendly(text: string) {
-  if (/fetch|network|Failed to load|Could not locate/i.test(text)) {
+  // A file the repository does not publish at all is a different problem from
+  // a model that is simply not downloaded: saying "download it" for a 404 sent
+  // people back to the Models screen to download the same missing file again.
+  if (/could not locate file/i.test(text)) {
+    return "This repository has no weight file this phone's engine can load. Try another model from the list.";
+  }
+  if (/ranges of slots|protobuf|invalid protobuf|Failed to parse|Session run failed|Non-zero status/i.test(text)) {
+    return `This model's file is damaged or incomplete (${text}). Remove it from the Models screen and download it again.`;
+  }
+  if (/fetch|network|Failed to load/i.test(text)) {
     return "The model isn't on this phone yet. Download it from the Models screen while you have a connection.";
   }
   if (/memory|alloc/i.test(text)) {
