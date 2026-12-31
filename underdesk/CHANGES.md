@@ -604,3 +604,11 @@ but was never used, so every screen's header ran under the clock and the battery
   SmolVLM 500M for vision, Qwen2.5 1.5B for course.
 - Not verified here: the APK on a device (no emulator in this sandbox). The safe
   area in particular needs a real install to confirm.
+
+## 6. The build
+
+Release: <https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.2-underdesk>
+— `Underdesk-1.2-release.apk`, 7,635,943 bytes, versionCode 3, signed with the
+same upload key as 1.1. CI green on run `52976429458`; the workflow's own
+checks (`apksigner verify`, `aapt2 dump badging`, no `android:debuggable`)
+passed before it published.
