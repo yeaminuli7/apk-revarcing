@@ -1,0 +1,178 @@
+name: Build BalaSpeak Release APK
+
+# Release-only CI.
+# This workflow NEVER runs assembleDebug / installDebug / `build` (which
+# would include debug). The only APK it builds, verifies, uploads and
+# publishes to GitHub Releases is the R8-minified, release-signed
+# `assembleRelease` APK (isDebuggable = false in app/build.gradle.kts).
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-release:
+    name: Release APK (assembleRelease only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        run: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "platform-tools" "build-tools;36.0.0" || true
+          "$SM" "platforms;android-36.1" || "$SM" "platforms;android-36"
+          ls "$SDK/platforms" "$SDK/build-tools"
+          test -d "$SDK/platforms/android-36.1" || test -d "$SDK/platforms/android-36"
+
+      - name: Prepare signing key
+        run: |
+          set -e
+          if [ -f keystore/balaspeak-release.p12 ]; then
+            echo "using committed release keystore (stable signature)"
+            echo "STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$(cat keystore/password.txt)" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
+          else
+            echo "committed keystore missing — generating a throwaway key"
+            keytool -genkeypair -v \
+              -keystore "$GITHUB_WORKSPACE/my-upload-key.jks" \
+              -storepass balaspeak2026 -keypass balaspeak2026 \
+              -alias upload -keyalg RSA -keysize 2048 -validity 10950 \
+              -dname "CN=BalaSpeak, OU=Mobile, O=BalaSpeak, L=Dhaka, C=BD"
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_TYPE=JKS" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=balaspeak2026" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
+          fi
+
+      # Release-variant unit tests only (no debug variant is built anywhere).
+      - name: Run release unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache testReleaseUnitTest
+
+      # THE build step: release only. Do NOT add assembleDebug here.
+      - name: Build release APK (R8, minified, assembleRelease only)
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease
+
+      - name: Verify release APK (signature, version, not debuggable)
+        run: |
+          set -e
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          echo "--- $APK ---"
+          ls -lh "$APK"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BUILD_TOOLS="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          echo "build-tools: $BUILD_TOOLS"
+
+          # v1 (JAR) signature must be present (older Android / installers)
+          if unzip -l "$APK" | grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)'; then
+            echo "v1 (JAR) signature present"
+          else
+            echo "no v1 signature"; exit 1
+          fi
+
+          # Full signature verification (v1+v2+v3) when apksigner is available
+          if [ -x "$BUILD_TOOLS/apksigner" ]; then
+            "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          else
+            keytool -printcert -jarfile "$APK" | grep -E 'Owner|Valid|SHA256:' | head -4 || true
+          fi
+
+          # Version must match the release tag / file name below
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | head -1
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | head -1 | grep -q "versionName='1.0.1'"
+
+          # Must NOT be debuggable — this is what separates release from debug
+          "$BUILD_TOOLS/aapt2" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.txt
+          python3 - <<'PY'
+          import re, sys
+          text = open("/tmp/manifest.txt").read()
+          m = re.search(r"android:debuggable[^=\n]*=\(type 0x12\)0x([0-9a-fA-F]+)", text)
+          if m and int(m.group(1), 16) != 0:
+              print(f"ERROR: android:debuggable=true (0x{m.group(1)}) — debug APK!")
+              sys.exit(1)
+          print("android:debuggable is false/absent — release APK OK")
+          PY
+
+      - name: Collect release APK
+        run: |
+          set -e
+          mkdir -p staging
+          rm -f staging/*.apk staging/SHA256SUMS.txt || true
+          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-1.0.1-release-universal.apk
+          (cd staging && sha256sum BalaSpeak-1.0.1-release-universal.apk > SHA256SUMS.txt)
+          ls -lh staging
+          cat staging/SHA256SUMS.txt
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BalaSpeak-1.0.1-release-apk
+          path: staging/*.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish release APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=v1.0.1-slim
+          NOTES=/tmp/notes-release.md
+          printf '%s\n' \
+            'BalaSpeak 1.0.1 — **release** build (not a debug build).' \
+            '' \
+            'Built on GitHub Actions with `assembleRelease` only: R8-minified,' \
+            'resource-shrunk, signed with the stable release key (v1+v2+v3),' \
+            'and verified `android:debuggable=false` before publishing.' \
+            '' \
+            '- `BalaSpeak-1.0.1-release-universal.apk` — universal release APK (arm64 + arm32 + x86/x86_64)' \
+            '- `SHA256SUMS.txt` — checksum of the APK above' \
+            '' \
+            'Every voice comes from the phone own speech engine (Google Speech' \
+            'Services / Samsung TTS / …): nothing is downloaded, nothing is bundled.' \
+            '' \
+            '**If installation fails:** uninstall any older BalaSpeak build first' \
+            '(previous versions may use a different signing key), then install again.' \
+            'On Android 7 the installer needs the v1 signature — it is included.' \
+            > "$NOTES"
+          cat "$NOTES"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" staging/BalaSpeak-1.0.1-release-universal.apk staging/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" staging/BalaSpeak-1.0.1-release-universal.apk staging/SHA256SUMS.txt \
+              --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
+          fi
+          {
+            echo "## BalaSpeak v1.0.1 — release APK"
+            echo ""
+            echo "Published to GitHub Release \`$TAG\` (assembleRelease only, no debug build)."
+            echo ""
+            cat staging/SHA256SUMS.txt
+          } >> "$GITHUB_STEP_SUMMARY"

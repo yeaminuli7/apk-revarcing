@@ -1,0 +1,28 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.env
+debug.keystore
+
+# CI-only staging for APK artifacts. The release APK lives in the
+# GitHub Release (and the Actions artifact), never committed to git.
+/build
+/staging
+/dist
+*.apk
+*.aab
+
+__pycache__/
