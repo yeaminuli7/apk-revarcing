@@ -1,0 +1,176 @@
+name: Build Underdesk Release APK
+
+# Release-only CI for the Capacitor app in `underdesk/mobile`.
+#
+# This workflow never runs assembleDebug / installDebug / `build` (which would
+# include debug). The only APK it builds, verifies, uploads and publishes is the
+# release-signed `assembleRelease` APK: android:debuggable=false, signed with the
+# app's own upload key (v1+v2+v3), minify off because Capacitor's bridge is
+# reflection-based (the web bundle is minified by Vite instead).
+
+on:
+  push:
+    branches: [ "**" ]
+    paths:
+      - "underdesk/mobile/**"
+      - "underdesk/mobile/keystore/**"
+      - ".github/workflows/build-underdesk-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: underdesk-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-release:
+    name: Underdesk release APK (assembleRelease only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Set up Android SDK
+        run: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          # Capacitor 9 compiles against API 37 (see android/variables.gradle).
+          "$SM" "platform-tools" "build-tools;36.0.0" "platforms;android-37" \
+            || "$SM" "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          ls "$SDK/platforms" "$SDK/build-tools"
+
+      - name: Install web dependencies
+        working-directory: underdesk/mobile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build web bundle (vite + tsc, ONNX runtime copied into public/ort)
+        working-directory: underdesk/mobile
+        run: npm run build
+
+      - name: Copy web assets and plugin list into the Android project
+        working-directory: underdesk/mobile
+        run: npx cap sync android
+
+      - name: Build release APK (assembleRelease only)
+        working-directory: underdesk/mobile/android
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease 2>&1 | tee /tmp/assembleRelease.log
+
+      - name: Verify release APK (not debuggable, signed, version)
+        working-directory: underdesk/mobile/android
+        run: |
+          set -e
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          ls -lh "$APK"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          echo "build-tools: $BT"
+
+          # v1 (JAR) signature present (older Android / installers).
+          unzip -l "$APK" > /tmp/apk-list.txt
+          grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)' /tmp/apk-list.txt && echo "v1 signature present" || { echo "no v1 signature"; exit 1; }
+
+          # v2/v3 verification.
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+
+          # Version and debuggable state.
+          "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt
+          head -3 /tmp/badging.txt
+          grep -q "versionName='1.1'" /tmp/badging.txt
+          if grep -q "^application-debuggable" /tmp/badging.txt; then echo "ERROR: badging reports application-debuggable"; exit 1; fi
+          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt
+          grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute — correct for release)"
+          if grep -qiE 'debuggable[^=]*=\s*true' /tmp/manifest.txt; then echo "ERROR: android:debuggable=true"; exit 1; fi
+          echo "release APK verified: not debuggable, signed, versionName=1.1"
+
+      - name: Collect the APK
+        run: |
+          set -e
+          mkdir -p staging
+          rm -f staging/*.apk staging/SHA256SUMS.txt || true
+          cp underdesk/mobile/android/app/build/outputs/apk/release/app-release.apk staging/Underdesk-1.1-release.apk
+          (cd staging && sha256sum Underdesk-1.1-release.apk > SHA256SUMS.txt)
+          ls -lh staging; cat staging/SHA256SUMS.txt
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Underdesk-1.1-release-apk
+          path: staging/*.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=v1.1-underdesk
+          NOTES=/tmp/notes.md
+          printf '%s\n' \
+            'Underdesk 1.1 — **release** build (not a debug build).' \
+            '' \
+            'Built by GitHub Actions with `assembleRelease` only, signed with the' \
+            'app upload key (v1+v2+v3), and verified `android:debuggable=false`' \
+            'before publishing.' \
+            '' \
+            '- `Underdesk-1.1-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)' \
+            '- `SHA256SUMS.txt` — checksum of the APK' \
+            '' \
+            'What is in this version: agent mode is on by default, every model can' \
+            'act as an agent by job (code, security review, fix, reverse, image,' \
+            'course, Java), the catalog was rebuilt around real ONNX repositories' \
+            'with per-phone recommendations, and pictures can now be sent to the' \
+            'two vision models.' \
+            '' \
+            'If an older Underdesk with a different signature is installed, uninstall' \
+            'it first, then install this one.' \
+            > "$NOTES"
+          cat "$NOTES"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" staging/Underdesk-1.1-release.apk staging/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "Underdesk v1.1 — release APK" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" staging/Underdesk-1.1-release.apk staging/SHA256SUMS.txt \
+              --target "$GITHUB_SHA" \
+              --title "Underdesk v1.1 — release APK" --notes-file "$NOTES"
+          fi
+
+      - name: Publish build log on failure (diagnostics)
+        if: failure()
+        run: |
+          set +e
+          mkdir -p ci-logs
+          {
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "sha: $GITHUB_SHA"
+            tail -n 400 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log)"
+          } > ci-logs/last-failure.txt 2>&1
+          set -e
+          cat ci-logs/last-failure.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ci-logs/last-failure.txt
+          if git diff --cached --quiet; then echo "no log changes"; exit 0; fi
+          git commit -m "ci: underdesk build failure log [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

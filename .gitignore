@@ -1,0 +1,18 @@
+# Local downloads and generated mirrors
+dropbox/
+underdesk-updated-mobile.zip
+ci-logs/
+
+# The mobile app's dependencies and build output
+underdesk/mobile/node_modules/
+underdesk/mobile/dist/
+underdesk/mobile/public/ort/
+underdesk/mobile/android/.gradle/
+underdesk/mobile/android/build/
+underdesk/mobile/android/app/build/
+underdesk/mobile/android/local.properties
+underdesk/mobile/android/.kotlin/
+underdesk/mobile/android/capacitor-cordova-android-plugins/
+underdesk/mobile/android/app/src/main/assets/public/
+logs/
+*.log
