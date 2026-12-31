@@ -1,5 +1,33 @@
-run: https://github.com/yeaminuli7/apk-revarcing/actions/runs/52968626563
-sha: d53e1c3605022810b036380919352958c6c7f8dc
+run: https://github.com/yeaminuli7/apk-revarcing/actions/runs/52969094039
+sha: ae449eabb645c048ae6cba433822fe81b833ebf8
+--- verify.log ---
+-rw-r--r-- 1 runner runner 7.3M Dec 31 13:03 app/build/outputs/apk/release/app-release.apk
+build-tools: /usr/local/lib/android/sdk/build-tools/37.0.0
+v1 (JAR) signature: absent (expected for minSdk 26; v2/v3 is what installs)
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Underdesk, OU=Mobile, O=Underdesk, L=Dhaka, C=BD
+V2 Signer: certificate SHA-256 digest: 9b75e7d4633bcbf9a18bfcafc44fedbd4836e3b85ec84631230e44437503d4ce
+V2 Signer: certificate SHA-1 digest: 217579dda7de637ce59f9e049706eb17933259b8
+V2 Signer: certificate MD5 digest: 1a308d5efe350637ab96e9494d8f3927
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: f64b489ef354750e4cee82ab7e6bfbfa8de095b946f4f04a093c66e86abf33e1
+V2 Signer: public key SHA-1 digest: 0ca94ad77293fc9b969b5b707288fa9265413030
+V2 Signer: public key MD5 digest: dac36c946e137f9cc6491697cc047c77
+package: name='com.underdesk.app' versionCode='2' versionName='1.1' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+minSdkVersion:'26'
+targetSdkVersion:'37'
+(no android:debuggable attribute — correct for release)
+RELEASE APK VERIFIED: com.underdesk.app 1.1, signed (v2/v3), not debuggable
+--- assembleRelease.log (tail 300) ---
 Fetching distribution.
 Downloading https://services.gradle.org/distributions/gradle-9.8.2-all.zip
 .........................10%.........................20%.........................30%.........................40%..........................50%.........................60%.........................70%.........................80%..........................90%.........................100%
@@ -35,13 +63,13 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :capacitor-android:packageReleaseResources
 > Task :capacitor-android:processReleaseNavigationResources
-> Task :capacitor-filesystem:generateReleaseResources
 > Task :capacitor-android:javaPreCompileRelease
+> Task :capacitor-filesystem:generateReleaseResources
 > Task :capacitor-filesystem:packageReleaseResources
 > Task :capacitor-filesystem:processReleaseNavigationResources
+> Task :capacitor-android:parseReleaseLocalResources
 > Task :capacitor-filesystem:javaPreCompileRelease
 > Task :capacitor-filesystem:parseReleaseLocalResources
-> Task :capacitor-android:parseReleaseLocalResources
 > Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseResources
 > Task :capacitor-filesystem:generateReleaseRFile
@@ -57,8 +85,8 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :capacitor-android:bundleLibRuntimeToDirRelease
 > Task :app:processReleaseNavigationResources
 > Task :app:javaPreCompileRelease
-> Task :capacitor-filesystem:writeReleaseAarMetadata
 > Task :capacitor-android:writeReleaseAarMetadata
+> Task :capacitor-filesystem:writeReleaseAarMetadata
 > Task :app:parseReleaseLocalResources
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:generateReleaseRFile
@@ -68,32 +96,32 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :app:extractDeepLinksRelease
 > Task :capacitor-android:extractDeepLinksRelease
 > Task :capacitor-filesystem:extractDeepLinksRelease
+> Task :capacitor-filesystem:processReleaseManifest
 > Task :capacitor-android:processReleaseManifest
 > Task :capacitor-android:mapReleaseSourceSetPaths
-> Task :capacitor-filesystem:processReleaseManifest
-> Task :capacitor-android:compileReleaseLibraryResources
-> Task :app:processReleaseMainManifest
 > Task :app:mergeReleaseResources
+> Task :app:processReleaseMainManifest
 > Task :app:processReleaseManifest
 > Task :app:processReleaseManifestForPackage
 > Task :capacitor-filesystem:mapReleaseSourceSetPaths
-> Task :app:desugarReleaseFileDependencies
+> Task :capacitor-android:compileReleaseLibraryResources
 > Task :capacitor-filesystem:compileReleaseLibraryResources
+> Task :app:desugarReleaseFileDependencies
 > Task :app:mergeReleaseStartupProfile
+> Task :app:processReleaseResources
 > Task :capacitor-filesystem:compileReleaseKotlin
 > Task :capacitor-filesystem:compileReleaseJavaWithJavac NO-SOURCE
+> Task :capacitor-android:prepareReleaseArtProfile
 > Task :capacitor-filesystem:bundleLibCompileToJarRelease
 > Task :capacitor-filesystem:bundleLibRuntimeToDirRelease
+> Task :capacitor-filesystem:prepareReleaseArtProfile
 > Task :app:compileReleaseKotlin NO-SOURCE
-> Task :app:processReleaseResources
 > Task :app:compileReleaseJavaWithJavac
 > Task :app:dexBuilderRelease
-> Task :capacitor-android:prepareReleaseArtProfile
-> Task :capacitor-filesystem:prepareReleaseArtProfile
 > Task :app:mergeReleaseArtProfile
+> Task :capacitor-filesystem:bundleLibRuntimeToJarRelease
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :capacitor-android:generateReleaseAssets UP-TO-DATE
-> Task :capacitor-filesystem:bundleLibRuntimeToJarRelease
 > Task :capacitor-android:bundleLibRuntimeToJarRelease
 > Task :capacitor-android:mergeReleaseAssets
 > Task :capacitor-filesystem:generateReleaseAssets UP-TO-DATE
@@ -115,27 +143,27 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :capacitor-filesystem:generateReleaseLintModel
 > Task :capacitor-filesystem:prepareLintJarForPublish
 > Task :capacitor-filesystem:checkReleaseAarMetadata
-> Task :app:mergeDexRelease
 > Task :app:generateReleaseLintVitalReportModel
 > Task :capacitor-filesystem:extractDeepLinksForAarRelease
-> Task :app:compileReleaseArtProfile
+> Task :app:mergeDexRelease
 > Task :capacitor-filesystem:extractReleaseAnnotations
 > Task :capacitor-filesystem:mergeReleaseGeneratedProguardFiles
 > Task :capacitor-filesystem:mergeReleaseConsumerProguardFiles
-> Task :capacitor-android:extractDeepLinksForAarRelease
 > Task :capacitor-android:checkReleaseAarMetadata
+> Task :capacitor-android:extractDeepLinksForAarRelease
 > Task :capacitor-android:extractReleaseAnnotations
 > Task :capacitor-android:mergeReleaseGeneratedProguardFiles
 > Task :capacitor-android:mergeReleaseConsumerProguardFiles
-> Task :capacitor-android:writeReleaseLintModelMetadata
-> Task :capacitor-filesystem:writeReleaseLintModelMetadata
-> Task :capacitor-android:mergeReleaseJavaResource
 > Task :capacitor-filesystem:mergeReleaseJavaResource
-> Task :capacitor-android:generateReleaseLintVitalModel
+> Task :capacitor-android:mergeReleaseJavaResource
 > Task :capacitor-filesystem:syncReleaseLibJars
 > Task :capacitor-filesystem:bundleReleaseLocalLintAar
 > Task :capacitor-android:syncReleaseLibJars
 > Task :capacitor-android:bundleReleaseLocalLintAar
+> Task :capacitor-android:writeReleaseLintModelMetadata
+> Task :app:compileReleaseArtProfile
+> Task :capacitor-filesystem:writeReleaseLintModelMetadata
+> Task :capacitor-android:generateReleaseLintVitalModel
 > Task :capacitor-filesystem:generateReleaseLintVitalModel
 > Task :app:processReleaseJavaRes NO-SOURCE
 > Task :app:optimizeReleaseResources
@@ -174,5 +202,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 1m 54s
+BUILD SUCCESSFUL in 2m 4s
 122 actionable tasks: 122 executed
