@@ -501,3 +501,106 @@ the first model download the app runs offline.
 - Vision still has not seen a real picture (see the fourth pass).
 - If an older Underdesk signed with a different key is installed, it has to be
   uninstalled first; Android refuses to update across signing keys.
+
+---
+
+# Sixth pass — what the first install on a real phone found
+
+The release APK was installed on an 8 GB Android phone and used. Four problems
+showed up that no build check could catch. All four are fixed here, and the
+version is now **1.2** (versionCode 3).
+
+## 1. The "Assistant" chip turned the whole screen black
+
+Opening the role list crashed the app. `capabilities.ts` defines
+
+```ts
+export const PICKABLE_ROLES = ROLES.filter((r) => r.id !== "auto");
+```
+
+so `"auto"` is **not** in `PICKABLE_ROLES`, but the role sheet in `Chat.tsx`
+built its list with
+
+```ts
+[PICKABLE_ROLES.find((r) => r.id === "auto")!, ...PICKABLE_ROLES]
+```
+
+The first entry was therefore `undefined`, and the very next `.map((r) => r.id)`
+threw `TypeError: Cannot read properties of undefined (reading 'id')`. An
+unhandled render error unmounts the whole React tree, which is a black screen
+with nothing to tap. The list now starts from `findRole("auto")`.
+
+A second line of defence was added as well: `components/ErrorBoundary.tsx`
+wraps each tab, so any future render error shows a readable message and a
+"Try again" button (and switching tab clears it) instead of a black screen.
+
+## 2. The chat home screen said too much
+
+The home screen was four blocks of explanation above the suggestions. It is now
+just the heading and the suggestion rows: the "Everything stays on this phone"
+paragraph, the amber agent-mode notice and the "fits comfortably at Q4 weights"
+line are gone. (Agent mode is still a button in the header, with its state in the
+dot and the label.)
+
+## 3. "Use" on a model did nothing
+
+On the Models screen, the suggested model and the per-job "best for each job"
+rows only remembered a choice — `saveModelId` — with no check that the model was
+actually on the phone and no visible change. On a fresh install, with nothing
+downloaded, tapping "Use" did nothing anyone could see, and the chat still said
+"No model chosen".
+
+Now each of those rows says which state it is in:
+
+| State | What the row says | What the button does |
+| --- | --- | --- |
+| Not downloaded | "Not on this phone yet · 412 MB to download" | **Download** — starts the download (or asks first if the model is too large) |
+| Downloaded | "Already on this phone" | **Use** — makes it the model in use |
+| In use | "Ready and in use" | **In use** |
+| Downloading | "Downloading… 42%" | disabled |
+
+Related fixes on the same path:
+
+- The chat model picker listed all 20 catalog models and let any of them be
+  chosen. Choosing one that had not been downloaded closed the sheet and changed
+  nothing visible. It now lists what is on the phone, and lists the rest under
+  "Not on this phone" pointing at the Models screen.
+- The "X is the better pick for this job" link in the chat header also switched
+  to undownloaded models. It now checks first and goes to the Models screen.
+- **Errors on a fresh chat were invisible.** The error/notice block lived inside
+  the non-empty branch of the message list, so on an empty chat — exactly when
+  "Choose a model first" is shown — nothing was drawn. It is now rendered under
+  both branches.
+- **"Loading the model… 0%" could stay forever.** Nothing read the engine's
+  error state, so a failed load left the progress bar up with no explanation.
+  The engine's error is now shown in the chat.
+- `Code.tsx` parsed `downloaded-models` with the wrong default (`"{}"` for a
+  list), so its "Nothing downloaded yet" hint never appeared, and its picker
+  resolved ids without the hand-added model list.
+
+## 4. The status bar was drawn over the app
+
+`index.html` asks for `viewport-fit=cover`, which makes the page responsible for
+keeping its content clear of the status bar and the camera cutout. Only the
+bottom of the tab bar was padded (`safe-bottom`); `.safe-top` existed in the CSS
+but was never used, so every screen's header ran under the clock and the battery.
+
+- `App.tsx` now pads the main area with `safe-top`.
+- `capacitor.config.ts` asks the SystemBars plugin for `insetsHandling: "css"`
+  and `initialViewportFitValueHint: "cover"`. In `css` mode the plugin publishes
+  `--safe-area-inset-top/right/bottom/left` on `documentElement`; the padding
+  rules read that variable first and fall back to `env(safe-area-inset-*)`, so it
+  works whether or not the phone's WebView reports the insets itself.
+
+## 5. What is verified
+
+- `npx tsc --noEmit` clean, `npm run build` succeeds (46 modules).
+- The crash was reproduced in isolation (`undefined` → `.id` TypeError) and the
+  replacement list was run against the real `capabilities.ts`/`recommend.ts`:
+  `auto, assistant, code, review, fix, reverse, vision, course, java` — nine
+  entries, none undefined.
+- The suggested model per role on an 8 GB (high tier) phone was checked the same
+  way: Qwen3 1.7B for assistant, Qwen2.5 Coder 3B for code/review/fix/reverse,
+  SmolVLM 500M for vision, Qwen2.5 1.5B for course.
+- Not verified here: the APK on a device (no emulator in this sandbox). The safe
+  area in particular needs a real install to confirm.

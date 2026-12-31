@@ -5,6 +5,7 @@ import { Files } from "./screens/Files";
 import { Models } from "./screens/Models";
 import { SettingsScreen } from "./screens/Settings";
 import { Terminal } from "./screens/Terminal";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { applyAppearance, watchSystemTheme } from "./lib/theme";
 import { loadSettings, saveSettings, type Settings as Prefs } from "./lib/store";
 import { IconChat, IconFiles, IconModels, IconSettings, IconTerminal, IconPlay } from "./components/icons";
@@ -45,23 +46,32 @@ export function App() {
 
   return (
     <div className="flex h-dvh flex-col bg-sheet text-ink">
-      <main className="min-h-0 flex-1 overflow-hidden" id="main">
-        {tab === "chat" && <Chat onNeedModel={() => setTab("models")} />}
-        {tab === "code" && <Code onNeedModel={() => setTab("models")} />}
-        {tab === "models" && (
-          <div className="h-full overflow-y-auto">
-            <Models />
-          </div>
-        )}
-        {tab === "files" && <Files />}
-        {tab === "terminal" && <Terminal />}
-        {tab === "settings" && prefs && (
-          <div className="h-full overflow-y-auto">
-            <SettingsScreen prefs={prefs} onChange={updatePrefs} />
-          </div>
-        )}
+      {/* `viewport-fit=cover` is set, so the page is responsible for keeping its
+          content out from under the status bar and the camera cutout. Only the
+          bottom of the tab bar was padded before, which is why the clock and the
+          battery used to be drawn over the top of the screen. */}
+      <main className="safe-top min-h-0 flex-1 overflow-hidden" id="main">
+        {/* One boundary per tab: a problem in one screen used to black out the
+            whole app, with no way back except killing it. Switching tab clears
+            the error. */}
+        <ErrorBoundary resetKey={tab}>
+          {tab === "chat" && <Chat onNeedModel={() => setTab("models")} />}
+          {tab === "code" && <Code onNeedModel={() => setTab("models")} />}
+          {tab === "models" && (
+            <div className="h-full overflow-y-auto">
+              <Models />
+            </div>
+          )}
+          {tab === "files" && <Files />}
+          {tab === "terminal" && <Terminal />}
+          {tab === "settings" && prefs && (
+            <div className="h-full overflow-y-auto">
+              <SettingsScreen prefs={prefs} onChange={updatePrefs} />
+            </div>
+          )}
+        </ErrorBoundary>
       </main>
-      <nav aria-label="Main" className="tabbar safe-bottom">
+      <nav aria-label="Main" className="tabbar safe-bottom-inset">
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} type="button" className="tab" data-on={tab === id} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
             <Icon size={21} />

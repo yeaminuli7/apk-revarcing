@@ -132,6 +132,30 @@ export function Models() {
     [profile],
   );
 
+  /** The format this model would run in here — the same choice `download` makes. */
+  function isHere(model: ModelInfo) {
+    return have.has(`${model.id}:${dtypeFor(model)}`);
+  }
+
+  /**
+   * What tapping "Use" on a suggestion does.
+   *
+   * A model that is not on the phone yet cannot be used: the old button only
+   * remembered the choice, so tapping it looked like nothing happened and the
+   * screen still showed "no model". Now it either switches to a downloaded
+   * model or starts the download, and says which one it is doing.
+   */
+  function useSuggested(model: ModelInfo) {
+    if (isHere(model)) {
+      void choose(model.id);
+      setMessage(`${model.name} is now the model in use.`);
+      return;
+    }
+    // A model for one job (code, vision…) must not silently replace the one in
+    // use for chat, so this only downloads; the button turns into "Use" after.
+    void download(model);
+  }
+
   function markHave(key: string) {
     setHave((prev) => {
       const next = new Set(prev).add(key);
@@ -274,11 +298,33 @@ export function Models() {
         {best && (
           <div className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-[0.8125rem]">
             <IconSparkle size={15} className="shrink-0 text-lamp" />
-            <span className="min-w-0 flex-1 truncate">
-              Suggested for this phone: <strong className="font-semibold">{best.name}</strong>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">
+                Suggested for this phone: <strong className="font-semibold">{best.name}</strong>
+              </span>
+              <span className="block truncate text-[0.75rem] text-faint">
+                {status[`${best.id}:${dtypeFor(best)}`]?.phase === "downloading"
+                  ? `Downloading… ${Math.round((status[`${best.id}:${dtypeFor(best)}`]?.progress ?? 0) * 100)}%`
+                  : isHere(best)
+                    ? chosen === best.id
+                      ? "Ready and in use"
+                      : "Already on this phone"
+                    : `Not on this phone yet · ${megabytes(sizeMb(best, dtypeFor(best)))} to download`}
+              </span>
             </span>
-            <button type="button" className="btn btn-line btn-sm shrink-0" onClick={() => void choose(best.id)}>
-              Use
+            <button
+              type="button"
+              className={`btn btn-sm shrink-0 ${isHere(best) ? "btn-line" : "btn-main"}`}
+              disabled={status[`${best.id}:${dtypeFor(best)}`]?.phase === "downloading"}
+              onClick={() => useSuggested(best)}
+            >
+              {status[`${best.id}:${dtypeFor(best)}`]?.phase === "downloading"
+                ? "Downloading…"
+                : isHere(best)
+                  ? chosen === best.id
+                    ? "In use"
+                    : "Use"
+                  : "Download"}
             </button>
           </div>
         )}
@@ -287,17 +333,45 @@ export function Models() {
             <p className="text-[0.75rem] font-bold tracking-wide text-faint uppercase">Best for each job here</p>
             {bestByRole.map(({ role, pick }) => (
               <div key={role.id} className="flex items-center gap-2 text-[0.8125rem]">
-                <span className="w-[7.5rem] shrink-0 truncate text-soft">{role.name}</span>
+                <span className="w-[6.5rem] shrink-0 truncate text-soft">{role.name}</span>
                 {pick ? (
                   <>
-                    <span className="min-w-0 flex-1 truncate">
-                      <strong className={pick.verdict === "weak" ? "font-semibold text-danger" : "font-semibold"}>
-                        {pick.model.name}
-                      </strong>
-                      {pick.verdict === "weak" && <span className="text-faint"> — weak here</span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <strong className={pick.verdict === "weak" ? "truncate font-semibold text-danger" : "truncate font-semibold"}>
+                          {pick.model.name}
+                        </strong>
+                        {isHere(pick.model) ? (
+                          chosen === pick.model.id ? (
+                            <span className="badge badge-ok shrink-0">In use</span>
+                          ) : (
+                            <span className="badge badge-ok shrink-0">On phone</span>
+                          )
+                        ) : (
+                          <span className="badge shrink-0">Needs download</span>
+                        )}
+                      </span>
+                      <span className="block truncate text-[0.75rem] text-faint">
+                        {status[`${pick.model.id}:${dtypeFor(pick.model)}`]?.phase === "downloading"
+                          ? `Downloading… ${Math.round((status[`${pick.model.id}:${dtypeFor(pick.model)}`]?.progress ?? 0) * 100)}%`
+                          : isHere(pick.model)
+                            ? `${pick.verdict === "weak" ? "Weak match here · " : ""}${pick.why}`
+                            : `Not on this phone yet · ${megabytes(sizeMb(pick.model, dtypeFor(pick.model)))}`}
+                      </span>
                     </span>
-                    <button type="button" className="btn btn-line btn-sm shrink-0" onClick={() => void choose(pick.model.id)}>
-                      Use
+                    <button
+                      type="button"
+                      className={`btn btn-sm shrink-0 ${isHere(pick.model) ? "btn-line" : "btn-main"}`}
+                      disabled={status[`${pick.model.id}:${dtypeFor(pick.model)}`]?.phase === "downloading"}
+                      onClick={() => useSuggested(pick.model)}
+                    >
+                      {status[`${pick.model.id}:${dtypeFor(pick.model)}`]?.phase === "downloading"
+                        ? "Downloading…"
+                        : isHere(pick.model)
+                          ? chosen === pick.model.id
+                            ? "In use"
+                            : "Use"
+                          : "Download"}
                     </button>
                   </>
                 ) : (

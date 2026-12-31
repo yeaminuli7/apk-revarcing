@@ -244,8 +244,8 @@ export function Code({ onNeedModel }: { onNeedModel(): void }) {
             Qwen2.5-Coder models follow instructions best. Anything already downloaded can be used.
           </p>
           <div className="grid gap-1.5">
-            {Object.keys(JSON.parse(localStorage.getItem("downloaded-models") ?? "{}")).length === 0 && (
-              <p className="text-[0.8125rem] text-soft">Nothing downloaded yet.</p>
+            {(JSON.parse(localStorage.getItem("downloaded-models") ?? "[]") as string[]).length === 0 && (
+              <p className="text-[0.8125rem] text-soft">Nothing downloaded yet. Open the Models screen to download one.</p>
             )}
             <ModelList onPick={(id) => void choose(id)} />
           </div>
@@ -287,11 +287,15 @@ function StepCard({ step, live }: { step: AgentStep; live?: boolean }) {
 function ModelList({ onPick }: { onPick: (id: string) => void }) {
   const [ids, setIds] = useState<string[]>([]);
   useEffect(() => {
-    // Download keys are `${model.id}:${dtype}`. A model added by hand has an id
-    // that itself starts with "custom:", so the dtype is stripped from the end
-    // rather than splitting on the first colon.
-    const have: string[] = JSON.parse(localStorage.getItem("downloaded-models") ?? "[]");
-    setIds(have.map((k) => k.replace(/:(q4|q8|fp16|fp32)$/, "")));
+    void (async () => {
+      // Download keys are `${model.id}:${dtype}`. A model added by hand has an id
+      // that itself starts with "custom:", so the dtype is stripped from the end
+      // rather than splitting on the first colon.
+      const have: string[] = JSON.parse(localStorage.getItem("downloaded-models") ?? "[]");
+      const repos = await loadCustomModels();
+      const ids = have.map((k) => k.replace(/:(q4|q8|fp16|fp32)$/, "")).filter((id) => resolveModel(id, repos));
+      setIds([...new Set(ids)]);
+    })();
   }, []);
   return (
     <div className="grid gap-1.5">

@@ -13,6 +13,18 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
   },
+  plugins: {
+    // Capacitor 9's SystemBars plugin handles the status bar and the navigation
+    // bar. `css` makes it publish the inset sizes as `--safe-area-inset-*`
+    // variables, which is what the page pads itself with when the WebView's own
+    // env(safe-area-inset-*) reports 0 (a known problem on some Android builds).
+    // `initialViewportFitValueHint: cover` matches the viewport meta tag in
+    // index.html, so the WebView does not also pad the page natively.
+    SystemBars: {
+      insetsHandling: "css",
+      initialViewportFitValueHint: "cover",
+    },
+  },
 };
 
 export default config;

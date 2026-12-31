@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MODELS, findModel, modelFit, resolveModel, type ModelInfo } from "../lib/catalog";
+import { MODELS, findModel, resolveModel, type ModelInfo } from "../lib/catalog";
 import { deviceProfile, generate, generateVision, subscribe, type EngineStatus } from "../lib/engine";
 import {
   PICKABLE_ROLES,
@@ -28,7 +28,6 @@ import {
 } from "../lib/store";
 import { Button, Confirm, CopyButton, IconButton, Progress, Sheet, Spinner } from "../components/ui";
 import {
-  IconBolt,
   IconBrain,
   IconChevronDown,
   IconChevronRight,
@@ -110,6 +109,12 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
   useEffect(() => {
     if (engine?.notice) setNotice(engine.notice);
   }, [engine?.notice]);
+
+  // A load that failed used to leave "Loading the model… 0%" on screen forever:
+  // nothing read the engine's error state. Say what happened instead.
+  useEffect(() => {
+    if (engine?.state === "error" && engine.error) setError(engine.error);
+  }, [engine?.state, engine?.error]);
 
   const busy = Boolean(streaming) || agentRunning || engine?.state === "loading";
 
@@ -371,7 +376,6 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
   }
 
   const empty = messages.length === 0 && !streaming && !agentRunning;
-  const fit = model ? modelFit(model, deviceProfile()) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -438,6 +442,15 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
           <button
             type="button"
             onClick={async () => {
+              // Only switch to it if it is actually on the phone; otherwise the
+              // header would change to a model that cannot answer and the
+              // person would see an error only after pressing send.
+              const keys: string[] = JSON.parse(localStorage.getItem("downloaded-models") ?? "[]");
+              if (!keys.some((k) => k.startsWith(`${bestForRole.model.id}:`))) {
+                setNotice(`${bestForRole.model.name} is the better pick for this job, but it is not on this phone yet. Download it on the Models screen.`);
+                onNeedModel();
+                return;
+              }
               await saveModelId(bestForRole.model.id);
               setModel(bestForRole.model);
             }}
@@ -464,30 +477,7 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
       >
         {empty ? (
           <div className="grid gap-4 pt-6">
-            <div className="grid gap-1.5">
-              <h2 className="text-2xl font-bold">What can I help with?</h2>
-              <p className="text-[0.9375rem] text-soft">
-                Everything stays on this phone. Nothing is sent anywhere, and it works with no connection.
-              </p>
-              <p className="flex items-start gap-1.5 rounded-xl bg-lamp-pale px-3 py-2 text-[0.8125rem]">
-                <IconTerminal size={15} className="mt-0.5 shrink-0" />
-                <span>
-                  {agentMode
-                    ? "Agent mode is on. The model can create, edit and delete files in the app folder, and run any command the Terminal understands. The terminal button in the corner turns it off."
-                    : "Agent mode is off: replies stay in the chat. The terminal button in the corner turns it back on."}
-                </span>
-              </p>
-            </div>
-            {fit && (
-              <p className="flex items-center gap-1.5 text-[0.8125rem] text-soft">
-                <IconBolt size={14} className="text-lamp" />
-                {fit.fit === "easy"
-                  ? `${model?.name} fits comfortably at ${fit.dtype.toUpperCase()} weights.`
-                  : fit.fit === "tight"
-                    ? `${model?.name} is a tight fit here — it will run, but slowly.`
-                    : `${model?.name} may be too large. Try a smaller model or 4-bit weights.`}
-              </p>
-            )}
+            <h2 className="text-2xl font-bold">What can I help with?</h2>
             <div className="grid gap-2">
               {SUGGESTIONS.map((s) => (
                 <button
@@ -526,14 +516,18 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
                 </button>
               </div>
             )}
+          </div>
+        )}
+        {(notice || error) && (
+          <div className="mx-auto mt-3 grid max-w-2xl gap-2">
             {notice && (
-              <p className="mx-auto flex max-w-[92%] items-start gap-2 rounded-xl bg-lamp-pale px-3 py-2 text-[0.8125rem]">
+              <p className="flex items-start gap-2 rounded-xl bg-lamp-pale px-3 py-2 text-[0.8125rem]">
                 <IconWarning size={15} className="mt-0.5 shrink-0" />
                 <span>{notice}</span>
               </p>
             )}
             {error && (
-              <div className="mx-auto flex max-w-[92%] items-start gap-2 rounded-xl bg-danger-pale px-3 py-2.5 text-[0.875rem] text-danger">
+              <div className="flex items-start gap-2 rounded-xl bg-danger-pale px-3 py-2.5 text-[0.875rem] text-danger">
                 <IconWarning size={16} className="mt-0.5 shrink-0" />
                 <span className="min-w-0 flex-1 break-words">{error}</span>
                 <button
@@ -681,7 +675,7 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
           onClose={() => setRoleOpen(false)}
         >
           <div className="grid gap-2">
-            {[PICKABLE_ROLES.find((r) => r.id === "auto")!, ...PICKABLE_ROLES.filter((r) => r.id !== "auto")].map((r) => {
+            {[findRole("auto"), ...PICKABLE_ROLES].map((r) => {
               const best = r.id === "auto" ? null : suggestModel(r, deviceProfile());
               return (
                 <button
@@ -924,9 +918,27 @@ function ModelList({
   onChoose(id: string): void;
   onManage(): void;
 }) {
+  // Only what is actually on this phone is selectable. Before, every model in
+  // the catalog was listed, and tapping one that had not been downloaded looked
+  // like it did nothing: the picker closed and the same model stayed in the
+  // header. A model that is not here says so and points at the Models screen.
+  const [have, setHave] = useState<string[]>([]);
+  useEffect(() => {
+    const keys: string[] = JSON.parse(localStorage.getItem("downloaded-models") ?? "[]");
+    setHave(keys.map((k) => k.replace(/:(q4|q8|fp16|fp32)$/, "")));
+  }, []);
+
+  const downloaded = MODELS.filter((m) => have.includes(m.id));
+  const others = MODELS.filter((m) => !have.includes(m.id));
+
   return (
     <div className="grid gap-2">
-      {MODELS.map((m) => (
+      {downloaded.length === 0 && (
+        <p className="panel px-3 py-2.5 text-[0.8125rem] text-soft">
+          No model is on this phone yet. Open the Models screen and download one — it needs a connection once.
+        </p>
+      )}
+      {downloaded.map((m) => (
         <button
           key={m.id}
           type="button"
@@ -941,6 +953,25 @@ function ModelList({
           {chosen === m.id && <span className="badge badge-ok">In use</span>}
         </button>
       ))}
+      {others.length > 0 && (
+        <>
+          <p className="mt-1 text-[0.75rem] font-bold tracking-wide text-faint uppercase">Not on this phone</p>
+          {others.slice(0, 6).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={onManage}
+              className="panel flex items-center gap-3 px-3 py-2.5 text-left opacity-70"
+              title={`${m.name} is not downloaded. Open the Models screen to download it.`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.875rem] font-medium">{m.name}</span>
+                <span className="block truncate text-[0.75rem] text-faint">Download it on the Models screen</span>
+              </span>
+            </button>
+          ))}
+        </>
+      )}
       <Button variant="line" block onClick={onManage} className="mt-1">
         <IconRefresh size={16} />
         Download or manage models
