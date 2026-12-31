@@ -1,0 +1,3 @@
+run: https://github.com/yeaminuli7/apk-revarcing/actions/runs/52968499191
+sha: ae34fc5217222756eaba81d1d995d265c2edda6e
+(no assembleRelease log)
