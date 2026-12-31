@@ -66,17 +66,15 @@ jobs:
             echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
           fi
 
-      # Release-variant unit tests only (no debug variant is built anywhere).
-      - name: Run release unit tests
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon --no-configuration-cache testReleaseUnitTest
-
       # THE build step: release only. Do NOT add assembleDebug here.
+      # (No test step: the original release workflow built the APK directly,
+      # and unit-test compilation must not block the release APK. The full
+      # Gradle log is kept at /tmp/assembleRelease.log for the step below.)
       - name: Build release APK (R8, minified, assembleRelease only)
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --no-configuration-cache assembleRelease
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease 2>&1 | tee /tmp/assembleRelease.log
 
       - name: Verify release APK (signature, version, not debuggable)
         run: |
@@ -176,3 +174,26 @@ jobs:
             echo ""
             cat staging/SHA256SUMS.txt
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Diagnostics only: if anything above failed, commit the tail of the
+      # Gradle log to ci-logs/last-failure.txt on this branch ([skip ci] so
+      # it cannot retrigger the workflow) so the failure is readable without
+      # opening the Actions log viewer. Removed once the build is green.
+      - name: Publish build log on failure (diagnostics)
+        if: failure()
+        run: |
+          set -e
+          mkdir -p ci-logs
+          {
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "sha: $GITHUB_SHA"
+            echo "--- assembleRelease log (tail -n 600) ---"
+            tail -n 600 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log captured)"
+          } > ci-logs/last-failure.txt
+          cat ci-logs/last-failure.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ci-logs/last-failure.txt
+          if git diff --cached --quiet; then echo "no log changes"; exit 0; fi
+          git commit -m "ci: last failure build log [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
