@@ -136,38 +136,46 @@ jobs:
       - name: Publish to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -e
+          set -o pipefail
           TAG=v1.1-underdesk
           NOTES=/tmp/notes.md
-          printf '%s\n' \
-            'Underdesk 1.1 — **release** build (not a debug build).' \
-            '' \
-            'Built by GitHub Actions with `assembleRelease` only, signed with the' \
-            'app upload key (v1+v2+v3), and verified `android:debuggable=false`' \
-            'before publishing.' \
-            '' \
-            '- `Underdesk-1.1-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)' \
-            '- `SHA256SUMS.txt` — checksum of the APK' \
-            '' \
-            'What is in this version: agent mode is on by default, every model can' \
-            'act as an agent by job (code, security review, fix, reverse, image,' \
-            'course, Java), the catalog was rebuilt around real ONNX repositories' \
-            'with per-phone recommendations, and pictures can now be sent to the' \
-            'two vision models.' \
-            '' \
-            'If an older Underdesk with a different signature is installed, uninstall' \
-            'it first, then install this one.' \
-            > "$NOTES"
+          cat > "$NOTES" <<'NOTES_EOF'
+          Underdesk 1.1 — **release** build (not a debug build).
+
+          Built by GitHub Actions with `assembleRelease` only, signed with the
+          app upload key, and verified `android:debuggable=false` before publishing.
+
+          - `Underdesk-1.1-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)
+          - `SHA256SUMS.txt` — checksum of the APK
+
+          What is in this version: agent mode is on by default, every model can
+          act as an agent by job (code, security review, fix, reverse, image,
+          course, Java), the catalog was rebuilt around real ONNX repositories
+          with per-phone recommendations, and pictures can now be sent to the
+          two vision models.
+
+          If an older Underdesk with a different signature is installed, uninstall
+          it first, then install this one.
+          NOTES_EOF
+          sed -i 's/^          //' "$NOTES"
           cat "$NOTES"
+          echo "--- gh version / auth ---"
+          gh --version | head -1 || true
+          gh auth status 2>&1 | head -5 || true
           if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "release $TAG exists -> uploading"
             gh release upload "$TAG" staging/Underdesk-1.1-release.apk staging/SHA256SUMS.txt --clobber
             gh release edit "$TAG" --title "Underdesk v1.1 — release APK" --notes-file "$NOTES"
           else
+            echo "creating release $TAG at $GITHUB_SHA"
             gh release create "$TAG" staging/Underdesk-1.1-release.apk staging/SHA256SUMS.txt \
               --target "$GITHUB_SHA" \
               --title "Underdesk v1.1 — release APK" --notes-file "$NOTES"
           fi
+          echo "--- release published ---"
+          gh release view "$TAG" --json tagName,url,assets --jq '.tagName + " " + .url + " " + ([.assets[].name] | join(","))' || true
 
       - name: Publish build log on failure (diagnostics)
         if: failure()
