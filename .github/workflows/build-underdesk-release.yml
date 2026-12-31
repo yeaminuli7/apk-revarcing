@@ -80,30 +80,41 @@ jobs:
       - name: Verify release APK (not debuggable, signed, version)
         working-directory: underdesk/mobile/android
         run: |
-          set -e
+          set -o pipefail
+          exec > >(tee /tmp/verify.log) 2>&1
           APK=app/build/outputs/apk/release/app-release.apk
-          test -f "$APK"
+          test -f "$APK" || { echo "ERROR: no release APK at $APK"; exit 1; }
           ls -lh "$APK"
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
           echo "build-tools: $BT"
 
-          # v1 (JAR) signature present (older Android / installers).
+          # Signature: v2/v3 is what minSdk 26 needs. v1 is checked and reported
+          # but not required, because AGP only adds it for minSdk < 24.
           unzip -l "$APK" > /tmp/apk-list.txt
-          grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)' /tmp/apk-list.txt && echo "v1 signature present" || { echo "no v1 signature"; exit 1; }
+          if grep -qE 'META-INF/[^/]+\.(SF|RSA|EC)' /tmp/apk-list.txt; then
+            echo "v1 (JAR) signature: present"
+          else
+            echo "v1 (JAR) signature: absent (expected for minSdk 26; v2/v3 is what installs)"
+          fi
+          "$BT/apksigner" verify --verbose --print-certs "$APK" || { echo "ERROR: apksigner verify failed"; exit 1; }
 
-          # v2/v3 verification.
-          "$BT/apksigner" verify --verbose --print-certs "$APK"
-
-          # Version and debuggable state.
-          "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt
+          # Version and package.
+          "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt || { echo "ERROR: aapt2 badging failed"; exit 1; }
           head -3 /tmp/badging.txt
-          grep -q "versionName='1.1'" /tmp/badging.txt
-          if grep -q "^application-debuggable" /tmp/badging.txt; then echo "ERROR: badging reports application-debuggable"; exit 1; fi
-          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt
+          grep -q "package: name='com.underdesk.app'" /tmp/badging.txt || { echo "ERROR: unexpected package name"; exit 1; }
+          grep -q "versionName='1.1'" /tmp/badging.txt || { echo "ERROR: unexpected versionName"; exit 1; }
+
+          # Must NOT be debuggable.
+          if grep -q "^application-debuggable" /tmp/badging.txt; then
+            echo "ERROR: badging reports application-debuggable"; exit 1
+          fi
+          "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt || true
+          if grep -qiE 'debuggable[^=]*=\s*true|debuggable[^=]*\=.*0x[0-9a-fA-F]*[1-9a-fA-F]\b' /tmp/manifest.txt; then
+            echo "ERROR: android:debuggable=true in the manifest"; exit 1
+          fi
           grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute — correct for release)"
-          if grep -qiE 'debuggable[^=]*=\s*true' /tmp/manifest.txt; then echo "ERROR: android:debuggable=true"; exit 1; fi
-          echo "release APK verified: not debuggable, signed, versionName=1.1"
+          echo "RELEASE APK VERIFIED: com.underdesk.app 1.1, signed (v2/v3), not debuggable"
 
       - name: Collect the APK
         run: |
@@ -166,7 +177,10 @@ jobs:
           {
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "sha: $GITHUB_SHA"
-            tail -n 400 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log)"
+            echo "--- verify.log ---"
+            cat /tmp/verify.log 2>/dev/null || echo "(no verify log)"
+            echo "--- assembleRelease.log (tail 300) ---"
+            tail -n 300 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log)"
           } > ci-logs/last-failure.txt 2>&1
           set -e
           cat ci-logs/last-failure.txt
