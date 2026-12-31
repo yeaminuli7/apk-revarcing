@@ -198,6 +198,7 @@ function start(): Worker {
       tokPerSecond?: number | null;
       cached?: boolean;
       partial?: number;
+      stage?: "loading";
     };
     const job = pending.get(msg.id);
     if (!job) return;
@@ -236,6 +237,10 @@ function start(): Worker {
         heapMb: msg.heapMb ?? null,
       });
       scheduleIdle();
+    } else if (msg.type === "stage") {
+      // The bytes are on the phone; the runtime is now building the session.
+      job.onProgress?.({ progress: 1, file: "__loading__" });
+      publish({ progress: 1, notice: msg.stage === "loading" ? "loading" : "" });
     } else if (msg.type === "files") {
       job.resolve({ stopped: false, stats: null, cached: msg.cached === true, partial: msg.partial ?? 0 });
       finish(msg.id);

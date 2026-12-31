@@ -44,7 +44,7 @@ import {
 } from "../components/icons";
 
 type Phase = "idle" | "downloading" | "ready" | "error";
-type Status = { phase: Phase; progress: number; error?: string; file?: string };
+type Status = { phase: Phase; progress: number; error?: string; file?: string; loading?: boolean };
 
 const DOWNLOADED = "downloaded-models";
 const DTYPE_OPTIONS: { value: Dtype; label: string }[] = [
@@ -228,7 +228,16 @@ export function Models() {
     try {
       const result = await load(
         model,
-        (p) => setStatus((s) => ({ ...s, [key]: { phase: "downloading", progress: p.progress, file: p.file } })),
+        (p) =>
+          setStatus((s) => ({
+            ...s,
+            // `__loading__` is the worker saying the transfer finished and the
+            // runtime is building the session from the file on disk now.
+            [key]:
+              p.file === "__loading__"
+                ? { phase: "downloading", progress: 1, file: undefined, loading: true }
+                : { ...s[key], phase: "downloading", progress: p.progress, file: p.file, loading: false },
+          })),
         // Downloading only: a model the phone cannot hold can still be kept for
         // later. It is refused when it is loaded to run, not here.
         { downloadOnly: true },
@@ -724,8 +733,12 @@ function ModelCard(props: {
             <p className="mt-1 flex items-center gap-1.5 text-[0.75rem] text-soft">
               <Spinner size={12} />
               <span className="min-w-0 truncate">
-                {status.progress > 0 ? `Downloading… ${Math.round(status.progress * 100)}%` : "Starting the download…"}
-                {status.file ? ` · ${status.file.split("/").pop()}` : ""}
+                {status.loading
+                  ? "Download complete — loading the model into memory…"
+                  : status.progress > 0
+                    ? `Downloading… ${Math.round(status.progress * 100)}%`
+                    : "Starting the download…"}
+                {!status.loading && status.file ? ` · ${status.file.split("/").pop()}` : ""}
               </span>
             </p>
           </div>

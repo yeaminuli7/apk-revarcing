@@ -961,3 +961,33 @@ where the probe that ran before the download could fail:
 - Not verified here: the APK on a device (no emulator in this sandbox), and a
   real VPN. The three network cases are reasoned from the code and from what the
   screenshot shows (VPN on, 0.43 KB/s, the "not on this phone yet" alert).
+
+---
+
+# Eleventh pass — progress you can see (1.7)
+
+Every problem in 1.6 was about messages. This one is about a 2 GB download that
+starts with nothing on screen for a long time.
+
+- **The bar moved only when a whole 16 MB piece was saved.** The pieces were
+  added in 1.5 to make a download resumable; the cost is that a piece is not
+  written until all 16 MB arrived. On a slow link (0.4 KB/s in the screenshot)
+  that is hours of a bar sitting at 0%. `fetchSlice` now reads the body in
+  chunks and reports bytes as they arrive — every 256 KB — so the percentage
+  climbs from the first second.
+- **The slice reader now bounds itself.** It writes into an array of exactly
+  the declared size: a short body is an error, a body longer than declared is
+  cut at the declared size. Before, the whole body was read first and its
+  length trusted afterwards.
+- **"Download complete — loading the model into memory…".** After the last
+  piece the runtime still has to build its session from the file on disk, which
+  takes a while on a phone and used to show as a progress bar frozen at 100%.
+  The worker now posts a `stage` message as soon as the transfer is done, and
+  the card says what is happening.
+
+## Verified
+
+- `npx tsc --noEmit` clean, `npm run build` succeeds.
+- The slice reader was checked on three bodies: exact, short (refused, 16 of 20
+  bytes) and over-long (truncated to 20 bytes, last byte from the second chunk).
+- Not verified on a device: no emulator here.

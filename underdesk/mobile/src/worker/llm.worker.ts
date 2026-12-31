@@ -115,6 +115,9 @@ type In =
   | { type: "unload"; id: number }
   | { type: "info"; id: number };
 
+/** Messages the worker sends back that the engine listens for. */
+export type Out = { type: "stage"; id: number; stage: "loading"; dtype: Dtype };
+
 const post = (message: unknown) => self.postMessage(message);
 
 function heapMb(): number | null {
@@ -184,23 +187,6 @@ function isInterrupted(text: string): boolean {
   );
 }
 
-/**
- * Downloads one file straight into the cache the engine reads from, and only
- * keeps it when every byte arrived.
- *
- * Why not leave it to `from_pretrained`: that reads the whole file into memory
- * as a single buffer and stores it in the cache only after the body has been
- * read to the end. On a phone with a few gigabytes free, a 2 GB weight file
- * peaks at roughly twice its size and the allocation can fail *after* the
- * download finished — nothing is kept, and the next attempt downloads the same
- * file again. Streaming to `cache.put(Response(stream))` reads it a chunk at a
- * time, so memory never holds more than one chunk, and a dropped connection
- * leaves the cache untouched (the `put` only commits when the stream ends).
- *
- * The cache key is the file's own URL, which is what transformers.js looks the
- * file up under, so the engine then finds it already there and goes straight
- * to loading.
- */
 /**
  * Downloads that can be resumed.
  *
@@ -286,9 +272,15 @@ async function fetchSlice(
   start: number,
   end: number,
   signal?: AbortSignal,
+  /**
+   * Bytes of this slice that have arrived. Without it the bar would sit still
+   * until a whole 16 MB slice finished — on a slow link, that is a long time.
+   */
+  onBytes?: (seen: number) => void,
 ): Promise<Uint8Array> {
   let last = "";
   const timeoutMs = 90_000;
+  const wanted = end - start + 1;
   for (let attempt = 1; attempt <= 6; attempt += 1) {
     if (signal?.aborted) throw new Error("stopped");
     const stop = new AbortController();
@@ -307,8 +299,9 @@ async function fetchSlice(
           // for; the rest of the body is cancelled.
           const bytes = new Uint8Array(await response.arrayBuffer());
           void response.body?.cancel().catch(() => {});
-          if (bytes.byteLength >= end - start + 1) {
-            return bytes.subarray(0, end - start + 1);
+          if (bytes.byteLength >= wanted) {
+            onBytes?.(wanted);
+            return bytes.subarray(0, wanted);
           }
           throw new Error(`Short read for ${url}: ${bytes.byteLength} bytes.`);
         }
@@ -318,12 +311,41 @@ async function fetchSlice(
             : `Failed to fetch ${url} (status ${response.status}).`,
         );
       }
-      const buffer = new Uint8Array(await response.arrayBuffer());
-      const wanted = end - start + 1;
-      if (buffer.byteLength !== wanted) {
-        throw new Error(`Short read for ${url}: ${buffer.byteLength} of ${wanted} bytes.`);
+      // Read the body in pieces so the bar moves while a slice arrives. The
+      // slice is only 16 MB, so holding it while it fills is nothing like the
+      // 2 GB a whole-file read would need.
+      const out = new Uint8Array(wanted);
+      let got = 0;
+      const reader = response.body?.getReader();
+      if (!reader) {
+        const whole = new Uint8Array(await response.arrayBuffer());
+        if (whole.byteLength !== wanted) {
+          throw new Error(`Short read for ${url}: ${whole.byteLength} of ${wanted} bytes.`);
+        }
+        onBytes?.(wanted);
+        return whole;
       }
-      return buffer;
+      let lastSeen = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        const room = wanted - got;
+        if (room <= 0) break;
+        const take = Math.min(room, value.byteLength);
+        out.set(value.subarray(0, take), got);
+        got += take;
+        if (got - lastSeen >= 262144 || got === wanted) {
+          lastSeen = got;
+          onBytes?.(got);
+        }
+      }
+      void reader.cancel().catch(() => {});
+      if (got !== wanted) {
+        throw new Error(`Short read for ${url}: ${got} of ${wanted} bytes.`);
+      }
+      onBytes?.(wanted);
+      return out;
     } catch (error) {
       if (signal?.aborted) throw new Error("stopped");
       last = error instanceof Error ? error.message : String(error);
@@ -504,7 +526,9 @@ async function fetchResumable(
       await cache.delete(key);
     }
 
-    const bytes = await fetchSlice(url, start, end, signal);
+    const bytes = await fetchSlice(url, start, end, signal, (seen) => {
+      onProgress(Math.min(1, (stored + seen) / total));
+    });
     await cache.put(
       key,
       new Response(bytes as unknown as BodyInit, {
@@ -623,6 +647,10 @@ async function load(
       // This format is on the phone now. Keep it and load it below; only move
       // on to the next format when the repository does not publish this one.
       fetched = dtype;
+      // The transfer is done; what follows is the runtime building its session
+      // from the file, which on a slow phone takes a while with nothing to
+      // show. Saying so keeps the last percentage from looking like a hang.
+      post({ type: "stage", id, stage: "loading", dtype });
       break;
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
