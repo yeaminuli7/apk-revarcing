@@ -223,6 +223,35 @@ export const MODELS: ModelInfo[] = [
     weightsMb: { q4: 769, q8: 495 },
   },
   {
+    id: "qwen2.5-abliterated-1.5b",
+    name: "Qwen2.5 1.5B (abliterated)",
+    repo: "onnx-community/Qwen2.5-1.5B-abliterated-ONNX",
+    kind: "uncensored",
+    note: "The 1.5B model with the refusal direction removed. A real step up from the 0.5B: longer answers, better Bengali and Hindi, still fits a 6 GB phone at 4-bit.",
+    params: 1.54,
+    kvMbPer1k: 57,
+    maxContext: 32768,
+    dtypes: ["q8", "q4", "fp32"],
+    langs: ["bn", "hi"],
+    capabilities: ["writing", "bangla", "uncensored", "course"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 815, q8: 603 },
+  },
+  {
+    id: "gemma3-uncensored-270m",
+    name: "Gemma 3 270M (uncensored coder)",
+    repo: "onnx-community/Gemma3-Prompt.Coder.it.Uncensored-270m-ONNX",
+    kind: "uncensored",
+    note: "A tiny uncensored model tuned for code prompts. Fast to download and quick to answer; shallow on anything long.",
+    params: 0.27,
+    kvMbPer1k: 64,
+    maxContext: 8192,
+    dtypes: ["q8", "q4", "fp32"],
+    capabilities: ["code", "writing", "uncensored"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 801, q8: 417 },
+  },
+  {
     id: "qwen3-heretic-0.6b",
     name: "Qwen3 0.6B Heretic",
     repo: "onnx-community/Qwen3-0.6B-heretic-abliterated-uncensored-ONNX",
@@ -380,6 +409,22 @@ export const MODELS: ModelInfo[] = [
     weightsMb: { q4: 2148, q8: 1743 },
   },
 
+  {
+    id: "qwen3-cyber-1.7b",
+    name: "Qwen3 1.7B CyberAgent (uncensored)",
+    repo: "sallani/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-ONNX",
+    kind: "uncensored",
+    note: "Qwen3 1.7B tuned for defensive security work — threat modelling, review, hardening — with the refusal direction removed. The 4-bit file is 6 pieces, about 2.3 GB.",
+    params: 1.7,
+    kvMbPer1k: 235,
+    maxContext: 40960,
+    dtypes: ["q4"],
+    langs: ["en", "fr"],
+    capabilities: ["reasoning", "code", "review", "uncensored", "writing", "tools"],
+    /** Measured from the repository's onnx/ folder: model_q4.onnx + _data .. _data_5. */
+    weightsMb: { q4: 2322 },
+  },
+
   // ------------------------------------------------------------------- mid
   {
     id: "qwen2.5-coder-3b",
@@ -394,20 +439,6 @@ export const MODELS: ModelInfo[] = [
     capabilities: ["code", "patch", "tools", "review", "reverse"],
     /** Measured from the repository's onnx/ folder. */
     weightsMb: { q4: 3191, q8: 3415 },
-  },
-  {
-    id: "qwen3-4b",
-    name: "Qwen3 4B",
-    repo: "onnx-community/Qwen3-4B-ONNX",
-    kind: "reasoning",
-    note: "The strongest here. Thinks first, so it is slow; give it 8 GB of memory.",
-    params: 4.02,
-    kvMbPer1k: 300,
-    maxContext: 32768,
-    // This repository publishes fp16 and q4f16 only. fp16 is what this build can load.
-    dtypes: ["fp16"],
-    langs: ["bn", "hi"],
-    capabilities: ["reasoning", "code", "writing", "bangla", "tools", "course"],
   },
   {
     id: "qwen3-4b-abliterated",

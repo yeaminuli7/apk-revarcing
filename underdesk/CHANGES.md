@@ -794,3 +794,93 @@ are available in ONNX form, which is what the catalog lists.
 - Not verified here: the APK on a device (no emulator in this sandbox); the
   download loop is reasoned from the source and the sizes read from the
   Hugging Face API.
+
+---
+
+# Ninth pass — a download that survives, and three more uncensored models (1.5)
+
+A 1–3 GB model on a phone connection gets cut off: the phone sleeps, the person
+walks out of Wi-Fi, the app is closed. Until now the work was lost — the next
+attempt began at byte 0, and the cache held nothing at all until the very last
+byte. That was the "download restarts from the beginning" complaint, and it is
+the one that matters most for the uncensored models, which run 1.5–2.3 GB.
+
+## 1. Resuming, at the level of bytes
+
+- **A file is fetched in 16 MB slices.** Every slice that arrives whole is
+  stored in `transformers-cache` under `url#0`, `url#1`, … and the size of the
+  file is recorded beside it (`url#meta`). The cache is the phone's own storage:
+  it is not cleared when the app closes, the phone restarts or days pass. Only
+  *Delete every downloaded model* removes it.
+- **A slice is stored only when its length is exactly right.** A connection that
+  dies inside a slice leaves nothing behind, so a resume can never stitch a
+  short read into a file and call it whole.
+- **Asking again continues.** `fetchResumable()` checks each slice in turn: the
+  ones already there are skipped, and the first missing one is requested with
+  `Range: bytes=…`. Each slice is retried five times with a short back-off
+  before the download is reported as interrupted.
+- **Once the last slice is in, the pieces are joined** into the single entry the
+  engine reads (`transformers-cache`, key = the file's URL) and the pieces are
+  deleted to give the space back. The engine then loads with no network at all.
+- **Servers that ignore `Range`** fall back to one streamed download, which still
+  cannot leave a half file in the cache because the entry commits only at the end.
+- The Models screen asks the worker, when it opens, how much of each paused
+  download is on the phone and shows **"Continue (62% done)"** on the button plus
+  a line explaining that those bytes will not be fetched twice. That number is
+  read from the cache alone, with no network.
+
+## 2. An audit of the rest of the app
+
+- **`contextFor()` counted against the steady-state size.** `neededMb` uses the
+  loading peak (≈ 2× the weights) but the context window was chosen as if only
+  the loaded size mattered, so a long context could push the peak over the line
+  and get the app killed. It now reserves the same 2× the weights.
+- **`if (!simd) budget.dtype = "q8"` was backwards.** A WebView without SIMD runs
+  the quantised kernels several times slower; the old line made those phones
+  load the *larger* file. It is `q4` now, the smallest.
+- **The fp16-only Qwen3 4B entry is gone.** No phone can run fp16 under
+  WebAssembly, so the entry could only ever download ~3 GB and fail. The
+  abliterated Qwen3 4B (real q4 files) stays.
+- **`checkFiles` asked Hugging Face for a file list per model.** Opening the
+  Models screen therefore sent a request for every model, and an offline phone
+  claimed nothing was on it. It reads the phone's cache now (the file list the
+  download writes is the manifest), and only falls back to the library's own
+  lookup for a model downloaded by an older version, once, not for a list.
+- **The "better pick for this job" button in Chat** trusted the remembered list
+  alone; it now checks the cache before saying a model is not on the phone.
+- A card for a model whose repository ships fp16 only already explained itself
+  in 1.3; that path is now unreachable for the shipped catalog.
+
+## 3. Three more uncensored models
+
+Checked against each repository before being added (file list, `config.json`
+and the chat template):
+
+| model | repo | format | size | fit on 8 GB |
+|---|---|---|---|---|
+| Qwen2.5 1.5B (abliterated) | `onnx-community/Qwen2.5-1.5B-abliterated-ONNX` | q4 / q8 | 815 / 603 MB | easy |
+| Gemma 3 270M (uncensored coder) | `onnx-community/Gemma3-Prompt.Coder.it.Uncensored-270m-ONNX` | q4 / q8 | 801 / 417 MB | easy |
+| Qwen3 1.7B CyberAgent (uncensored) | `sallani/MrCompliance-CyberAgent-Qwen3-1.7B-Uncensored-ONNX` | q4 (6 shards) | 2,322 MB | too large |
+
+Rejected after checking: `acidsound/LFM2.5-2.6B-Uncensored-ONNX` and the
+`bobber` Qwen3.5 vision repos (their `model_type`s need runtime paths that are
+not confirmed in 4.3.2), `litod-ai` 8B/12B (too large for any phone here),
+`acidsound` LFM2.5 (6 shards, `lfm2` arch unverified). The fork was checked
+against the installed runtime: `qwen3`, `qwen2`, `gemma3_text` are all in
+`MODEL_TYPE_MAPPING`.
+
+## 4. What is verified
+
+- `npx tsc --noEmit` clean, `npm run build` succeeds (46 modules, worker chunk
+  565 kB).
+- The slice loop was simulated against a fake Cache and a server that drops
+  after 20 of 40 bytes: the retry fetched exactly 1 slice, not the whole file.
+- The fit table was recomputed with the new context rule (8 GB phone, usable
+  6,792 MB): 16 of 22 models easy or tight, Qwen3 1.7B and above too large.
+- The new repositories were read from the Hugging Face API (tree, `config.json`,
+  `transformers.js_config.use_external_data_format`) and the chunk count for
+  MrCompliance's 6-shard q4 was checked against `getExternalDataChunkNames`.
+- Not verified here: the APK on a device, and the app inside an emulator — this
+  sandbox has neither. The Android `Cache` API is a WebView implementation
+  detail; if the phone's cache refuses the pieces, the download falls back to a
+  plain streamed transfer with an error rather than a silent loop.

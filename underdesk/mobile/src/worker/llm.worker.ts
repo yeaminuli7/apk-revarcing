@@ -108,6 +108,8 @@ type In =
       repo: string;
       dtypes: Dtype[];
       modelFile?: string;
+      /** Never touch the network: used when one screen asks about many models. */
+      offline?: boolean;
     }
   | { type: "stop"; id: number }
   | { type: "unload"; id: number }
@@ -199,68 +201,254 @@ function isInterrupted(text: string): boolean {
  * file up under, so the engine then finds it already there and goes straight
  * to loading.
  */
-async function fetchIntoCache(
+/**
+ * Downloads that can be resumed.
+ *
+ * A big model is a 1–3 GB file. Mobile data drops, the phone sleeps, the person
+ * closes the app. Before, a transfer that stopped at 60% was simply lost: the
+ * next attempt started again at byte 0, and the cache held nothing until the
+ * very last byte arrived.
+ *
+ * Now a file is fetched in slices of `CHUNK_BYTES`, and every slice that
+ * arrives whole is stored in the Web Cache under its own key. The cache lives
+ * on the phone's own storage, so it survives closing the app, restarting the
+ * phone and days passing — only "Delete every downloaded model" clears it.
+ *
+ * Asking again continues from the first slice that is not there: the slices
+ * already stored are not fetched twice. Once the last slice arrives the pieces
+ * are joined into the single entry the engine reads (`transformers-cache`, key
+ * = the file's URL) and the pieces are dropped to give the space back.
+ */
+const CHUNK_BYTES = 16 * 1024 * 1024;
+
+/** Where one slice of a file lives in the cache. */
+function chunkKey(url: string, index: number): string {
+  return `${url}#${index}`;
+}
+
+/** The size a file is known to be, kept beside its slices. */
+function metaKey(url: string): string {
+  return `${url}#meta`;
+}
+
+async function saveMeta(cache: Cache, url: string, total: number): Promise<void> {
+  await cache.put(
+    metaKey(url),
+    new Response(JSON.stringify({ total }), { headers: { "content-type": "application/json" } }),
+  );
+}
+
+/** The list of files a model's download needs, kept in the cache so progress
+ *  can be read later without asking the network anything. */
+function manifestKey(repo: string, dtype: Dtype): string {
+  return `underdesk:files:${repo}:${dtype}`;
+}
+
+async function saveManifest(cache: Cache, repo: string, dtype: Dtype, urls: string[]): Promise<void> {
+  await cache.put(
+    manifestKey(repo, dtype),
+    new Response(JSON.stringify({ urls }), { headers: { "content-type": "application/json" } }),
+  );
+}
+
+async function loadManifest(cache: Cache, repo: string, dtype: Dtype): Promise<string[]> {
+  try {
+    const hit = await cache.match(manifestKey(repo, dtype));
+    if (!hit) return [];
+    const data = (await hit.json()) as { urls?: string[] };
+    return Array.isArray(data.urls) ? data.urls : [];
+  } catch {
+    return [];
+  }
+}
+
+async function loadMeta(cache: Cache, url: string): Promise<number> {
+  try {
+    const hit = await cache.match(metaKey(url));
+    if (!hit) return 0;
+    const data = (await hit.json()) as { total?: number };
+    return typeof data.total === "number" ? data.total : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Retries a slice fetch a few times before giving up: a phone's network blinks. */
+async function fetchSlice(
   url: string,
-  dtype: Dtype,
-  id: number,
+  start: number,
+  end: number,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  let last = "";
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    if (signal?.aborted) throw new Error("stopped");
+    try {
+      const response = await fetch(url, {
+        headers: { Range: `bytes=${start}-${end}` },
+        signal: signal ? signal : undefined,
+      });
+      if (response.status === 404) throw new Error(`Could not locate file: "${url}".`);
+      // 206 is the slice; 200 means the server ignored Range and sent the whole
+      // file, which is not what was asked for here.
+      if (response.status !== 206) {
+        throw new Error(`Failed to fetch ${url} (status ${response.status}).`);
+      }
+      const buffer = new Uint8Array(await response.arrayBuffer());
+      const wanted = end - start + 1;
+      if (buffer.byteLength !== wanted) {
+        throw new Error(`Short read for ${url}: ${buffer.byteLength} of ${wanted} bytes.`);
+      }
+      return buffer;
+    } catch (error) {
+      if (signal?.aborted) throw new Error("stopped");
+      last = error instanceof Error ? error.message : String(error);
+      if (/could not locate file/i.test(last)) throw error;
+      if (attempt === 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(4000, 500 * attempt)));
+    }
+  }
+  throw new Error(`Failed to fetch ${url}: ${last}`);
+}
+
+type Remote = { total: number; ranges: boolean };
+
+/** The size of a remote file, and whether it can be fetched in pieces. */
+async function inspect(url: string, signal?: AbortSignal): Promise<Remote> {
+  const head = await fetch(url, { method: "HEAD", signal: signal ? signal : undefined });
+  if (head.status === 404) throw new Error(`Could not locate file: "${url}".`);
+  if (!head.ok) throw new Error(`Failed to fetch ${url} (status ${head.status}).`);
+  const length = Number(head.headers.get("content-length") ?? 0);
+  const ranges = (head.headers.get("accept-ranges") ?? "").toLowerCase().includes("bytes");
+  if (length > 0) return { total: length, ranges };
+
+  // A HEAD without a length: ask for a single byte and read the total from the
+  // Content-Range header ("bytes 0-0/123456").
+  const probe = await fetch(url, {
+    headers: { Range: "bytes=0-0" },
+    signal: signal ? signal : undefined,
+  });
+  if (probe.status === 206) {
+    const span = probe.headers.get("content-range") ?? "";
+    const total = Number(span.split("/").pop() ?? 0);
+    if (total > 0) return { total, ranges: true };
+  }
+  return { total: 0, ranges: false };
+}
+
+/**
+ * Fetches one file, resuming wherever a previous attempt stopped.
+ *
+ * Returns with the whole file stored in the cache under its own URL, which is
+ * where the engine looks for it.
+ */
+async function fetchResumable(
+  url: string,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<void> {
   const cache = await caches.open(env.cacheKey);
-  const existing = await cache.match(url);
-  if (existing) {
-    // Already here from an earlier attempt — nothing to download.
+  // Already whole from an earlier run (or an older version of the app).
+  if (await cache.match(url)) {
     onProgress(1);
     return;
   }
 
-  const response = await fetch(url, signal ? { signal } : undefined);
-  if (response.status === 404) {
-    throw new Error(`Could not locate file: "${url}".`);
-  }
-  if (!response.ok || !response.body) {
-    throw new Error(`Failed to fetch ${url} (status ${response.status}).`);
-  }
-
-  const total = Number(response.headers.get("content-length") ?? 0);
-  const reader = response.body.getReader();
-  let seen = 0;
-  let lastReport = 0;
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read();
-        if (done) {
-          controller.close();
-          return;
-        }
-        seen += value.byteLength;
-        if (total > 0) {
-          const fraction = Math.min(1, seen / total);
-          // Report at most twenty times a second: a progress message per chunk
-          // would clog the main thread on a big file.
-          if (fraction - lastReport > 0.01 || fraction === 1) {
-            lastReport = fraction;
-            onProgress(fraction);
+  const { total, ranges } = await inspect(url, signal);
+  if (!total || !ranges) {
+    // No length, or no piecewise fetch: one plain streamed download. It still
+    // cannot leave a half file in the cache, because the entry is only stored
+    // when the stream ends normally.
+    onProgress(0);
+    const response = await fetch(url, signal ? { signal } : undefined);
+    if (!response.ok || !response.body) {
+      throw new Error(`Failed to fetch ${url} (status ${response.status}).`);
+    }
+    const reader = response.body.getReader();
+    const length = Number(response.headers.get("content-length") ?? 0);
+    let seen = 0;
+    let last = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read();
+          if (done) {
+            controller.close();
+            return;
           }
+          seen += value.byteLength;
+          if (length > 0) {
+            const fraction = Math.min(1, seen / length);
+            if (fraction - last > 0.01 || fraction === 1) {
+              last = fraction;
+              onProgress(fraction);
+            }
+          }
+          controller.enqueue(value);
+        } catch (error) {
+          controller.error(error);
         }
-        controller.enqueue(value);
-      } catch (error) {
-        // A dropped connection: hand the failure to the stream so `put` rejects
-        // and the partial body is never committed to the cache.
-        controller.error(error);
-      }
-    },
-    cancel(reason) {
-      void reader.cancel(reason);
-    },
-  });
+      },
+      cancel(reason) {
+        void reader.cancel(reason);
+      },
+    });
+    await cache.put(url, new Response(stream, { headers: { "content-type": "application/octet-stream" } }));
+    if (!(await cache.match(url))) throw new Error(`Failed to store ${url} on this phone.`);
+    onProgress(1);
+    return;
+  }
 
-  // The Cache API keeps the entry only when the stream ends normally: an
-  // interrupted download cannot leave a half file masquerading as a whole one.
-  await cache.put(url, new Response(stream, { headers: response.headers }));
-  const check = await cache.match(url);
-  if (!check) throw new Error(`Failed to store ${url} on this phone.`);
+  const count = Math.max(1, Math.ceil(total / CHUNK_BYTES));
+  await saveMeta(cache, url, total);
+  let stored = 0;
+
+  for (let index = 0; index < count; index += 1) {
+    const start = index * CHUNK_BYTES;
+    const end = Math.min(total - 1, start + CHUNK_BYTES - 1);
+    const expected = end - start + 1;
+    const key = chunkKey(url, index);
+
+    const already = await cache.match(key);
+    if (already) {
+      const size = (await already.blob()).size;
+      if (size === expected) {
+        stored += size;
+        onProgress(stored / total);
+        continue;
+      }
+      // A piece of the wrong size is not trusted: fetch it again.
+      await cache.delete(key);
+    }
+
+    const bytes = await fetchSlice(url, start, end, signal);
+    await cache.put(
+      key,
+      new Response(bytes as unknown as BodyInit, {
+        headers: { "content-type": "application/octet-stream", "x-underdesk-bytes": `${start}-${end}` },
+      }),
+    );
+    stored += bytes.byteLength;
+    onProgress(Math.min(1, stored / total));
+  }
+
+  // Join the pieces into the single entry the engine reads. A Blob of Blobs is
+  // not copied into memory: the browser keeps it on disk.
+  const parts: Blob[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const hit = await cache.match(chunkKey(url, index));
+    if (!hit) throw new Error(`A part of ${url} is missing (piece ${index + 1} of ${count}).`);
+    parts.push(await hit.blob());
+  }
+  const whole = new Blob(parts, { type: "application/octet-stream" });
+  if (whole.size !== total) {
+    throw new Error(`The file ${url} arrived with ${whole.size} of ${total} bytes. Download it again.`);
+  }
+  await cache.put(url, new Response(whole, { headers: { "content-type": "application/octet-stream" } }));
+  if (!(await cache.match(url))) throw new Error(`Failed to store ${url} on this phone.`);
+  // Give the space back: the slices are no longer needed once the file itself
+  // is in the cache.
+  for (let index = 0; index < count; index += 1) await cache.delete(chunkKey(url, index));
   onProgress(1);
 }
 
@@ -269,9 +457,9 @@ async function fetchIntoCache(
  * combined percentage so the bar does not restart for each file.
  *
  * The weights come first (they are the slow part); the small config and
- * tokenizer files follow. A file that finishes is checkpointed — it stays
- * cached even if a later file fails — so a retry picks up where it stopped
- * instead of starting again from zero.
+ * tokenizer files follow. Every slice that arrives is kept on the phone, so a
+ * download that stops — today or days from now — continues from where it
+ * stopped instead of starting again.
  */
 async function downloadFiles(
   repo: string,
@@ -289,6 +477,17 @@ async function downloadFiles(
 
   // Weights first: `model(_q4).onnx` and any `_data` shards after it.
   const ordered = [...files].sort((a, b) => score(b) - score(a));
+  try {
+    const cache = await caches.open(env.cacheKey);
+    await saveManifest(
+      cache,
+      repo,
+      dtype,
+      ordered.map((f) => base + f),
+    );
+  } catch {
+    // A cache that cannot be written is reported by the download itself.
+  }
   function score(name: string): number {
     if (/\.onnx(_data.*)?$/.test(name)) return 1;
     if (/config\.json$/.test(name)) return 0.5;
@@ -298,10 +497,8 @@ async function downloadFiles(
   let done = 0;
   for (const file of ordered) {
     const url = base + file;
-    await fetchIntoCache(
+    await fetchResumable(
       url,
-      dtype,
-      id,
       (fraction) => {
         const overall = (done + fraction) / ordered.length;
         post({ type: "progress", id, progress: overall, file, dtype });
@@ -727,6 +924,53 @@ async function generate(
   postStats(id, started, firstTokenAt, count, tokens);
 }
 
+/**
+ * How much of this model's download is already on the phone, 0..1.
+ *
+ * Read from the cache alone — no network — using the file list the download
+ * wrote there when it started. Every whole file counts by its size, and a file
+ * still arriving counts its stored slices against the size it is known to be.
+ * That is the number the card shows, so a paused download is visibly worth
+ * continuing rather than invisible.
+ */
+async function storedShare(repo: string, dtype: Dtype, _modelFile?: string): Promise<number> {
+  try {
+    const cache = await caches.open(env.cacheKey);
+    const urls = await loadManifest(cache, repo, dtype);
+    if (!urls.length) return 0;
+    let total = 0;
+    let have = 0;
+    for (const url of urls) {
+      const whole = await cache.match(url);
+      if (whole) {
+        const size = (await whole.blob()).size;
+        total += size;
+        have += size;
+        continue;
+      }
+      const known = await loadMeta(cache, url);
+      let slice = 0;
+      for (let index = 0; ; index += 1) {
+        const hit = await cache.match(chunkKey(url, index));
+        if (!hit) break;
+        slice += (await hit.blob()).size;
+      }
+      if (known > 0) {
+        total += known;
+        have += Math.min(slice, known);
+      } else if (slice > 0) {
+        // No recorded size yet: count what is there so the bar is not empty.
+        total += slice;
+        have += slice;
+      }
+    }
+    if (!total) return 0;
+    return Math.min(1, have / total);
+  } catch {
+    return 0;
+  }
+}
+
 self.onmessage = async (event: MessageEvent<In>) => {
   const msg = event.data;
   if (msg.type === "configure") {
@@ -772,28 +1016,66 @@ self.onmessage = async (event: MessageEvent<In>) => {
   aborts.set(msg.id, new AbortController());
   try {
     if (msg.type === "checkFiles") {
-      // Answered from the cache the engine reads from: this is what decides
-      // whether a model really is on the phone, instead of trusting the list of
-      // finished downloads in localStorage.
+      // Answered from the phone's own cache, with no network at all: that is
+      // what decides whether a model really is here, and how much of a paused
+      // download is already stored. The old version asked Hugging Face for the
+      // repository's file list, which made opening the Models screen send a
+      // request per model and made an offline phone claim nothing was present.
       let cached = false;
-      for (const dtype of msg.dtypes) {
-        try {
-          const status = await ModelRegistry.is_cached_files(msg.repo, {
-            dtype,
-            device: "wasm",
-            ...(msg.modelFile ? { model_file_name: msg.modelFile } : {}),
-          });
-          if (status.allCached) {
-            cached = true;
-            break;
+      let partial = 0;
+      let sawManifest = false;
+      try {
+        const cache = await caches.open(env.cacheKey);
+        for (const dtype of msg.dtypes) {
+          const urls = await loadManifest(cache, msg.repo, dtype);
+          if (urls.length) {
+            sawManifest = true;
+            // The manifest written by the download is the authoritative list.
+            let whole = true;
+            for (const url of urls) {
+              if (!(await cache.match(url))) {
+                whole = false;
+                break;
+              }
+            }
+            if (whole) {
+              cached = true;
+              partial = 1;
+              break;
+            }
           }
-        } catch {
-          // A repository whose file list cannot be read is simply not cached.
+          partial = Math.max(partial, await storedShare(msg.repo, dtype, msg.modelFile));
+        }
+      } catch {
+        // An unreadable cache means "nothing is known to be here".
+      }
+      // A model downloaded by an older version has no manifest (that list was
+      // added in 1.5). Ask the library, which reads the cached config and the
+      // weight files — that is the only way to recognise those downloads, and
+      // it is skipped when the screen is asking about many models at once, so
+      // opening the Models list does not send a request per model.
+      if (!sawManifest && !cached && !msg.offline) {
+        for (const dtype of msg.dtypes) {
+          try {
+            const status = await ModelRegistry.is_cached_files(msg.repo, {
+              dtype,
+              device: "wasm",
+              ...(msg.modelFile ? { model_file_name: msg.modelFile } : {}),
+            });
+            if (status.allCached) {
+              cached = true;
+              partial = 1;
+              break;
+            }
+          } catch {
+            // Nothing readable means nothing is cached.
+          }
         }
       }
-      post({ type: "files", id: msg.id, cached });
+      post({ type: "files", id: msg.id, cached, partial });
       return;
     }
+
     if (msg.type === "load") {
       await load(msg.id, msg.repo, msg.dtypes, msg.threads, msg.contextTokens, msg.vision, msg.modelFile);
     } else if (msg.type === "unload") {

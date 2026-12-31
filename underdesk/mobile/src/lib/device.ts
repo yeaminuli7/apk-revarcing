@@ -144,7 +144,11 @@ export function detect(options: DetectOptions = {}): Profile {
   const budget = { ...TIERS[tier] };
   // Threads only help when the page is isolated; otherwise stay at one.
   budget.threads = threadsAvailable ? Math.min(Math.max(1, cores - 1), 4) : 1;
-  if (!simd) budget.dtype = "q8";
+  // A WebView without SIMD runs the quantised kernels several times slower, so
+  // the default moves to the *smallest* format, not to a bigger one. The old
+  // line set `q8` here, which is backwards: it made the slowest phones load the
+  // larger file.
+  if (!simd) budget.dtype = "q4";
 
   return {
     memoryGb,
@@ -197,9 +201,19 @@ export const FIT_LABEL: Record<Fit, string> = {
   "too-large": "Too large for this phone",
 };
 
-/** The largest context this phone can give a model of `weightsMb`. */
+/**
+ * The largest context this phone can give a model of `weightsMb`.
+ *
+ * Counted against the same basis as `peakNeededMb` — the loading peak is about
+ * twice the weights — because a context chosen against the steady-state size
+ * could push the load peak over the line and get the app killed. Leaving
+ * `2 * weightsMb` out of the budget keeps the two numbers consistent.
+ */
 export function contextFor(weightsMb: number, kvMbPer1k: number, profile: Profile): number {
-  const usable = Math.max(512, profile.memoryGb * 1024 - profile.budget.reserveMb - weightsMb - 150);
+  const usable = Math.max(
+    512,
+    profile.memoryGb * 1024 - profile.budget.reserveMb - weightsMb * 2 - 150,
+  );
   const byMemory = kvMbPer1k > 0 ? Math.floor((usable / kvMbPer1k) * 1024) : profile.budget.contextTokens;
   return Math.max(512, Math.min(profile.budget.contextTokens, byMemory));
 }

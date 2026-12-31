@@ -454,7 +454,11 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
               // header would change to a model that cannot answer and the
               // person would see an error only after pressing send.
               const keys: string[] = JSON.parse(localStorage.getItem("downloaded-models") ?? "[]");
-              if (!keys.some((k) => k.startsWith(`${bestForRole.model.id}:`))) {
+              let here = keys.some((k) => k.startsWith(`${bestForRole.model.id}:`));
+              // The list can be stale (an older version, cleared storage), so a
+              // missing entry is checked against the cache before refusing.
+              if (!here) here = await modelOnPhone(bestForRole.model).catch(() => false);
+              if (!here) {
                 setNotice(`${bestForRole.model.name} is the better pick for this job, but it is not on this phone yet. Download it on the Models screen.`);
                 onNeedModel();
                 return;

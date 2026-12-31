@@ -17,7 +17,7 @@ import {
 } from "../lib/capabilities";
 import { needsFp16, phoneDtypes, phoneFit, rolesFor, suggest, usableMb } from "../lib/recommend";
 import { TIER_LABEL, detect, heapUsedMb, type Dtype, type Fit, type Profile } from "../lib/device";
-import { applySettings, cancelDownload, load, unloadAll } from "../lib/engine";
+import { applySettings, cancelDownload, load, modelState, unloadAll } from "../lib/engine";
 import {
   loadCustomModels,
   loadModelId,
@@ -70,6 +70,13 @@ export function Models() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [have, setHave] = useState<Set<string>>(new Set());
+  /**
+   * How much of a half-finished download is on the phone, per model key.
+   * Asked from the worker (which reads the cache) when the screen opens, so a
+   * download that was interrupted last week shows its progress here instead of
+   * looking like it never happened.
+   */
+  const [partial, setPartial] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState("");
@@ -101,6 +108,29 @@ export function Models() {
   useEffect(() => {
     if (settings) applySettings(settings.engine);
   }, [settings]);
+
+  useEffect(() => {
+    let alive = true;
+    const list = [...MODELS, ...custom.map((repo) => customModel(repo))];
+    void (async () => {
+      const next: Record<string, number> = {};
+      for (const m of list) {
+        try {
+          // Offline: a list of every model must not send a request per model.
+          const state = await modelState(m, { offline: true });
+          if (state.partial > 0 && !state.cached) next[`${m.id}:${dtypeFor(m)}`] = state.partial;
+        } catch {
+          // A model whose state cannot be read is simply shown as not downloaded.
+        }
+      }
+      if (alive) setPartial(next);
+    })();
+    return () => {
+      alive = false;
+    };
+    // `settings` decides `dtypeFor`, so the keys follow it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [custom, settings]);
   const models = useMemo<ModelInfo[]>(
     () => [...MODELS, ...custom.map((repo) => customModel(repo))],
     [custom],
@@ -211,11 +241,21 @@ export function Models() {
       // model is not finished, so it must not be listed as ready.
       if (result.stopped) {
         setStatus((s) => ({ ...s, [key]: { phase: "idle", progress: 0 } }));
-        setMessage(`Download of ${model.name} stopped. The files that arrived are kept — download again to continue.`);
+        // Measure what is on disk now, so the card can say "46% — continue".
+        const state = await modelState(model).catch(() => ({ cached: false, partial: 0 }));
+        if (state.partial > 0) setPartial((p) => ({ ...p, [key]: state.partial }));
+        setMessage(
+          `Download of ${model.name} stopped. ${Math.round(state.partial * 100)}% is on the phone and will not be downloaded again.`,
+        );
         return;
       }
       if (result.dtype && result.dtype !== dtype) key = `${model.id}:${result.dtype}`;
       markHave(key);
+      setPartial((p) => {
+        const next = { ...p };
+        delete next[key];
+        return next;
+      });
       setStatus((s) => ({ ...s, [key]: { phase: "ready", progress: 1 } }));
       if (!chosen) {
         await saveModelId(model.id);
@@ -449,6 +489,7 @@ export function Models() {
               usableMb={usableMb(profile)}
               roles={rolesFor(m, profile, PICKABLE_ROLES).line}
               status={status[`${m.id}:${dtypeFor(m)}`]}
+              partial={partial[`${m.id}:${dtypeFor(m)}`] ?? 0}
               downloaded={have.has(`${m.id}:${dtypeFor(m)}`)}
               chosen={chosen === m.id}
               onDownload={() => requestDownload(m)}
@@ -590,6 +631,8 @@ function ModelCard(props: {
   dtype: Dtype;
   onDtype(dtype: Dtype): void;
   status?: Status;
+  /** How much of a half-finished download is already on the phone, 0..1. */
+  partial: number;
   downloaded: boolean;
   chosen: boolean;
   onDownload(): void;
@@ -600,7 +643,7 @@ function ModelCard(props: {
   /** One-line answer to "what will this do for me here". */
   roles: string;
 }) {
-  const { model, fit, dtype, status, downloaded, chosen } = props;
+  const { model, fit, dtype, status, partial, downloaded, chosen } = props;
   const [open, setOpen] = useState(false);
   const size = sizeMb(model, dtype);
   const needed = fit.neededMb;
@@ -682,6 +725,15 @@ function ModelCard(props: {
             </p>
           </div>
         )}
+        {!downloaded && status?.phase !== "downloading" && partial > 0 && (
+          <p className="flex items-start gap-1.5 rounded-xl border border-line bg-sheet px-2.5 py-2 text-[0.75rem] text-soft">
+            <IconDownload size={13} className="mt-0.5 shrink-0" />
+            <span className="min-w-0">
+              {Math.round(partial * 100)}% of {megabytes(size)} is already on this phone. Continuing picks up from
+              there — those bytes are not downloaded again, even after a restart or days later.
+            </span>
+          </p>
+        )}
         {status?.phase === "error" && (
           <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-danger-pale px-2.5 py-2 text-[0.8125rem] text-danger">
             <IconWarning size={14} className="mt-0.5 shrink-0" />
@@ -696,6 +748,14 @@ function ModelCard(props: {
               // to wait or to close the app. Stopping keeps what has arrived.
               <Button variant="line" onClick={props.onCancel}>
                 Stop downloading
+              </Button>
+            ) : partial > 0 ? (
+              // Part of it is already on the phone from an earlier attempt.
+              // Saying so turns "download again" from a fear into a fact: the
+              // bytes that arrived are not fetched twice.
+              <Button variant="main" onClick={props.onDownload}>
+                <IconDownload size={16} />
+                {`Continue (${Math.round(partial * 100)}% done)`}
               </Button>
             ) : (
               <Button variant="main" onClick={props.onDownload}>

@@ -40,6 +40,8 @@ type Result = {
   dtype?: Dtype | null;
   /** Only set by the `checkFiles` question. */
   cached?: boolean;
+  /** Only set by `checkFiles`: how much of a half-finished download is on disk. */
+  partial?: number;
 };
 
 type Pending = {
@@ -195,6 +197,7 @@ function start(): Worker {
       firstTokenMs?: number | null;
       tokPerSecond?: number | null;
       cached?: boolean;
+      partial?: number;
     };
     const job = pending.get(msg.id);
     if (!job) return;
@@ -234,7 +237,7 @@ function start(): Worker {
       });
       scheduleIdle();
     } else if (msg.type === "files") {
-      job.resolve({ stopped: false, stats: null, cached: msg.cached === true });
+      job.resolve({ stopped: false, stats: null, cached: msg.cached === true, partial: msg.partial ?? 0 });
       finish(msg.id);
     } else if (msg.type === "unloaded") {
       loadedRepo = null;
@@ -355,6 +358,18 @@ export type LoadOptions = {
  * as missing, and a model whose files really are gone is not offered as ready.
  */
 export async function modelOnPhone(model: ModelInfo): Promise<boolean> {
+  return (await modelState(model)).cached;
+}
+
+/**
+ * What is on the phone for this model: whether it is whole, and how much of a
+ * half-finished download is there. The Models screen uses the second number to
+ * say "62% downloaded — continue" instead of starting again from zero.
+ */
+export async function modelState(
+  model: ModelInfo,
+  options_: { offline?: boolean } = {},
+): Promise<{ cached: boolean; partial: number }> {
   const options = resolved(model);
   const id = nextId++;
   const reply = await new Promise<Result>((resolve, reject) => {
@@ -367,11 +382,12 @@ export async function modelOnPhone(model: ModelInfo): Promise<boolean> {
           repo: model.repo,
           dtypes: options.dtypes.slice(0, 3),
           modelFile: model.modelFile,
+          offline: options_.offline === true,
         }),
       { resolve, reject },
     );
   });
-  return reply.cached === true;
+  return { cached: reply.cached === true, partial: reply.partial ?? 0 };
 }
 
 /** Loads a model. Downloads it the first time, then reads it from the phone. */
