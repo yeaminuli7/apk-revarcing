@@ -175,7 +175,12 @@ export function Models() {
     return runnable.includes(fit.dtype) ? fit.dtype : (runnable[0] ?? "q4");
   }
 
-  /** A model that does not fit gets a warning first: loading it can crash the app. */
+  /**
+   * A model that does not fit still downloads — the files are worth keeping —
+   * but the person is told, before a big transfer, that this phone will not be
+   * able to run it. Downloading used to be silently refused for these, which is
+   * why an uncensored model "would not download".
+   */
   function requestDownload(model: ModelInfo) {
     const fit = phoneFit(model, profile);
     if (fit.fit === "too-large") {
@@ -191,8 +196,12 @@ export function Models() {
     setMessage("");
     setStatus((s) => ({ ...s, [key]: { phase: "downloading", progress: 0 } }));
     try {
-      await load(model, (p) =>
-        setStatus((s) => ({ ...s, [key]: { phase: "downloading", progress: p.progress, file: p.file } })),
+      await load(
+        model,
+        (p) => setStatus((s) => ({ ...s, [key]: { phase: "downloading", progress: p.progress, file: p.file } })),
+        // Downloading only: a model the phone cannot hold can still be kept for
+        // later. It is refused when it is loaded to run, not here.
+        { downloadOnly: true },
       );
       markHave(key);
       setStatus((s) => ({ ...s, [key]: { phase: "ready", progress: 1 } }));
@@ -521,8 +530,14 @@ export function Models() {
 
       <Confirm
         open={Boolean(confirmLarge)}
-        title={confirmLarge ? `${confirmLarge.name} may not fit` : ""}
-        body="This phone has less memory than the model needs, so it may fail to load or the app may close. Try 4-bit weights, a smaller model, or continue anyway."
+        title={confirmLarge ? `${confirmLarge.name} will not fit on this phone` : ""}
+        body={
+          confirmLarge
+            ? `It needs about ${Math.round(phoneFit(confirmLarge, profile).neededMb)} MB while loading and this phone can give a model about ${Math.round(
+                usableMb(profile),
+              )} MB. It can still be downloaded and kept, but it will be refused when you try to use it. A smaller model or 4-bit weights will actually answer.`
+            : ""
+        }
         action="Download anyway"
         onCancel={() => setConfirmLarge(null)}
         onConfirm={() => {
@@ -670,10 +685,12 @@ function ModelCard(props: {
               Use this model
             </Button>
           )}
-          {fit.fit === "too-large" && !downloaded && (
+          {fit.fit === "too-large" && (
             <span className="inline-flex items-center gap-1.5 text-[0.8125rem] text-danger">
               <IconWarning size={14} />
-              Too large for this phone
+              {downloaded
+                ? "Too large to run on this phone — it will be refused when used"
+                : "Too large to run on this phone (it can still be downloaded)"}
             </span>
           )}
           {(downloaded || model.custom) && (

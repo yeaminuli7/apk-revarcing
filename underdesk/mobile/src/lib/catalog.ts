@@ -22,7 +22,7 @@
 import {
   contextFor,
   fitFor,
-  memoryNeededMb,
+  peakNeededMb,
   type Dtype,
   type Fit,
   type Profile,
@@ -62,6 +62,14 @@ export type ModelInfo = {
   langs?: string[];
   /** What it is actually good at. Written by hand; see `capabilities.ts`. */
   capabilities: CapabilityId[];
+  /**
+   * The model file's base name inside `onnx/`, when it is not `model`.
+   *
+   * transformers.js asks for `onnx/model<suffix>.onnx`. A repository that
+   * publishes its graph under another name (Dolphin 3.0 ships only
+   * `decoder_model_merged_q4.onnx`) is a 404 unless it is named here.
+   */
+  modelFile?: string;
   /** Added by the person using the app rather than shipped with it. */
   custom?: boolean;
 };
@@ -86,9 +94,15 @@ export function sizeMb(model: ModelInfo, dtype: Dtype): number {
   return Math.max(40, Math.round(weights + 12));
 }
 
-/** Memory the model will hold once loaded, at a given context length. */
+/**
+ * Memory the phone must be able to give this model, at a given context length.
+ *
+ * This is the peak during loading (about twice the weights), not the size once
+ * loaded, because a model the phone cannot hold while it loads is killed by
+ * Android before it ever answers. That is the number every fit decision uses.
+ */
 export function neededMb(model: ModelInfo, dtype: Dtype, contextTokens: number): number {
-  return memoryNeededMb(sizeMb(model, dtype), contextTokens, model.kvMbPer1k);
+  return peakNeededMb(sizeMb(model, dtype), contextTokens, model.kvMbPer1k);
 }
 
 export type ModelFit = {
@@ -161,6 +175,8 @@ export const MODELS: ModelInfo[] = [
     maxContext: 8192,
     dtypes: ["q8", "q4", "fp32"],
     capabilities: ["writing"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 183, q8: 137 },
   },
   {
     id: "smollm2-360m",
@@ -173,6 +189,8 @@ export const MODELS: ModelInfo[] = [
     maxContext: 8192,
     dtypes: ["q8", "q4", "fp32"],
     capabilities: ["writing"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 388, q8: 365 },
   },
   {
     id: "qwen2.5-0.5b",
@@ -186,6 +204,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q8", "q4", "fp32"],
     langs: ["bn", "hi"],
     capabilities: ["writing", "bangla"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 769, q8: 495 },
   },
   {
     id: "qwen2.5-abliterated-0.5b",
@@ -199,6 +219,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q8", "q4", "fp32"],
     langs: ["bn", "hi"],
     capabilities: ["writing", "uncensored"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 769, q8: 495 },
   },
   {
     id: "qwen3-heretic-0.6b",
@@ -212,6 +234,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q8", "q4", "fp32"],
     langs: ["bn", "hi"],
     capabilities: ["reasoning", "uncensored", "tools"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 997, q8: 754 },
   },
   {
     id: "qwen2.5-coder-0.5b",
@@ -224,6 +248,8 @@ export const MODELS: ModelInfo[] = [
     maxContext: 32768,
     dtypes: ["q8", "q4", "fp32"],
     capabilities: ["code"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 862, q8: 639 },
   },
 
   // ------------------------------------------------------------------ small
@@ -239,6 +265,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q8", "q4", "fp32"],
     langs: ["bn", "hi"],
     capabilities: ["reasoning", "writing", "bangla"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 919, q8: 618 },
   },
   {
     id: "tinyllama-1.1b",
@@ -251,6 +279,8 @@ export const MODELS: ModelInfo[] = [
     maxContext: 2048,
     dtypes: ["q8", "q4", "fp32"],
     capabilities: ["writing"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 1693, q8: 1237 },
   },
   {
     id: "llama3.2-1b",
@@ -288,6 +318,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q8", "q4", "fp32"],
     langs: ["bn", "hi"],
     capabilities: ["writing", "bangla", "course"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 1788, q8: 1579 },
   },
   {
     id: "qwen2.5-coder-1.5b",
@@ -300,11 +332,15 @@ export const MODELS: ModelInfo[] = [
     maxContext: 32768,
     dtypes: ["q8", "q4", "fp32"],
     capabilities: ["code", "tools", "reverse"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 1916, q8: 1795 },
   },
   {
     id: "dolphin3-1.5b",
     name: "Dolphin 3.0 1.5B",
     repo: "d1g1mortal/Dolphin3.0-Qwen2.5-1.5B-ONNX",
+    /** This repository publishes only `onnx/decoder_model_merged_q4.onnx`. */
+    modelFile: "decoder_model_merged",
     kind: "uncensored",
     note: "Dolphin's steerable tuning on Qwen2.5 1.5B. Answers what you ask without lecturing.",
     params: 1.54,
@@ -313,6 +349,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q4"],
     langs: ["en"],
     capabilities: ["writing", "uncensored", "tools"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 1780 },
   },
   {
     id: "smollm2-1.7b",
@@ -338,6 +376,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q8", "q4", "fp32"],
     langs: ["bn", "hi"],
     capabilities: ["reasoning", "writing", "bangla", "tools"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 2148, q8: 1743 },
   },
 
   // ------------------------------------------------------------------- mid
@@ -352,6 +392,8 @@ export const MODELS: ModelInfo[] = [
     maxContext: 32768,
     dtypes: ["q8", "q4", "fp32"],
     capabilities: ["code", "patch", "tools", "review", "reverse"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 3191, q8: 3415 },
   },
   {
     id: "qwen3-4b",
@@ -379,6 +421,8 @@ export const MODELS: ModelInfo[] = [
     dtypes: ["q4"],
     langs: ["en", "zh"],
     capabilities: ["reasoning", "code", "writing", "uncensored", "tools", "review", "reverse"],
+    /** Measured from the repository's onnx/ folder. */
+    weightsMb: { q4: 4089 },
   },
   {
     id: "qwen2.5-vl-3b",

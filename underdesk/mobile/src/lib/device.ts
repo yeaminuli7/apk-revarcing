@@ -166,6 +166,21 @@ export function memoryNeededMb(weightsMb: number, contextTokens: number, kvMbPer
   return Math.round(weightsMb + kv + 150);
 }
 
+/**
+ * The peak memory while a model is being loaded, in MB.
+ *
+ * `memoryNeededMb` is the steady state. Loading is what kills a phone: the
+ * weight bytes are held as a buffer, the runtime then builds its own session
+ * from them, and both exist at the same time until the buffer is released. So
+ * the peak is about twice the weights plus the rest. Every "this will not fit"
+ * decision uses this figure, because a model that fits once loaded can still be
+ * killed by Android before it ever answers.
+ */
+export function peakNeededMb(weightsMb: number, contextTokens: number, kvMbPer1k: number): number {
+  const kv = (kvMbPer1k * contextTokens) / 1024;
+  return Math.round(weightsMb * 2 + kv + 150);
+}
+
 export type Fit = "easy" | "tight" | "too-large";
 
 export function fitFor(neededMb: number, memoryGb: number, reserveMb: number): Fit {

@@ -302,8 +302,47 @@ export function loadedModel() {
   return loadedRepo;
 }
 
+/**
+ * Whether this phone can hold `model` at all, and what to say if it cannot.
+ *
+ * An Android WebView that runs out of memory is killed by the system outright:
+ * no exception, no message, just the app gone. That is why a model that does
+ * not fit has to be refused here, before a single byte is loaded, instead of
+ * being tried and hope for the best.
+ */
+export function memoryVerdict(model: ModelInfo): { ok: boolean; message: string } {
+  const fit = phoneFit(model, profile);
+  if (fit.fit !== "too-large") return { ok: true, message: "" };
+  const needed = Math.round(fit.neededMb);
+  const usable = Math.max(512, profile.memoryGb * 1024 - profile.budget.reserveMb);
+  return {
+    ok: false,
+    message:
+      `${model.name} needs about ${needed} MB and this phone can give a model about ${Math.round(usable)} MB. ` +
+      `It would be killed by Android while loading, so it was not started. ` +
+      `Pick a smaller model, or 4-bit weights, or lower the context window in Settings.`,
+  };
+}
+
+export type LoadOptions = {
+  /** True when the only goal is to fetch the files, not to run the model. */
+  downloadOnly?: boolean;
+};
+
 /** Loads a model. Downloads it the first time, then reads it from the phone. */
-export function load(model: ModelInfo, onProgress?: (p: Progress) => void): Promise<Result> {
+export function load(model: ModelInfo, onProgress?: (p: Progress) => void, options_: LoadOptions = {}): Promise<Result> {
+  // Downloading a model is allowed even when this phone cannot hold it: the
+  // files are worth keeping for later. It is *running* one that must be
+  // refused, because an Android WebView that runs out of memory is killed with
+  // no message at all. So the check only applies when the model is about to be
+  // loaded for use.
+  if (!options_.downloadOnly) {
+    const verdict = memoryVerdict(model);
+    if (!verdict.ok) {
+      publish({ state: "error", error: verdict.message, progress: 0, repo: model.repo });
+      return Promise.reject(new Error(verdict.message));
+    }
+  }
   const options = resolved(model);
   publish({ state: "loading", error: "", progress: 0, repo: model.repo });
   const id = nextId++;
@@ -319,6 +358,7 @@ export function load(model: ModelInfo, onProgress?: (p: Progress) => void): Prom
           threads: options.threads,
           contextTokens: options.contextTokens,
           vision: model.kind === "vision",
+          modelFile: model.modelFile,
         }),
       {
         onProgress,

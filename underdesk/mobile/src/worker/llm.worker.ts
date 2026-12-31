@@ -62,7 +62,17 @@ const stopRequested = new Set<number>();
 
 type In =
   | { type: "configure"; wasmPaths: string; threads: number }
-  | { type: "load"; id: number; repo: string; dtypes: Dtype[]; threads: number; contextTokens: number; vision?: boolean }
+  | {
+      type: "load";
+      id: number;
+      repo: string;
+      dtypes: Dtype[];
+      threads: number;
+      contextTokens: number;
+      vision?: boolean;
+      /** Base name of the graph inside onnx/, when it is not `model`. */
+      modelFile?: string;
+    }
   | {
       type: "generate";
       id: number;
@@ -136,6 +146,7 @@ async function load(
   wantedThreads: number,
   contextTokens: number,
   vision = false,
+  modelFile?: string,
 ) {
   threads = Math.max(1, Math.min(4, wantedThreads || 1));
   env.backends.onnx.wasm!.numThreads = threads;
@@ -147,6 +158,7 @@ async function load(
   current = null;
 
   let lastError = "";
+  let missingFiles: string[] = [];
   // Once a format runs out of memory, nothing larger is worth trying: it would
   // only fail the same way and take longer to find out.
   let failedAtSize = Number.POSITIVE_INFINITY;
@@ -192,6 +204,9 @@ async function load(
         device: "wasm",
         session_options,
         progress_callback,
+        // A repository that names its graph something other than `model`
+        // (Dolphin 3.0) is a 404 unless the name is passed through.
+        ...(modelFile ? { model_file_name: modelFile } : {}),
       });
       current = { repo, dtype, generator, vision: null, isVision: false, contextTokens, loadedAt: started };
       post({
@@ -209,16 +224,32 @@ async function load(
       const text = error instanceof Error ? error.message : String(error);
       lastError = text;
       if (isOutOfMemory(text)) failedAtSize = SIZE_ORDER.indexOf(dtype);
+      if (isMissingFile(text)) missingFiles.push(`${dtype}: ${text}`);
       // A missing weight file just means this repository does not publish that
       // format; try the next one. Anything else is a real failure.
       if (!isMissingFile(text) && !isOutOfMemory(text)) throw new Error(friendly(text));
     }
   }
-  throw new Error(
-    lastError && isOutOfMemory(lastError)
-      ? "This phone doesn't have enough free memory for that model. Pick a smaller one, or 4-bit weights in Settings."
-      : "That model isn't available for a phone processor. Try another one from the list.",
-  );
+  // Nothing loaded. Say which of the two reasons it actually was: the phone is
+  // out of memory, or the files are not there (a download that did not finish,
+  // or a repository that does not publish a format this engine can load).
+  // Before, both ended as "not available for a phone processor", which is what
+  // the uncensored models showed when their download had simply failed.
+  if (lastError && isOutOfMemory(lastError)) {
+    throw new Error(
+      "This phone doesn't have enough free memory for that model. Pick a smaller one, or 4-bit weights in Settings.",
+    );
+  }
+  if (missingFiles.length) {
+    const detail = missingFiles[missingFiles.length - 1].replace(/^q\d+: /, "");
+    const unreachable = /failed to fetch|network|aborted|timeout/i.test(detail);
+    throw new Error(
+      unreachable
+        ? `The download did not finish: the files for this model could not be fetched (${detail}). Check the connection and try the download again.`
+        : `This repository has no weight file this phone's engine can load (${detail}). Try another model from the list.`,
+    );
+  }
+  throw new Error("That model isn't available for a phone processor. Try another one from the list.");
 }
 
 /**
@@ -233,7 +264,27 @@ function renderPrompt(tokenizer: Generator["tokenizer"], messages: Message[], co
   let candidate = [...turns];
   for (;;) {
     const list = [...system, ...candidate];
-    const prompt = tokenizer.apply_chat_template(list, { tokenize: false, add_generation_prompt: true });
+    let prompt: string;
+    let fellBack = false;
+    try {
+      prompt = tokenizer.apply_chat_template(list, { tokenize: false, add_generation_prompt: true });
+    } catch {
+      // No template in tokenizer_config.json (or a template the renderer cannot
+      // run). ChatML is what every Qwen-family model here expects.
+      fellBack = true;
+      prompt = tokenizer.apply_chat_template(list, {
+        tokenize: false,
+        add_generation_prompt: true,
+        chat_template: CHATML,
+      });
+    }
+    // The fallback template may not end the way the tokenizer expects, so finish
+    // the assistant turn by hand in that case only. A real template (Gemma,
+    // Llama …) already ends with its own generation prompt and must not be
+    // touched.
+    if (fellBack && !prompt.endsWith("<|im_start|>assistant\n")) {
+      prompt = prompt.trimEnd() + "\n<|im_start|>assistant\n";
+    }
     const tokens = tokenizer.encode(prompt).length;
     if (tokens + reserve <= contextTokens || candidate.length <= 1) {
       return { prompt, tokens, dropped: turns.length - candidate.length };
@@ -242,6 +293,22 @@ function renderPrompt(tokenizer: Generator["tokenizer"], messages: Message[], co
     candidate = candidate.slice(candidate[0].role === "user" ? 2 : 1);
   }
 }
+
+/**
+ * The ChatML template, used when a repository does not ship one.
+ *
+ * A few repositories (the Heretic uncensored build) keep their template in a
+ * separate `chat_template.jinja` file that the text pipeline never reads, so
+ * `apply_chat_template` throws "tokenizer.chat_template is not set". Every model
+ * in this app is either Qwen or a Qwen derivative, which all use ChatML, so
+ * this is the right fallback rather than a refusal to answer.
+ */
+const CHATML = `{%- for message in messages %}
+{{- '<|im_start|>' + message.role + '\n' + message.content + '<|im_end|>' + '\n' }}
+{%- endfor %}
+{%- if add_generation_prompt %}
+{{- '<|im_start|>assistant\n' }}
+{%- endif %}`;
 
 /** The greedy/sampling options every path shares. */
 function sampling(maxNewTokens: number, temperature: number, topP: number, topK: number, repetitionPenalty: number) {
@@ -465,7 +532,7 @@ self.onmessage = async (event: MessageEvent<In>) => {
   busy = true;
   try {
     if (msg.type === "load") {
-      await load(msg.id, msg.repo, msg.dtypes, msg.threads, msg.contextTokens, msg.vision);
+      await load(msg.id, msg.repo, msg.dtypes, msg.threads, msg.contextTokens, msg.vision, msg.modelFile);
     } else if (msg.type === "unload") {
       current = null;
       post({ type: "unloaded", id: msg.id });

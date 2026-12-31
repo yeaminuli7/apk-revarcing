@@ -292,7 +292,7 @@ export function SettingsScreen({ prefs, onChange }: { prefs: Prefs; onChange(nex
           <p className="flex items-center gap-2">
             <IconSun size={16} className="shrink-0" />
             <IconMoon size={16} className="shrink-0" />
-            <span>Version 1.2 · offline · no account, no tracking</span>
+            <span>Version 1.3 · offline · no account, no tracking</span>
           </p>
         </div>
       </Section>

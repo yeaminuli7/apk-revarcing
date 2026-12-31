@@ -104,7 +104,7 @@ jobs:
           "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt || { echo "ERROR: aapt2 badging failed"; exit 1; }
           head -3 /tmp/badging.txt
           grep -q "package: name='com.underdesk.app'" /tmp/badging.txt || { echo "ERROR: unexpected package name"; exit 1; }
-          grep -q "versionName='1.2'" /tmp/badging.txt || { echo "ERROR: unexpected versionName"; exit 1; }
+          grep -q "versionName='1.3'" /tmp/badging.txt || { echo "ERROR: unexpected versionName"; exit 1; }
 
           # Must NOT be debuggable.
           if grep -q "^application-debuggable" /tmp/badging.txt; then
@@ -115,21 +115,21 @@ jobs:
             echo "ERROR: android:debuggable=true in the manifest"; exit 1
           fi
           grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute — correct for release)"
-          echo "RELEASE APK VERIFIED: com.underdesk.app 1.2, signed (v2/v3), not debuggable"
+          echo "RELEASE APK VERIFIED: com.underdesk.app 1.3, signed (v2/v3), not debuggable"
 
       - name: Collect the APK
         run: |
           set -e
           mkdir -p staging
           rm -f staging/*.apk staging/SHA256SUMS.txt || true
-          cp underdesk/mobile/android/app/build/outputs/apk/release/app-release.apk staging/Underdesk-1.2-release.apk
-          (cd staging && sha256sum Underdesk-1.2-release.apk > SHA256SUMS.txt)
+          cp underdesk/mobile/android/app/build/outputs/apk/release/app-release.apk staging/Underdesk-1.3-release.apk
+          (cd staging && sha256sum Underdesk-1.3-release.apk > SHA256SUMS.txt)
           ls -lh staging; cat staging/SHA256SUMS.txt
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Underdesk-1.2-release-apk
+          name: Underdesk-1.3-release-apk
           path: staging/*.apk
           if-no-files-found: error
           compression-level: 0
@@ -140,27 +140,41 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -o pipefail
-          TAG=v1.2-underdesk
+          TAG=v1.3-underdesk
           NOTES=/tmp/notes.md
           cat > "$NOTES" <<'NOTES_EOF'
-          Underdesk 1.2 — **release** build (not a debug build).
+          Underdesk 1.3 — **release** build (not a debug build).
 
           Built by GitHub Actions with `assembleRelease` only, signed with the
           app upload key, and verified `android:debuggable=false` before publishing.
 
-          - `Underdesk-1.2-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)
+          - `Underdesk-1.3-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)
           - `SHA256SUMS.txt` — checksum of the APK
 
           What is fixed in this version (all found on a real phone):
 
-          - the Assistant chip no longer turns the screen black — the role list
-            read `.id` from an undefined entry, which crashed the whole app;
-            a render error now shows a message instead of a black screen
-          - the chat home screen no longer carries the explanatory paragraphs,
-            the amber agent-mode banner or the weights-fit line
-          - "Use" on the Models screen now says whether the model is on the
-            phone, and downloads it when it is not, with live progress
-          - headers no longer run under the status bar
+          - a model is no longer loaded into a phone that cannot hold it. The
+            memory figure now counts the peak while loading (about twice the
+            weights) and the real download sizes were read from each
+            repository; before, a coding model that "fit" was killed by Android
+            at 0% with no message. It is now refused with an explanation.
+          - uncensored models download and answer:
+            · Dolphin 3.0 ships its graph as `decoder_model_merged_q4.onnx`,
+              which transformers.js never looked for — the file name is now
+              passed through, so the download succeeds
+            · a model the phone cannot run can still be downloaded (the
+              "too large" dialog says so and the button is not blocked)
+            · a repository with no chat template in tokenizer_config.json
+              (the Heretic build keeps it in a separate .jinja file) now falls
+              back to ChatML instead of failing when you send a message
+            · a download that does fail now says whether the files could not
+              be fetched or the repository has no file this engine can load,
+              instead of a vague "not available for a phone processor"
+
+          From 1.2: the Assistant chip no longer turns the screen black (a
+          render error now shows a message), the chat home screen is tidy,
+          "Use" on the Models screen downloads or uses with live progress,
+          headers no longer sit under the status bar.
 
           Still from 1.1: agent mode is on by default, every model can act as
           an agent by job (code, security review, fix, reverse, image, course,
@@ -178,13 +192,13 @@ jobs:
           gh auth status 2>&1 | head -5 || true
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG exists -> uploading"
-            gh release upload "$TAG" staging/Underdesk-1.2-release.apk staging/SHA256SUMS.txt --clobber
-            gh release edit "$TAG" --title "Underdesk v1.2 — release APK" --notes-file "$NOTES"
+            gh release upload "$TAG" staging/Underdesk-1.3-release.apk staging/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "Underdesk v1.3 — release APK" --notes-file "$NOTES"
           else
             echo "creating release $TAG at $GITHUB_SHA"
-            gh release create "$TAG" staging/Underdesk-1.2-release.apk staging/SHA256SUMS.txt \
+            gh release create "$TAG" staging/Underdesk-1.3-release.apk staging/SHA256SUMS.txt \
               --target "$GITHUB_SHA" \
-              --title "Underdesk v1.2 — release APK" --notes-file "$NOTES"
+              --title "Underdesk v1.3 — release APK" --notes-file "$NOTES"
           fi
           echo "--- release published ---"
           gh release view "$TAG" --json tagName,url,assets --jq '.tagName + " " + .url + " " + ([.assets[].name] | join(","))' || true

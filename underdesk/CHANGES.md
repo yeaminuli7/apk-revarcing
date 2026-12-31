@@ -612,3 +612,88 @@ Release: <https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.2-underdes
 same upload key as 1.1. CI green on run `52976429458`; the workflow's own
 checks (`apksigner verify`, `aapt2 dump badging`, no `android:debuggable`)
 passed before it published.
+
+---
+
+# Seventh pass — the second install on the phone
+
+Three more problems came back from the phone, and each one had a concrete cause
+in the code rather than a guess. The version is now **1.3** (versionCode 4).
+
+## 1. A coding model crashed the app while it was loading
+
+The person downloaded a code model, pressed it, and the app closed during
+"Loading the model… 0%".
+
+Two numbers in the catalog were wrong, in opposite directions:
+
+- **The weights were estimated, not measured.** `sizeMb()` computed
+  `params × bytes-per-weight`. For the Qwen2/Qwen3 repositories that is off by
+  a factor of two to three: `onnx-community/Qwen2.5-Coder-3B-Instruct` publishes
+  a 1,098 MB `model_q4.onnx` **plus** a 2,093 MB `model_q4.onnx_data` file, so
+  its 4-bit download is 3.2 GB, not the 1.6 GB the estimate gave. Every qwen2 /
+  qwen3 model with an external-data file was under-counted the same way.
+- **The memory check used the wrong figure.** `neededMb()` was
+  weights + KV cache + 150 MB — that is the model *once loaded*. Loading peaks
+  far higher: the weight bytes are held as a buffer, then the ORT runtime builds
+  its own session from them, and both exist at once. The peak is about twice the
+  weights. A model reported as "fits comfortably" on an 8 GB phone was therefore
+  killed by Android at the start of loading: an out-of-memory kill in a WebView
+  shows nothing, it just closes.
+
+What changed:
+
+- `device.ts` has `peakNeededMb()` (2 × weights + KV + 150 MB) and
+  `catalog.ts`'s `neededMb()` now uses it, so every fit decision — the card, the
+  suggestion, the role bar — is made against the peak.
+- The real sizes were read from each repository's `onnx/` folder and written
+  into `weightsMb` for the models where the estimate is wrong (SmolLM2 135M/360M,
+  Qwen2.5 0.5B/1.5B, the uncensored 0.5B/0.6B/1.5B/4B, Qwen2.5-Coder
+  0.5B/1.5B/3B, Qwen3 0.6B/1.7B, Llama-3.2-1B).
+- `engine.ts` has `memoryVerdict()`, checked before a model is **loaded for
+  use**: if it does not fit, the load is refused with a sentence naming the two
+  numbers, instead of starting and letting the WebView die. Downloading is still
+  allowed (`load(..., { downloadOnly: true })`) because the files are worth
+  keeping; it is only *running* that is refused.
+
+On an 8 GB phone the honest list is now: Qwen2.5-Coder-3B (peak ≈ 7.0 GB) and
+Qwen2.5-VL-3B (≈ 6.8 GB) are too large, Qwen2.5-Coder-1.5B and Qwen3-1.7B are a
+tight fit, and Qwen2.5 1.5B is the suggested assistant.
+
+## 2. The uncensored models would not download
+
+Three separate reasons, all fixed:
+
+- **Dolphin 3.0 names its graph differently.** `d1g1mortal/Dolphin3.0-Qwen2.5-1.5B-ONNX`
+  publishes exactly one file: `onnx/decoder_model_merged_q4.onnx`.
+  transformers.js looks for `onnx/model_q4.onnx` for a decoder-only model, so the
+  request was a 404 every time. `ModelInfo` now has `modelFile` and the worker
+  passes it to transformers.js as `model_file_name`.
+- **A model the phone cannot run could not be downloaded at all.** The "Too
+  large for this phone" confirm was the path for those, and the profile also
+  blocked the download in `engine.ts`. Downloading is now allowed for them, the
+  dialog says plainly that it can be downloaded but will be refused when used,
+  and the card says the same thing.
+- **The Heretic build has no chat template in `tokenizer_config.json`.** Its
+  template lives in a separate `chat_template.jinja` file, which the
+  text-generation pipeline never reads, so `apply_chat_template()` throws
+  *"tokenizer.chat_template is not set"* the first time a message is sent. The
+  worker now falls back to ChatML (which every Qwen-family model here uses) and
+  finishes the assistant turn by hand, and only on that fallback path so a real
+  Gemma/Llama template is never touched.
+
+And the error message was unhelpful: a failed load always ended as *"That model
+isn't available for a phone processor"*, whether the phone was out of memory or
+the file had not downloaded. The worker now keeps both reasons apart and reports
+the actual one — "the download did not finish …" versus "this repository has no
+weight file this engine can load".
+
+## 3. What is verified
+
+- `npx tsc --noEmit` clean, `npm run build` succeeds (46 modules).
+- The fit table was recomputed from the real sizes: on 8 GB, 19 of 20 models are
+  classified, with Qwen2.5-Coder-3B (peak 6,984 MB) and Qwen2.5-VL-3B
+  (6,836 MB) refused and Qwen3-4B refused for the old reason (fp16 only).
+- The repo layouts behind the download fixes were read from the Hugging Face API
+  (`/api/models/<repo>/tree/main/onnx`), not assumed.
+- Not verified here: the APK on a device (no emulator in this sandbox).
