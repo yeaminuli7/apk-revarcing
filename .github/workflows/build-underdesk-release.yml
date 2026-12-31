@@ -151,11 +151,22 @@ jobs:
           - `Underdesk-1.2-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)
           - `SHA256SUMS.txt` — checksum of the APK
 
-          What is in this version: agent mode is on by default, every model can
-          act as an agent by job (code, security review, fix, reverse, image,
-          course, Java), the catalog was rebuilt around real ONNX repositories
-          with per-phone recommendations, and pictures can now be sent to the
-          two vision models.
+          What is fixed in this version (all found on a real phone):
+
+          - the Assistant chip no longer turns the screen black — the role list
+            read `.id` from an undefined entry, which crashed the whole app;
+            a render error now shows a message instead of a black screen
+          - the chat home screen no longer carries the explanatory paragraphs,
+            the amber agent-mode banner or the weights-fit line
+          - "Use" on the Models screen now says whether the model is on the
+            phone, and downloads it when it is not, with live progress
+          - headers no longer run under the status bar
+
+          Still from 1.1: agent mode is on by default, every model can act as
+          an agent by job (code, security review, fix, reverse, image, course,
+          Java), the catalog is built around real ONNX repositories with
+          per-phone recommendations, and pictures can be sent to the two
+          vision models.
 
           If an older Underdesk with a different signature is installed, uninstall
           it first, then install this one.
