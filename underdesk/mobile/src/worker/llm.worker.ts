@@ -273,7 +273,14 @@ async function loadMeta(cache: Cache, url: string): Promise<number> {
   }
 }
 
-/** Retries a slice fetch a few times before giving up: a phone's network blinks. */
+/**
+ * Fetches one slice, retrying a few times: a phone's network blinks.
+ *
+ * A server or proxy that ignores the Range header answers 200 with the whole
+ * file. Only the first slice can use that (nothing is being skipped); for a
+ * later slice it is refused, because restarting the body at byte 0 would mean
+ * downloading everything again — the very thing this file exists to avoid.
+ */
 async function fetchSlice(
   url: string,
   start: number,
@@ -281,18 +288,35 @@ async function fetchSlice(
   signal?: AbortSignal,
 ): Promise<Uint8Array> {
   let last = "";
-  for (let attempt = 1; attempt <= 5; attempt += 1) {
+  const timeoutMs = 90_000;
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
     if (signal?.aborted) throw new Error("stopped");
+    const stop = new AbortController();
+    const onAbort = () => stop.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => stop.abort(), timeoutMs);
     try {
       const response = await fetch(url, {
         headers: { Range: `bytes=${start}-${end}` },
-        signal: signal ? signal : undefined,
+        signal: stop.signal,
       });
       if (response.status === 404) throw new Error(`Could not locate file: "${url}".`);
-      // 206 is the slice; 200 means the server ignored Range and sent the whole
-      // file, which is not what was asked for here.
       if (response.status !== 206) {
-        throw new Error(`Failed to fetch ${url} (status ${response.status}).`);
+        if (response.status === 200 && start === 0) {
+          // The server sent everything and ignored Range. Use the part asked
+          // for; the rest of the body is cancelled.
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          void response.body?.cancel().catch(() => {});
+          if (bytes.byteLength >= end - start + 1) {
+            return bytes.subarray(0, end - start + 1);
+          }
+          throw new Error(`Short read for ${url}: ${bytes.byteLength} bytes.`);
+        }
+        throw new Error(
+          start > 0
+            ? `This connection cannot resume a download (the server answered ${response.status} instead of a byte range). Try a different network or turn the VPN off.`
+            : `Failed to fetch ${url} (status ${response.status}).`,
+        );
       }
       const buffer = new Uint8Array(await response.arrayBuffer());
       const wanted = end - start + 1;
@@ -303,9 +327,13 @@ async function fetchSlice(
     } catch (error) {
       if (signal?.aborted) throw new Error("stopped");
       last = error instanceof Error ? error.message : String(error);
-      if (/could not locate file/i.test(last)) throw error;
-      if (attempt === 5) throw error;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(4000, 500 * attempt)));
+      // No point retrying a refusal that will not change.
+      if (/could not locate file|cannot resume a download/i.test(last)) throw error;
+      if (attempt === 6) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(6000, 600 * attempt)));
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
     }
   }
   throw new Error(`Failed to fetch ${url}: ${last}`);
@@ -313,27 +341,72 @@ async function fetchSlice(
 
 type Remote = { total: number; ranges: boolean };
 
-/** The size of a remote file, and whether it can be fetched in pieces. */
+/**
+ * The size of a remote file, and whether it can be fetched in pieces.
+ *
+ * A VPN, a captive portal and some mobile carriers answer a HEAD request with
+ * a redirect, an error, or no length at all. Rather than fail the download on
+ * a question about the file, every answer is tolerated: a plain GET asking for
+ * one byte is the fallback, and its `Content-Range` ("bytes 0-0/123456") gives
+ * the total. Only a real 404 means the file does not exist.
+ */
 async function inspect(url: string, signal?: AbortSignal): Promise<Remote> {
-  const head = await fetch(url, { method: "HEAD", signal: signal ? signal : undefined });
-  if (head.status === 404) throw new Error(`Could not locate file: "${url}".`);
-  if (!head.ok) throw new Error(`Failed to fetch ${url} (status ${head.status}).`);
-  const length = Number(head.headers.get("content-length") ?? 0);
-  const ranges = (head.headers.get("accept-ranges") ?? "").toLowerCase().includes("bytes");
-  if (length > 0) return { total: length, ranges };
+  const refuse = (status: number) => new Error(`Failed to fetch ${url} (status ${status}).`);
+  // A size question must not hang for minutes on a dying connection: after 30
+  // seconds the answer is treated as a timeout and the one-byte probe is tried.
+  const timed = (ms: number) => {
+    const c = new AbortController();
+    const onAbort = () => c.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => c.abort(), ms);
+    return { signal: c.signal, done: () => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); } };
+  };
+  try {
+    const t = timed(30_000);
+    let head: Response;
+    try {
+      head = await fetch(url, { method: "HEAD", signal: t.signal });
+    } finally {
+      t.done();
+    }
+    if (head.status === 404) throw new Error(`Could not locate file: "${url}".`);
+    if (head.ok) {
+      const length = Number(head.headers.get("content-length") ?? 0);
+      const ranges = (head.headers.get("accept-ranges") ?? "").toLowerCase().includes("bytes");
+      if (length > 0) return { total: length, ranges };
+    }
+    // Any other answer: fall through to the one-byte GET, which is the more
+    // widely supported question anyway.
+  } catch (error) {
+    if (error instanceof Error && /could not locate file/i.test(error.message)) throw error;
+    if (signal?.aborted) throw new Error("stopped");
+    // A HEAD that fails is not a reason to give up: try the GET below.
+  }
 
-  // A HEAD without a length: ask for a single byte and read the total from the
-  // Content-Range header ("bytes 0-0/123456").
-  const probe = await fetch(url, {
-    headers: { Range: "bytes=0-0" },
-    signal: signal ? signal : undefined,
-  });
+  const t2 = timed(30_000);
+  let probe: Response;
+  try {
+    probe = await fetch(url, {
+      headers: { Range: "bytes=0-0" },
+      signal: t2.signal,
+    });
+  } finally {
+    t2.done();
+  }
+  if (probe.status === 404) throw new Error(`Could not locate file: "${url}".`);
   if (probe.status === 206) {
     const span = probe.headers.get("content-range") ?? "";
     const total = Number(span.split("/").pop() ?? 0);
+    // Some servers send `bytes 0-0/*`, which says nothing about the length.
     if (total > 0) return { total, ranges: true };
   }
-  return { total: 0, ranges: false };
+  if (probe.ok) {
+    // The server ignored Range and is sending the whole file (or a page from a
+    // captive portal. The caller streams it once; that path checks the type).
+    const length = Number(probe.headers.get("content-length") ?? 0);
+    return { total: length, ranges: false };
+  }
+  throw refuse(probe.status);
 }
 
 /**
@@ -363,6 +436,16 @@ async function fetchResumable(
     const response = await fetch(url, signal ? { signal } : undefined);
     if (!response.ok || !response.body) {
       throw new Error(`Failed to fetch ${url} (status ${response.status}).`);
+    }
+    // A captive portal or a VPN's error page answers 200 with HTML. Caching
+    // that as if it were the model is how a "downloaded" model turns out to be
+    // a 2 KB web page and cannot load. A model file is binary or JSON.
+    const type = (response.headers.get("content-type") ?? "").toLowerCase();
+    if (/text\/html|text\/plain/.test(type)) {
+      void response.body.cancel().catch(() => {});
+      throw new Error(
+        `Failed to fetch ${url}: the network answered with a web page instead of the file (${type}). A VPN, a captive portal or a proxy is in the way — open the browser and sign in to the network, or turn the VPN off, then download again.`,
+      );
     }
     const reader = response.body.getReader();
     const length = Number(response.headers.get("content-length") ?? 0);
@@ -663,7 +746,10 @@ async function load(
       }
       // A genuinely missing weight file just means this repository does not
       // publish that format; try the next one. Anything else is a real failure.
-      if (!isMissingFile(text) && !isOutOfMemory(text)) throw new Error(friendly(text));
+      // Written for the person already: do not run it through `friendly`,
+      // which would turn "failed to fetch" into "not downloaded yet" while
+      // they are watching this very download.
+      if (!isMissingFile(text) && !isOutOfMemory(text)) throw error;
     }
   }
   // Nothing loaded. Say which of the two reasons it actually was: the phone is
@@ -1114,7 +1200,11 @@ self.onmessage = async (event: MessageEvent<In>) => {
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);
     if (text === "stopped") post({ type: "done", id: msg.id, stopped: true });
-    else post({ type: "error", id: msg.id, error: friendly(text) });
+    // A failed download or load has already said what went wrong, in words
+    // about the download the person tapped. Only generation errors need the
+    // rewriting, because those come out of the runtime raw ("Failed to fetch …
+    // Session run failed" and so on).
+    else post({ type: "error", id: msg.id, error: msg.type === "load" ? text : friendly(text) });
   } finally {
     stopRequested.delete(msg.id);
     aborts.delete(msg.id);
@@ -1122,7 +1212,24 @@ self.onmessage = async (event: MessageEvent<In>) => {
   }
 };
 
+/**
+ * Our own messages, already written for the person reading them.
+ *
+ * `load()` builds these from what actually went wrong (which file, how the
+ * transfer failed). Passing them through the rewriting below is what put
+ * "The model isn't on this phone yet" under a Download button on the Models
+ * screen: the message said "The download did not finish …", it contains the
+ * word "fetch", and the old catch-all replaced it with a sentence that makes
+ * no sense when the person is looking at the download they just tapped.
+ */
+function isOurOwnMessage(text: string): boolean {
+  return /^(The download did not finish|The download failed|This repository has no weight file|This phone doesn't have enough free memory|The model couldn't run|A part of .* is missing|The file .* arrived with|Failed to fetch|Could not locate file|Short read|Failed to store|This connection cannot resume)/i.test(
+    text,
+  );
+}
+
 function friendly(text: string) {
+  if (isOurOwnMessage(text)) return text;
   // A file the repository does not publish at all is a different problem from
   // a model that is simply not downloaded: saying "download it" for a 404 sent
   // people back to the Models screen to download the same missing file again.

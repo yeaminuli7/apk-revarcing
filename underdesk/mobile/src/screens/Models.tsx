@@ -267,6 +267,11 @@ export function Models() {
         ...s,
         [key]: { phase: "error", progress: 0, error: e instanceof Error ? e.message : "The download failed." },
       }));
+      // Whatever arrived before the failure is still on the phone: measure it
+      // so the card can offer to continue instead of looking like nothing
+      // happened.
+      const state = await modelState(model, { offline: true }).catch(() => ({ cached: false, partial: 0 }));
+      if (state.partial > 0) setPartial((p) => ({ ...p, [key]: state.partial }));
     }
   }
 

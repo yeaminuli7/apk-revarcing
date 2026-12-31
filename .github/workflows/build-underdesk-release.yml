@@ -104,7 +104,7 @@ jobs:
           "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt || { echo "ERROR: aapt2 badging failed"; exit 1; }
           head -3 /tmp/badging.txt
           grep -q "package: name='com.underdesk.app'" /tmp/badging.txt || { echo "ERROR: unexpected package name"; exit 1; }
-          grep -q "versionName='1.5'" /tmp/badging.txt || { echo "ERROR: unexpected versionName"; exit 1; }
+          grep -q "versionName='1.6'" /tmp/badging.txt || { echo "ERROR: unexpected versionName"; exit 1; }
 
           # Must NOT be debuggable.
           if grep -q "^application-debuggable" /tmp/badging.txt; then
@@ -115,21 +115,21 @@ jobs:
             echo "ERROR: android:debuggable=true in the manifest"; exit 1
           fi
           grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute — correct for release)"
-          echo "RELEASE APK VERIFIED: com.underdesk.app 1.5, signed (v2/v3), not debuggable"
+          echo "RELEASE APK VERIFIED: com.underdesk.app 1.6, signed (v2/v3), not debuggable"
 
       - name: Collect the APK
         run: |
           set -e
           mkdir -p staging
           rm -f staging/*.apk staging/SHA256SUMS.txt || true
-          cp underdesk/mobile/android/app/build/outputs/apk/release/app-release.apk staging/Underdesk-1.5-release.apk
-          (cd staging && sha256sum Underdesk-1.5-release.apk > SHA256SUMS.txt)
+          cp underdesk/mobile/android/app/build/outputs/apk/release/app-release.apk staging/Underdesk-1.6-release.apk
+          (cd staging && sha256sum Underdesk-1.6-release.apk > SHA256SUMS.txt)
           ls -lh staging; cat staging/SHA256SUMS.txt
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Underdesk-1.5-release-apk
+          name: Underdesk-1.6-release-apk
           path: staging/*.apk
           if-no-files-found: error
           compression-level: 0
@@ -140,43 +140,45 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -o pipefail
-          TAG=v1.5-underdesk
+          TAG=v1.6-underdesk
           NOTES=/tmp/notes.md
           cat > "$NOTES" <<'NOTES_EOF'
-          Underdesk 1.5 — **release** build (not a debug build).
+          Underdesk 1.6 — **release** build (not a debug build).
 
           Built by GitHub Actions with `assembleRelease` only, signed with the
           app upload key, and verified `android:debuggable=false` before publishing.
 
-          - `Underdesk-1.5-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)
+          - `Underdesk-1.6-release.apk` — the app (Capacitor 9, WebAssembly ONNX runtime inside)
           - `SHA256SUMS.txt` — checksum of the APK
 
           What is fixed in this version:
 
-          - a download now survives being interrupted. Every 16 MB piece of a
-            model is stored on the phone as soon as it arrives, so a connection
-            that drops at 60% — or a phone that is switched off and left for
-            days — no longer means starting again from zero. Tapping
-            "Continue (62% done)" fetches only the pieces that are missing.
-          - the Models screen says how much of a paused download is already on
-            the phone, and every model card shows that line before you tap.
-          - the Models screen no longer makes a network request for every model
-            it lists, and an offline phone now recognises the models it holds.
-          - three more uncensored models: Qwen2.5 1.5B (abliterated), Gemma 3
-            270M uncensored coder, and Qwen3 1.7B CyberAgent (uncensored).
-          - the memory maths is consistent: the context window is now chosen
-            against the loading peak (about twice the weights), not the
-            steady-state size, so a context can no longer push the load over
-            the line and get the app killed.
-          - on a WebView without SIMD the default weight format is now 4-bit
-            (the smallest), not 8-bit — the old line picked the larger file on
-            the slowest phones.
-          - the fp16-only Qwen3 4B entry is gone: no phone can run fp16 here, so
-            offering it only led to a 3 GB download that could not load.
-          - the "better pick for this job" button in Chat now checks the cache,
-            not just the remembered list, before saying a model is not here.
+          - a failed download no longer claims "the model isn't on this phone
+            yet". Every error from the worker was passed through one rewriter
+            that turned anything containing the word "fetch" into that
+            sentence — so a Download tap that failed printed, right under the
+            Download button, a message telling you to go to the Models screen
+            and download it. The worker's own messages (which name the file and
+            say whether it was the network, the server or the phone) are now
+            shown as written.
+          - downloading through a VPN, a proxy or a captive portal works. A
+            HEAD request that fails, or a server that answers 200 instead of a
+            byte range, used to be able to stop the download before it started.
+            The size probe now falls back to a one-byte GET and carries a
+            timeout; a server that ignores Range on a middle slice says so in
+            plain words ("This connection cannot resume a download … turn the
+            VPN off") instead of a type error.
+          - a captive portal's web page can no longer be saved as if it were a
+            model file: an HTML or plain-text answer is refused with what to do
+            about it.
+          - each slice fetch now has a 90-second timeout and retries six times
+            with back-off, so a 0.4 KB/s connection gives up on a dead request
+            instead of hanging on it forever.
+          - after a failed download the card measures whatever did arrive, so it
+            offers "Continue (12% done)" instead of looking like nothing
+            happened.
 
-          From 1.4 (still true): the memory check counts the peak while loading and
+          From 1.5 (still true): the memory check counts the peak while loading and
           the real sizes from each repository, so an oversized model is refused with an
           explanation instead of being killed by Android at 0%; the uncensored models
           download and answer (Dolphin's `decoder_model_merged_q4.onnx` is found, a
@@ -206,13 +208,13 @@ jobs:
           gh auth status 2>&1 | head -5 || true
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG exists -> uploading"
-            gh release upload "$TAG" staging/Underdesk-1.5-release.apk staging/SHA256SUMS.txt --clobber
-            gh release edit "$TAG" --title "Underdesk v1.5 — release APK" --notes-file "$NOTES"
+            gh release upload "$TAG" staging/Underdesk-1.6-release.apk staging/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "Underdesk v1.6 — release APK" --notes-file "$NOTES"
           else
             echo "creating release $TAG at $GITHUB_SHA"
-            gh release create "$TAG" staging/Underdesk-1.5-release.apk staging/SHA256SUMS.txt \
+            gh release create "$TAG" staging/Underdesk-1.6-release.apk staging/SHA256SUMS.txt \
               --target "$GITHUB_SHA" \
-              --title "Underdesk v1.5 — release APK" --notes-file "$NOTES"
+              --title "Underdesk v1.6 — release APK" --notes-file "$NOTES"
           fi
           echo "--- release published ---"
           gh release view "$TAG" --json tagName,url,assets --jq '.tagName + " " + .url + " " + ([.assets[].name] | join(","))' || true

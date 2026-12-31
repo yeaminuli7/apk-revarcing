@@ -884,3 +884,80 @@ against the installed runtime: `qwen3`, `qwen2`, `gemma3_text` are all in
   sandbox has neither. The Android `Cache` API is a WebView implementation
   detail; if the phone's cache refuses the pieces, the download falls back to a
   plain streamed transfer with an error rather than a silent loop.
+
+---
+
+# Tenth pass — the error message that lied (1.6)
+
+The screenshot from the phone showed the Models screen itself with a red alert
+under the Download button:
+
+> The model isn't on this phone yet. Download it from the Models screen while
+> you have a connection.
+
+On the Models screen. With the Download button right below it. That message is
+the one from `friendly()`, and it means the app has *no idea* what went wrong.
+
+## 1. Why it said the wrong thing
+
+`friendly()` is the rewriter that turns raw runtime errors into sentences for
+the person. Its catch-all is:
+
+```ts
+if (/fetch|network|Failed to load/i.test(text)) return "The model isn't on this phone yet. …";
+```
+
+Everything the worker throws passes through it — **including errors that had
+already been written in plain words**. A failed download says *"The download
+did not finish (Failed to fetch https://huggingface.co/… status 502)…"*. It
+contains the word `fetch`, so the rewriter replaced it with the sentence about
+downloading the model from the Models screen — advice that is absurd when the
+person is looking at the download they just tapped, and that hides the real
+cause (a 502 from the server, a VPN in the way, no route at all).
+
+What changed:
+
+- `load()` no longer passes its own errors through `friendly()`; they are
+  already written for the person, so they are forwarded as they are.
+- `friendly()` keeps a list of its own messages (`isOurOwnMessage`) and leaves
+  them alone, so a double pass can never rewrite them again.
+- The top-level handler only rewrites errors from `generate`/`generateVision`
+  (those really do come out of the runtime raw: *"Failed to fetch … Session run
+  failed"*). A `load` error is posted as written.
+
+## 2. The connection the screenshot came from
+
+The status bar showed a VPN and 0.43 KB/s. A slow link through a VPN is exactly
+where the probe that ran before the download could fail:
+
+- **`inspect()` used HEAD alone.** Many VPNs, proxies and captive portals answer
+  HEAD with a redirect, an error, or no length at all — and the old code threw
+  "Failed to fetch (status …)" before a single byte was fetched, which
+  `friendly()` then turned into "not on this phone yet". It now falls back to a
+  one-byte GET and reads the total from `Content-Range: bytes 0-0/123456`, and
+  both probes carry a 30-second timeout so a dying connection cannot hang the
+  screen.
+- **A server that ignores `Range`** (answering 200 with the whole file) used to
+  produce a type error on a middle slice. It is now accepted on the first slice
+  and, on any later slice, reported as: *"This connection cannot resume a
+  download (the server answered 200 instead of a byte range). Try a different
+  network or turn the VPN off."*
+- **A captive portal's page is no longer saved as a model.** An answer of
+  `text/html` or `text/plain` on the streaming path is refused, with what to do
+  about it (open the browser, sign in to the network, turn the VPN off). Before,
+  the page would be cached as `model_q4.onnx`.
+- **Each slice fetch now has a 90-second timeout** and six attempts with
+  back-off (600 ms, 1.2 s, 1.8 s … capped at 6 s), so a 0.4 KB/s link gives up
+  on one dead request instead of hanging on it forever.
+- **After a failed download the card re-measures what did arrive**, so it can
+  offer "Continue (12% done)" rather than looking like nothing happened.
+
+## 3. What is verified
+
+- `npx tsc --noEmit` clean, `npm run build` succeeds.
+- The error path was simulated with the four real messages: before, three of
+  them came out as "The model isn't on this phone yet"; after, all four are
+  shown as written.
+- Not verified here: the APK on a device (no emulator in this sandbox), and a
+  real VPN. The three network cases are reasoned from the code and from what the
+  screenshot shows (VPN on, 0.43 KB/s, the "not on this phone yet" alert).
