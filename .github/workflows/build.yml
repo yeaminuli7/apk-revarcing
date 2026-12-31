@@ -112,10 +112,53 @@ jobs:
           head -1 /tmp/badging.txt
           grep -q "versionName='1.0.1'" /tmp/badging.txt
 
-          # Must NOT be debuggable — this is what separates release from debug
-          "$BUILD_TOOLS/aapt2" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.txt
-          grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute in manifest)"
-          python3 - <<'PY'
+          # Must NOT be debuggable — this is what separates release from debug.
+          # Decode the manifest with whichever tool/form works on this
+          # runner (aapt2's xmltree argument form differs between
+          # build-tools versions; apkanalyzer prints plain XML), then
+          # require: decoded OK AND no debuggable=true anywhere.
+          MANIFEST_OK=0
+          MANIFEST_SRC=""
+          DEB_TRUE=0
+          # aapt badging prints an "application-debuggable" line only for debuggable apps
+          if grep -q "^application-debuggable" /tmp/badging.txt; then
+            echo "badging reports application-debuggable"; DEB_TRUE=1
+          fi
+          # Method 1: apkanalyzer (plain XML manifest)
+          for CAND in "$SDK/cmdline-tools/latest/bin/apkanalyzer" "$(command -v apkanalyzer || true)"; do
+            if [ -n "$CAND" ] && [ -x "$CAND" ]; then
+              echo "trying apkanalyzer: $CAND"
+              if "$CAND" manifest print "$APK" > /tmp/manifest.xml 2> /tmp/apkanalyzer.err; then
+                if grep -q "<manifest" /tmp/manifest.xml; then
+                  MANIFEST_OK=1; MANIFEST_SRC=apkanalyzer
+                  grep -i debuggable /tmp/manifest.xml || echo "(apkanalyzer: no android:debuggable attribute)"
+                  if grep -qiE 'debuggable="(true|1)"' /tmp/manifest.xml; then DEB_TRUE=1; fi
+                fi
+              else
+                echo "apkanalyzer failed:"; cat /tmp/apkanalyzer.err || true
+              fi
+              break
+            fi
+          done
+          # Method 2: aapt2/aapt xmltree (try both known argument forms)
+          if [ "$MANIFEST_OK" = 0 ]; then
+            for attempt in 1 2 3; do
+              case $attempt in
+                1) "$BUILD_TOOLS/aapt2" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.txt 2> /tmp/xmltree.err ;;
+                2) "$BUILD_TOOLS/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt 2> /tmp/xmltree.err ;;
+                3) if [ -x "$BUILD_TOOLS/aapt" ]; then "$BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml > /tmp/manifest.txt 2> /tmp/xmltree.err; else false; fi ;;
+              esac
+              rc=$?
+              echo "xmltree attempt $attempt exit=$rc"; cat /tmp/xmltree.err || true
+              if [ "$rc" = 0 ] && grep -qi "manifest" /tmp/manifest.txt; then
+                MANIFEST_OK=1; MANIFEST_SRC="xmltree-$attempt"; break
+              fi
+            done
+          fi
+          echo "manifest decoded via: ${MANIFEST_SRC:-none} OK=$MANIFEST_OK"
+          if [ "$MANIFEST_SRC" != "apkanalyzer" ] && [ "$MANIFEST_OK" = 1 ]; then
+            grep -i debuggable /tmp/manifest.txt || echo "(no android:debuggable attribute in manifest)"
+            python3 - <<'PY' || DEB_TRUE=1
           import re, sys
           text = open("/tmp/manifest.txt").read()
           if re.search(r"android:debuggable[^=\n]*=\s*true", text):
@@ -125,8 +168,16 @@ jobs:
           if m and int(m.group(1), 16) != 0:
               print(f"ERROR: android:debuggable=true (0x{m.group(1)}) — debug APK!")
               sys.exit(1)
-          print("android:debuggable is false/absent — release APK OK")
+          print("xmltree: android:debuggable is false/absent — OK")
           PY
+          fi
+          if [ "$DEB_TRUE" = 1 ]; then
+            echo "ERROR: APK is debuggable — refusing to publish a debug build as release"; exit 1
+          fi
+          if [ "$MANIFEST_OK" = 0 ]; then
+            echo "ERROR: could not decode AndroidManifest.xml with any tool — cannot verify debuggable"; exit 1
+          fi
+          echo "android:debuggable is false/absent — release APK OK"
 
       - name: Collect release APK
         run: |
@@ -211,7 +262,11 @@ jobs:
             "$BUILD_TOOLS/aapt2" dump badging "$APK" > /tmp/diag-badging.txt 2>&1; echo "aapt2 badging exit=$?"
             head -3 /tmp/diag-badging.txt || true
             "$BUILD_TOOLS/aapt2" dump xmltree "$APK" AndroidManifest.xml > /tmp/diag-manifest.txt 2>&1; echo "aapt2 xmltree exit=$?"
+            head -20 /tmp/diag-manifest.txt || true
             grep -i -A2 -B2 debuggable /tmp/diag-manifest.txt || echo "(no debuggable attribute)"
+            "$SDK/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" > /tmp/diag-apk.xml 2>&1; echo "apkanalyzer exit=$?"
+            head -30 /tmp/diag-apk.xml || true
+            grep -i debuggable /tmp/diag-apk.xml || echo "(apkanalyzer: no debuggable attribute)"
             echo "--- assembleRelease log (tail -n 600) ---"
             tail -n 600 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log captured)"
           } > ci-logs/last-failure.txt 2>&1
