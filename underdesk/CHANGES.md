@@ -440,3 +440,64 @@ is no flash of the plain-chat header before the saved value is read.
 - The role name shown in the composer while a picture is attached is forced to
   `vision`, but the rest of the agent/chat switch is unchanged: a picture is
   answered by `generateVision` directly, not through the agent loop.
+
+# Fifth pass — the release APK
+
+## 1. Release, not debug
+
+The app now builds as a **release** APK: signed, `android:debuggable=false`,
+`versionName 1.1` (`versionCode 2`).
+
+- `mobile/keystore/underdesk-release.jks` — the app's own upload key (alias
+  `underdesk`, password in `keystore/password.txt`). It is dedicated to this app,
+  so every build signs with the same certificate and installs over the previous
+  version. The release build reads it from `signingConfigs.release` in
+  `android/app/build.gradle`; the password can be overridden with the
+  `UNDERDESK_STORE_PASSWORD` / `UNDERDESK_KEY_PASSWORD` /
+  `UNDERDESK_KEY_ALIAS` environment variables.
+- `minifyEnabled false` on purpose. R8 breaks Capacitor's reflection-based
+  bridge and plugin loader, and that kind of breakage only shows up on a
+  device. The web bundle is already minified by Vite, which is where the size
+  is (the 13.6 MB wasm is the bulk of the 7.6 MB APK's compressed size).
+- `minSdk 26` is what Capacitor 9 declares, so AGP signs with **v2/v3** and
+  omits the v1 JAR signature. That is correct for Android 8+; the old "must have
+  v1" rule only applies to minSdk < 24.
+
+## 2. The APK is built on GitHub Actions
+
+This sandbox has no Java, no Android SDK, and `dl.google.com` / Maven Central
+are not reachable — so the APK cannot be compiled here. GitHub's runners have
+the SDK, so `.github/workflows/build-underdesk-release.yml` does it:
+
+1. Node 24 (Capacitor CLI 9 declares `engines.node >= 24`; on Node 22 `cap sync`
+   refuses to run), JDK 21, Android SDK platform 37 + build-tools.
+2. `npm ci --ignore-scripts`, `npm run build` (tsc + vite, ONNX runtime copied
+   into `public/ort`), `npx cap sync android`.
+3. `./gradlew assembleRelease` — **release only**. The workflow never calls
+   `assembleDebug`, `installDebug` or `build`.
+4. Verification before publishing: `apksigner verify` (v2 scheme, signer DN
+   `CN=Underdesk`), `aapt2 dump badging` (package `com.underdesk.app`,
+   `versionName 1.1`), and a check that `android:debuggable` is absent/false.
+5. Uploads `Underdesk-1.1-release.apk` + `SHA256SUMS.txt` to the release tag
+   **`v1.1-underdesk`** and as a workflow artifact.
+
+The release: <https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.1-underdesk>
+(7.3 MB APK).
+
+## 3. What is in the APK
+
+Everything from the previous four passes: agent mode on by default, the
+per-job agent roles (`code`, `review`, `fix`, `reverse`, `vision`, `course`,
+`java`), the 20-model ONNX catalog with per-phone recommendations, and the
+picture path for SmolVLM 500M / Qwen2.5-VL 3B. The web assets are inside the
+APK (`assets/public/`), and the WebAssembly ONNX runtime is bundled, so after
+the first model download the app runs offline.
+
+## 4. What is still not verified
+
+- The APK has not been installed on a phone here: this sandbox has no emulator
+  and no device. What *was* checked is what CI can check — signature, package,
+  version, not-debuggable, and that the release build completes.
+- Vision still has not seen a real picture (see the fourth pass).
+- If an older Underdesk signed with a different key is installed, it has to be
+  uninstalled first; Android refuses to update across signing keys.

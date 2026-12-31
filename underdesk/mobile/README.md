@@ -57,9 +57,33 @@ You need Node.js 24 (for the Capacitor CLI), JDK 21, and the Android SDK
     npx cap sync android           # copy the bundle into the Android project
     cd android && ./gradlew assembleDebug
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
-It is debug-signed, so it installs directly but isn't meant for the Play Store.
-For a release build, create a signing key and run `./gradlew assembleRelease`.
+## Release build
+
+The app is released, not debugged: `assembleRelease`, signed with the app's own
+key (`keystore/underdesk-release.jks`), `android:debuggable=false`,
+`versionName 1.1`.
+
+The build runs on GitHub Actions — `.github/workflows/build-underdesk-release.yml`
+— because that is where the Android SDK is. It never runs `assembleDebug`,
+verifies the result before publishing (`apksigner verify`, `aapt2 dump badging`,
+"no `android:debuggable`"), and publishes the APK to the release tag
+`v1.1-underdesk`:
+
+<https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.1-underdesk>
+
+To build it yourself:
+
+```bash
+cd mobile
+npm ci --ignore-scripts
+npm run build            # tsc + vite + ONNX runtime into public/ort
+npx cap sync android     # copies the web bundle and plugin list
+cd android && ./gradlew assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
+```
+
+`npm run apk` still runs `assembleDebug` for local testing; that build is never
+published.
 
 `npm run build` copies only the runtime files the app actually uses. The
 WebAssembly builds for the graphics card are 27 MB each and are skipped, which
