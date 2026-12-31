@@ -227,6 +227,7 @@ jobs:
             gh release edit "$TAG" --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
           else
             gh release create "$TAG" staging/BalaSpeak-1.0.1-release-universal.apk staging/SHA256SUMS.txt \
+              --target "$GITHUB_SHA" \
               --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
           fi
           {
