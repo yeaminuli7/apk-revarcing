@@ -190,30 +190,76 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
+      # Manual emulator (same proven pattern as this repo's earlier smoke
+      # workflow): sdkmanager + avdmanager, emulator started directly, and
+      # the whole step output tee'd to ci-logs/emulator-smoke.log so a
+      # failure can be diagnosed from the branch even without log access.
       - name: Launch smoke test on emulator (must open without crashing)
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          script: |
-            set -x
-            adb install -r app/build/outputs/apk/release/app-release.apk
-            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity || true
-            sleep 15
-            adb shell pidof com.aistudio.balaspeak.ytwqzn > /tmp/pid.txt || true
-            cat /tmp/pid.txt || true
-            adb logcat -d AndroidRuntime:E *:S > /tmp/logcat.txt || true
-            cat /tmp/logcat.txt || true
-            adb shell dumpsys activity activities > /tmp/activities.txt 2>&1 || true
-            grep -i -m 5 -A2 -B2 balaspeak /tmp/activities.txt || true
-            if [ ! -s /tmp/pid.txt ]; then
-              echo "ERROR: app process not alive after launch — crash on open reproduced"
-              adb logcat -d > /tmp/logcat-full.txt || true
-              exit 1
+        run: |
+          set -u
+          mkdir -p ci-logs
+          exec > >(tee ci-logs/emulator-smoke.log) 2>&1
+          set -x
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export PATH="$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          export ANDROID_SDK_HOME="${ANDROID_SDK_HOME:-$HOME/.android}"
+          mkdir -p "$ANDROID_AVD_HOME"
+          AVD_NAME="balaspeak-smoke"
+          IMAGE="system-images;android-36;google_apis;x86_64"
+          RESULT=0
+          EMULATOR_PID=""
+          cleanup() {
+            if [ -n "$EMULATOR_PID" ]; then
+              kill "$EMULATOR_PID" 2>/dev/null || true
             fi
-            echo "Launch smoke test PASSED (app process alive after launch)"
+          }
+          trap cleanup EXIT
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "emulator" "platform-tools" "platforms;android-36" "$IMAGE" || RESULT=1
+          if [ "$RESULT" -eq 0 ]; then
+            echo "no" | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n "$AVD_NAME" --package "$IMAGE" --device "pixel_6" || RESULT=1
+            "$SDK/cmdline-tools/latest/bin/avdmanager" list avd || true
+          fi
+          if [ "$RESULT" -eq 0 ]; then
+            "$SDK/emulator/emulator" -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-snapshot -wipe-data > ci-logs/emulator.log 2>&1 &
+            EMULATOR_PID=$!
+          fi
+          if [ "$RESULT" -eq 0 ]; then
+            BOOTED=0
+            for i in $(seq 1 90); do
+              if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
+                BOOTED=1
+                break
+              fi
+              sleep 2
+            done
+            adb devices
+            echo "BOOTED=$BOOTED"
+            if [ "$BOOTED" -ne 1 ]; then RESULT=1; fi
+          fi
+          if [ "$RESULT" -eq 0 ]; then
+            adb logcat -c || true
+            adb install -r app/build/outputs/apk/release/app-release.apk || RESULT=1
+          fi
+          if [ "$RESULT" -eq 0 ]; then
+            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity || RESULT=1
+            sleep 15
+            PID=$(adb shell pidof com.aistudio.balaspeak.ytwqzn 2>/dev/null | tr -d '\r')
+            echo "BalaSpeak PID=$PID"
+            if [ -z "$PID" ]; then RESULT=1; fi
+          fi
+          adb logcat -d -t 500 || true
+          if [ -f ci-logs/emulator.log ]; then
+            echo "=== emulator output (tail) ==="
+            tail -n 100 ci-logs/emulator.log || true
+          fi
+          set +x
+          if grep -q 'FATAL EXCEPTION' ci-logs/emulator-smoke.log; then echo "FATAL EXCEPTION found in logcat"; RESULT=1; fi
+          if ! grep -q 'Status: ok' ci-logs/emulator-smoke.log; then echo "am start did not report Status: ok"; RESULT=1; fi
+          if [ "$RESULT" -eq 0 ]; then echo "Launch smoke test PASSED"; fi
+          exit "$RESULT"
 
       - name: Collect release APK
         run: |
@@ -305,18 +351,20 @@ jobs:
             "$SDK/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" > /tmp/diag-apk.xml 2>&1; echo "apkanalyzer exit=$?"
             head -30 /tmp/diag-apk.xml || true
             grep -i debuggable /tmp/diag-apk.xml || echo "(apkanalyzer: no debuggable attribute)"
-            echo "--- emulator launch logcat (AndroidRuntime) ---"
-            cat /tmp/logcat.txt 2>/dev/null || echo "(no /tmp/logcat.txt)"
-            echo "--- emulator launch logcat full (tail -n 400) ---"
-            tail -n 400 /tmp/logcat-full.txt 2>/dev/null || echo "(no /tmp/logcat-full.txt)"
+            echo "--- emulator smoke log (tail -n 400) ---"
+            tail -n 400 ci-logs/emulator-smoke.log 2>/dev/null || echo "(no ci-logs/emulator-smoke.log)"
+            echo "--- emulator binary log (tail -n 200) ---"
+            tail -n 200 ci-logs/emulator.log 2>/dev/null || echo "(no ci-logs/emulator.log)"
             echo "--- assembleRelease log (tail -n 600) ---"
             tail -n 600 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log captured)"
           } > ci-logs/last-failure.txt 2>&1
           set -e
           cat ci-logs/last-failure.txt
+          tail -n 300 ci-logs/emulator.log > ci-logs/emulator-tail.log 2>/dev/null || true
+          rm -f ci-logs/emulator.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f ci-logs/last-failure.txt
+          git add -f ci-logs
           if git diff --cached --quiet; then echo "no log changes"; exit 0; fi
           git commit -m "ci: last failure build log [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"
