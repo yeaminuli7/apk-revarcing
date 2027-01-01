@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-text="m">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+    <meta name="theme-color" content="#f6f8f8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Underdesk — a chat assistant, files and a terminal that run entirely on your phone, with no connection and no account." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Underdesk — offline assistant</title>
+    <!-- The first paint should already be the right colour, before React starts. -->
+    <style>
+      html {
+        background: #f6f8f8;
+        color: #14212a;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]) {
+          background: #0c161c;
+          color: #e8eef1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

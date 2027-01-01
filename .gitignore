@@ -1,0 +1,7 @@
+
+# Underdesk signing key and its password: never commit
+underdesk/mobile/keystore/
+underdesk/mobile/node_modules/
+underdesk/mobile/dist/
+underdesk/mobile/android/app/build/
+underdesk/mobile/android/.gradle/

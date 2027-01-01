@@ -1,0 +1,83 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+android {
+    namespace = "com.underdesk.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.underdesk.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode 9
+        versionName "1.8"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // Release signing. The key lives in `mobile/keystore/` so every release
+    // build has the same signature and installs over the previous one. It is a
+    // dedicated upload key for this app, not a personal key.
+    signingConfigs {
+        release {
+            storeFile file("../../keystore/underdesk-release.jks")
+            // Passwords come from the environment only. They are never written
+            // into the repository; a release build without them fails below.
+            storePassword System.getenv("UNDERDESK_STORE_PASSWORD") ?: ""
+            keyAlias System.getenv("UNDERDESK_KEY_ALIAS") ?: "underdesk"
+            keyPassword System.getenv("UNDERDESK_KEY_PASSWORD") ?: ""
+        }
+    }
+    gradle.taskGraph.whenReady { graph ->
+        def wantsRelease = graph.allTasks.any { it.name.contains("Release") }
+        if (wantsRelease && (!System.getenv("UNDERDESK_STORE_PASSWORD") || !System.getenv("UNDERDESK_KEY_PASSWORD"))) {
+            throw new GradleException("Release build needs UNDERDESK_STORE_PASSWORD and UNDERDESK_KEY_PASSWORD set in the environment.")
+        }
+    }
+    buildTypes {
+        release {
+            // R8 minification is off on purpose: Capacitor finds plugins and the
+            // WebView bridge by reflection, and shrinking the bridge classes
+            // breaks the app in ways that only show up on a device. The web
+            // bundle is already minified by Vite, which is where the size is.
+            minifyEnabled false
+            shrinkResources false
+            debuggable false
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            // A debug build is for local testing only; it is never published.
+            debuggable true
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
