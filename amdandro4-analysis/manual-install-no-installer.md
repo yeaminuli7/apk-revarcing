@@ -3,7 +3,7 @@
 **প্রশ্ন:** Install সেকশনে গিয়ে install না করে, শুধু কিছু ফাইল pendrive/disk-এ রেখে boot করলেই কি হয়ে যাবে?
 **উত্তর: হ্যাঁ, হয়।** Android-x86 জাতীয় সিস্টেমে installer আসলে শুধু তিনটা কাজ করে — (১) ফাইলগুলো একটা folder/partition-এ কপি করে, (২) `/data` রাখার জায়গা বানায়, (৩) একটা GRUB entry লেখে। এই তিনটা কাজ হাতে করলেই installer লাগে না, আর installer-এর *"This is not an EFI System Partition"* চেকটাও bypass হয় (কারণ ESP select করতেই হচ্ছে না)।
 
-> ⚠️ **একটা জরুরি সতর্কতা:** নিচের ফাইলের নাম (`kernel`, `initrd.img`, `system.sfs`/`system.efs`/`system.img`) আর kernel parameter (`androidboot.hardware=...`, `SRC=...`) AmdAndro4 ISO-র নিজের layout অনুযায়ী হতে হবে। ISO হাতে না পাওয়া পর্যন্ত এগুলো **template** — ISO পেলেই `extract-and-analyze.py` দিয়ে আসল নাম আর আসল `linux` লাইনের parameter বের করে এই গাইড চূড়ান্ত করা হবে। **ISO-র নিজের `grub.cfg`-এর `linux` লাইনের parameter কখনো অনুমান করে বদলাবে না** — শুধু পাথ আর `SRC=` নিজের folder অনুযায়ী সাজাবে।
+> ⚠️ **একটা জরুরি সতর্কতা:** নিচের ফাইলের নাম (`kernel`, `initrd.img`, `system.sfs`/`system.efs`/`system.img`) আর kernel parameter AmdAndro4 ISO-র নিজের layout অনুযায়ী হতে হবে। তুমি পাঠানো আসল `android.cfg` (BlissOS-14.10.3, `provided/android.cfg`) থেকে জানা গেছে এই বিল্ডের `linux` লাইনে `androidboot.hardware=` **নেই** — আছে `root=/dev/ram0 BOOT_IMAGE=<dir>/kernel $src <param>` (`$src` main `grub.cfg` থেকে আসে)। বিস্তারিত ও সঠিক entry-র জন্য দেখো `android-cfg-analysis.md`। **ISO-র নিজের `linux` লাইনের parameter কখনো অনুমান করে বদলাবে না** — শুধু পাথ আর `SRC=` নিজের folder অনুযায়ী সাজাবে।
 
 তিনটা ভ্যারিয়েন্ট আছে — উদ্দেশ্য অনুযায়ী বেছে নাও:
 
@@ -65,7 +65,7 @@ ramdisk.img  ← আলাদা থাকলে (Android 10+ এ system-এর 
 ```
 menuentry "AmdAndro4" {
   search --no-floppy --file --set=root /amdandro/kernel
-  linux /amdandro/kernel quiet root=/dev/ram0 androidboot.hardware=android_x86_64 SRC=/amdandro
+  linux /amdandro/kernel root=/dev/ram0 BOOT_IMAGE=/amdandro/kernel SRC=/amdandro quiet
   initrd /amdandro/initrd.img
 }
 ```
@@ -121,7 +121,7 @@ ISO-টা যেখানেই থাকুক (Windows partition-এ, অন�
 sudo mkdir -p /mnt/iso
 sudo mount -o loop /path/to/AmdAndro4.iso /mnt/iso
 ls /mnt/iso                               # kernel, initrd.img, system.* নামগুলো নোট করো
-cat /mnt/iso/boot/grub/grub.cfg           # linux লাইনের androidboot.hardware=... হুবহু নোট করো
+cat /mnt/iso/boot/grub/grub.cfg           # kdir/src/live variable আর linux লাইন হুবহু নোট করো
 ```
 
 কপি (নামগুলো `ls` দেখে মিলিয়ে নাও — `system.sfs`/`system.efs`/`system.img` যেটা আছে):
@@ -149,13 +149,13 @@ sudo mkdir -p /mnt/esp/EFI/amdandro
 sudo cp -av /mnt/iso/efi/boot/* /mnt/esp/EFI/amdandro/   # পাথটা find-এর আউটপুট অনুযায়ী
 ```
 
-ESP-তে নিজের `grub.cfg` বানাও (`/mnt/esp/EFI/amdandro/grub.cfg`) — ISO-র linux লাইন থেকে নেওয়া `androidboot.hardware=` মান বসিয়ে:
+ESP-তে নিজের `grub.cfg` বানাও (`/mnt/esp/EFI/amdandro/grub.cfg`) — তুমি পাঠানো আসল `android.cfg`-এর লাইন ১৩ অনুযায়ী (`androidboot.hardware=` এই বিল্ডে নেই, `BOOT_IMAGE=` আছে; বিস্তারিত `android-cfg-analysis.md`):
 
 ```
 set timeout=5
 menuentry "AmdAndro4" {
   search --no-floppy --file --set=root /amdandro/kernel
-  linux /amdandro/kernel quiet root=/dev/ram0 androidboot.hardware=<ISO-র grub.cfg থেকে> SRC=/amdandro
+  linux /amdandro/kernel root=/dev/ram0 BOOT_IMAGE=/amdandro/kernel SRC=/amdandro quiet
   initrd /amdandro/initrd.img
 }
 ```

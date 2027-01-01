@@ -114,6 +114,7 @@ Android-x86 জাতীয় ISO-র installer (UEFI মোডে) নিজ�
 | `partition-checklist.md` | টার্গেট PC-তে BIOS→USB→পার্টিশন→ইনস্টল ধাপে ধাপে + ডিবাগ কমান্ড (lsblk/blkid/fdisk/efibootmgr) + Windows PowerShell থেকে GPT/MBR ও ESP type যাচাই |
 | `installer-esp-check-reference.sh` | Bliss/Android-x86 installer-এর `make_esp()` চেকের excerpt (commit bec189c) — "This is not an EFI System Partition" এররটা ঠিক কোন শর্তে আসে তার প্রমাণ |
 | `manual-install-no-installer.md` | Installer ছাড়া সরাসরি install: pendrive-এই persistent system / hard disk-এ folder+data.img manual install (ESP check bypass) / whole-disk manual — template GRUB entry-সহ (আসল parameter ISO পেলে চূড়ান্ত হবে) |
+| `provided/android.cfg` + `android-cfg-analysis.md` | তুমি পাঠানো আসল GRUB script (BlissOS-14.10.3 2024-10-12 ভিত্তিক) বিশ্লেষণ: `$kdir/$src/$live` চলক, সঠিক manual GRUB entry (`BOOT_IMAGE=`-সহ, `androidboot.hardware=` নেই), Installation entry-র শর্ত (`install.img`), Windows chainload |
 | `iso/` | ISO-টা এখানে রাখার জায়গা (`.gitkeep` সহ; `.iso` ফাইল git-এ যাবে না — সাইজ >100 MB বলে GitHub নেবে না, স্থায়ী কপি Drive-এ) |
 
 ## এরপর কী লাগবে (তুমি দিলেই কাজ এগিয়ে যাবে)
