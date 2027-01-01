@@ -680,6 +680,16 @@ async function downloadFiles(
   } catch {
     // A cache that cannot be written is reported by the download itself.
   }
+  // Preflight: refuse before fetching anything when the browser clearly has
+  // less room than the files need. A download that runs out of space halfway
+  // leaves pieces that cannot be joined, so it is better to say so up front.
+  // Sizes that the server does not report are skipped, and so is a browser
+  // that cannot estimate its quota.
+  await assertRoom(
+    ordered.map((f) => base + f),
+    await caches.open(env.cacheKey).catch(() => null),
+  );
+
   function score(name: string): number {
     if (/\.onnx(_data.*)?$/.test(name)) return 1;
     if (/config\.json$/.test(name)) return 0.5;
@@ -1383,4 +1393,40 @@ function friendly(text: string) {
     return "This phone's WebView can't run the model runtime. Try updating Android System WebView from the Play Store.";
   }
   return `The model couldn't run: ${text}`;
+}
+
+/** Sums the sizes the server reports and compares them with the free space. */
+async function assertRoom(urls: string[], cache: Cache | null): Promise<void> {
+  let total = 0;
+  for (const url of urls) {
+    // A file that is already cached needs no new space. This matters when a
+    // download is resumed on a nearly full phone.
+    if (cache && (await cache.match(url).catch(() => undefined))) continue;
+    try {
+      const head = await fetch(url, { method: "HEAD" });
+      const length = Number(head.headers.get("content-length"));
+      if (Number.isFinite(length) && length > 0) total += length;
+    } catch {
+      // Unknown size for this file; the check stays approximate.
+    }
+  }
+  if (total === 0) return;
+  let free: number | null = null;
+  try {
+    const est = await navigator.storage?.estimate?.();
+    if (est?.quota != null) free = est.quota - (est.usage ?? 0);
+  } catch {
+    free = null;
+  }
+  if (free === null) return;
+  // Keep a margin for the manifest and the join step.
+  const needed = Math.ceil(total * 1.1);
+  if (free < needed) {
+    const needMb = Math.ceil(needed / 1048576);
+    const freeMb = Math.max(0, Math.floor(free / 1048576));
+    throw new Error(
+      `Not enough free storage for this model. It needs about ${needMb} MB and the phone has about ${freeMb} MB free. ` +
+        `Free some space, then try again.`,
+    );
+  }
 }
