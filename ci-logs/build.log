@@ -20,40 +20,40 @@ Calculating task graph as no cached configuration is available for tasks: :app:t
 > Task :app:generateDebugResources
 > Task :app:generateDebugBuildConfig
 > Task :app:packageDebugResources
-> Task :app:processDebugNavigationResources
 > Task :app:javaPreCompileDebug
 > Task :app:mapDebugSourceSetPaths
+> Task :app:processDebugNavigationResources
 > Task :app:checkDebugAarMetadata
-> Task :app:compileDebugAidl
+> Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:compileDebugNavigationResources
+> Task :app:compileDebugAidl
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
-> Task :app:processDebugMainManifest
 > Task :app:mergeDebugAssets
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
-> Task :app:generateDebugRFile
 > Task :app:compressDebugAssets
-> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugRFile
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugResources
+> Task :app:checkDebugDuplicateClasses
 > Task :app:desugarDebugFileDependencies
+> Task :app:compileDebugKotlin
+> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
 > Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
 
-> Task :app:checkDebugDuplicateClasses
 > Task :app:validateSigningDebug
-> Task :app:mergeDebugResources
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
-> Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
 
@@ -94,6 +94,6 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 4m 32s
+BUILD SUCCESSFUL in 3m 22s
 47 actionable tasks: 46 executed, 1 from cache
 Configuration cache entry stored.
