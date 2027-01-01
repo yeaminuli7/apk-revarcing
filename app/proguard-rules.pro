@@ -22,6 +22,7 @@
 
 # ML Kit on-device translation. Needed only if minify is turned on later.
 -keep class com.google.mlkit.nl.translate.** { *; }
+-keep class com.google.mlkit.** { *; }
 
 # ---------------------------------------------------------------------------
 # R8 (minify) rules — enabled in release builds from BalaSpeak 2.0
@@ -34,11 +35,15 @@
 # Room: entities are reflectively mapped; keep their columns intact
 -keep @androidx.room.Entity class * { *; }
 -keep class * extends androidx.room.RoomDatabase { *; }
+# Room-generated database/DAO implementations are also located by their
+# <Database>_Impl / <Dao>_Impl class names — never rename or strip them.
+-keep class **_Impl { *; }
 
 # Moshi + Retrofit (converter-moshi resolves adapters reflectively)
 -keepnames @com.squareup.moshi.JsonClass class *
 -keepclassmembers class * { @com.squareup.moshi.Json <fields>; }
 -keep class * extends com.squareup.moshi.JsonAdapter { <init>(...); }
+-keep class **JsonAdapter { *; }
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
 -dontwarn okhttp3.internal.platform.**
 -dontwarn org.conscrypt.**

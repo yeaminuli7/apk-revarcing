@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/balaspeak_icon_logo_1780646739776"
+        android:drawable="@drawable/balaspeak_icon_foreground"
         android:gravity="center" />
 </layer-list>

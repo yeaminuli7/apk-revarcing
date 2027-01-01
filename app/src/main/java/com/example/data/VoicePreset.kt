@@ -22,7 +22,7 @@ object VoicePresetStore {
     const val MAX_PRESETS = 12
 
     fun load(prefs: SharedPreferences): List<VoicePreset> {
-        val raw = prefs.getString(LIST_KEY, null) ?: return emptyList()
+        val raw = try { prefs.getString(LIST_KEY, null) } catch (t: Throwable) { null } ?: return emptyList()
         return try {
             val array = JSONArray(raw)
             buildList {
@@ -60,7 +60,8 @@ object VoicePresetStore {
     }
 
     fun activeId(prefs: SharedPreferences): String? =
-        prefs.getString(ACTIVE_KEY, null)?.takeIf { it.isNotBlank() }
+        try { prefs.getString(ACTIVE_KEY, null) } catch (t: Throwable) { null }
+            ?.takeIf { it.isNotBlank() }
 
     fun setActiveId(prefs: SharedPreferences, id: String?) {
         prefs.edit().putString(ACTIVE_KEY, id).apply()

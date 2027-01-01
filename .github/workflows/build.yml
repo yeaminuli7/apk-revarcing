@@ -110,7 +110,7 @@ jobs:
           # (file capture again — avoids the same pipefail/SIGPIPE race)
           "$BUILD_TOOLS/aapt2" dump badging "$APK" > /tmp/badging.txt
           head -1 /tmp/badging.txt
-          grep -q "versionName='1.0.1'" /tmp/badging.txt
+          grep -q "versionName='1.1.0'" /tmp/badging.txt
 
           # Must NOT be debuggable — this is what separates release from debug.
           # Decode the manifest with whichever tool/form works on this
@@ -179,20 +179,56 @@ jobs:
           fi
           echo "android:debuggable is false/absent — release APK OK"
 
+      # Gate: the release APK must actually OPEN without crashing before it
+      # is published. (Users reported a crash-on-launch in 1.0.1; this step
+      # installs the exact release APK on an emulator, launches it, and
+      # fails the workflow — before publishing — if the process dies.)
+      - name: Enable KVM for emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Launch smoke test on emulator (must open without crashing)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            set -x
+            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity || true
+            sleep 15
+            adb shell pidof com.aistudio.balaspeak.ytwqzn > /tmp/pid.txt || true
+            cat /tmp/pid.txt || true
+            adb logcat -d AndroidRuntime:E *:S > /tmp/logcat.txt || true
+            cat /tmp/logcat.txt || true
+            adb shell dumpsys activity activities > /tmp/activities.txt 2>&1 || true
+            grep -i -m 5 -A2 -B2 balaspeak /tmp/activities.txt || true
+            if [ ! -s /tmp/pid.txt ]; then
+              echo "ERROR: app process not alive after launch — crash on open reproduced"
+              adb logcat -d > /tmp/logcat-full.txt || true
+              exit 1
+            fi
+            echo "Launch smoke test PASSED (app process alive after launch)"
+
       - name: Collect release APK
         run: |
           set -e
           mkdir -p staging
           rm -f staging/*.apk staging/SHA256SUMS.txt || true
-          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-1.0.1-release-universal.apk
-          (cd staging && sha256sum BalaSpeak-1.0.1-release-universal.apk > SHA256SUMS.txt)
+          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-1.1.0-release-universal.apk
+          (cd staging && sha256sum BalaSpeak-1.1.0-release-universal.apk > SHA256SUMS.txt)
           ls -lh staging
           cat staging/SHA256SUMS.txt
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BalaSpeak-1.0.1-release-apk
+          name: BalaSpeak-1.1.0-release-apk
           path: staging/*.apk
           if-no-files-found: error
           compression-level: 0
@@ -202,16 +238,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG=v1.0.1-slim
+          TAG=v1.1.0-slim
           NOTES=/tmp/notes-release.md
           printf '%s\n' \
-            'BalaSpeak 1.0.1 — **release** build (not a debug build).' \
+            'BalaSpeak 1.1.0 — **release** build (not a debug build).' \
+            'Fixes the crash-on-launch reported in 1.0.1 (database migration / startup) and ships the new BalaSpeak app icon everywhere: launcher, round and adaptive icons, in-app header and notifications. This APK was also launch-tested on an emulator in CI before publishing.' \
             '' \
             'Built on GitHub Actions with `assembleRelease` only: R8-minified,' \
             'resource-shrunk, signed with the stable release key (v1+v2+v3),' \
             'and verified `android:debuggable=false` before publishing.' \
             '' \
-            '- `BalaSpeak-1.0.1-release-universal.apk` — universal release APK (arm64 + arm32 + x86/x86_64)' \
+            '- `BalaSpeak-1.1.0-release-universal.apk` — universal release APK (arm64 + arm32 + x86/x86_64)' \
             '- `SHA256SUMS.txt` — checksum of the APK above' \
             '' \
             'Every voice comes from the phone own speech engine (Google Speech' \
@@ -223,15 +260,15 @@ jobs:
             > "$NOTES"
           cat "$NOTES"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" staging/BalaSpeak-1.0.1-release-universal.apk staging/SHA256SUMS.txt --clobber
-            gh release edit "$TAG" --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
+            gh release upload "$TAG" staging/BalaSpeak-1.1.0-release-universal.apk staging/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --title "BalaSpeak v1.1.0 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
           else
-            gh release create "$TAG" staging/BalaSpeak-1.0.1-release-universal.apk staging/SHA256SUMS.txt \
+            gh release create "$TAG" staging/BalaSpeak-1.1.0-release-universal.apk staging/SHA256SUMS.txt \
               --target "$GITHUB_SHA" \
-              --title "BalaSpeak v1.0.1 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
+              --title "BalaSpeak v1.1.0 - release APK (universal arm64 + arm32 + x86)" --notes-file "$NOTES"
           fi
           {
-            echo "## BalaSpeak v1.0.1 — release APK"
+            echo "## BalaSpeak v1.1.0 — release APK"
             echo ""
             echo "Published to GitHub Release \`$TAG\` (assembleRelease only, no debug build)."
             echo ""
@@ -268,6 +305,10 @@ jobs:
             "$SDK/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" > /tmp/diag-apk.xml 2>&1; echo "apkanalyzer exit=$?"
             head -30 /tmp/diag-apk.xml || true
             grep -i debuggable /tmp/diag-apk.xml || echo "(apkanalyzer: no debuggable attribute)"
+            echo "--- emulator launch logcat (AndroidRuntime) ---"
+            cat /tmp/logcat.txt 2>/dev/null || echo "(no /tmp/logcat.txt)"
+            echo "--- emulator launch logcat full (tail -n 400) ---"
+            tail -n 400 /tmp/logcat-full.txt 2>/dev/null || echo "(no /tmp/logcat-full.txt)"
             echo "--- assembleRelease log (tail -n 600) ---"
             tail -n 600 /tmp/assembleRelease.log 2>/dev/null || echo "(no assembleRelease log captured)"
           } > ci-logs/last-failure.txt 2>&1

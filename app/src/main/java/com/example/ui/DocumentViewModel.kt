@@ -103,6 +103,22 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
     private val prefs: SharedPreferences = application.getSharedPreferences("balaspeak_studio_prefs", Context.MODE_PRIVATE)
 
+    // Safe prefs reads: if an older build stored a different type under the
+    // same key (e.g. an Int where a String is expected now), the raw getter
+    // throws ClassCastException while this view-model is being created on
+    // the main thread — an unrecoverable crash on every launch. Fall back
+    // to the default instead so the app always opens.
+    private fun prefString(key: String, def: String?): String? =
+        try { prefs.getString(key, def) } catch (t: Throwable) { def }
+    private fun prefInt(key: String, def: Int): Int =
+        try { prefs.getInt(key, def) } catch (t: Throwable) { def }
+    private fun prefLong(key: String, def: Long): Long =
+        try { prefs.getLong(key, def) } catch (t: Throwable) { def }
+    private fun prefFloat(key: String, def: Float): Float =
+        try { prefs.getFloat(key, def) } catch (t: Throwable) { def }
+    private fun prefBoolean(key: String, def: Boolean): Boolean =
+        try { prefs.getBoolean(key, def) } catch (t: Throwable) { def }
+
     val ttsManager = TextToSpeechManager(application)
 
     // Hardware Telemetry & Turbo Optimization State
@@ -110,12 +126,12 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     val detectedMaxMemoryMb: Long = Runtime.getRuntime().maxMemory() / (1024 * 1024)
 
     // Theme Mode Setting ("system", "dark", "light")
-    private val _themeMode = MutableStateFlow(prefs.getString("pref_theme_mode", "system") ?: "system")
+    private val _themeMode = MutableStateFlow(prefString("pref_theme_mode", "system") ?: "system")
     val themeMode: StateFlow<String> = _themeMode.asStateFlow()
 
     private val _performanceProfile = MutableStateFlow(
         try {
-            TurboPerformanceProfile.valueOf(prefs.getString("pref_perf_profile", TurboPerformanceProfile.BEAST_MODE.name) ?: TurboPerformanceProfile.BEAST_MODE.name)
+            TurboPerformanceProfile.valueOf(prefString("pref_perf_profile", TurboPerformanceProfile.BEAST_MODE.name) ?: TurboPerformanceProfile.BEAST_MODE.name)
         } catch (e: Exception) {
             TurboPerformanceProfile.BEAST_MODE
         }
@@ -123,38 +139,38 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     val performanceProfile: StateFlow<TurboPerformanceProfile> = _performanceProfile.asStateFlow()
 
     private val _workerThreads = MutableStateFlow(
-        prefs.getInt("pref_worker_threads", minOf(4, maxOf(2, detectedCpuCores.coerceAtMost(4))))
+        prefInt("pref_worker_threads", minOf(4, maxOf(2, detectedCpuCores.coerceAtMost(4))))
     )
     val workerThreads: StateFlow<Int> = _workerThreads.asStateFlow()
 
     private val _ramBufferSizeMb = MutableStateFlow(
-        prefs.getInt("pref_ram_buffer_mb", 256)
+        prefInt("pref_ram_buffer_mb", 256)
     )
     val ramBufferSizeMb: StateFlow<Int> = _ramBufferSizeMb.asStateFlow()
 
     private val _translationConcurrency = MutableStateFlow(
-        prefs.getInt("pref_translation_concurrency", 8)
+        prefInt("pref_translation_concurrency", 8)
     )
     val translationConcurrency: StateFlow<Int> = _translationConcurrency.asStateFlow()
 
     private val _hardwareAcceleration = MutableStateFlow(
-        prefs.getBoolean("pref_hardware_accel", true)
+        prefBoolean("pref_hardware_accel", true)
     )
     val hardwareAcceleration: StateFlow<Boolean> = _hardwareAcceleration.asStateFlow()
 
     private val _showHiddenFiles = MutableStateFlow(
-        prefs.getBoolean("pref_show_hidden_files", false)
+        prefBoolean("pref_show_hidden_files", false)
     )
     val showHiddenFiles: StateFlow<Boolean> = _showHiddenFiles.asStateFlow()
 
     private val _backgroundProcessingActive = MutableStateFlow(
-        prefs.getBoolean("pref_background_active", false)
+        prefBoolean("pref_background_active", false)
     )
     val backgroundProcessingActive: StateFlow<Boolean> = _backgroundProcessingActive.asStateFlow()
     val backgroundProcessing: StateFlow<Boolean> = _backgroundProcessingActive.asStateFlow()
 
     private val _customOutputDirPath = MutableStateFlow(
-        prefs.getString("pref_custom_output_dir", "") ?: ""
+        prefString("pref_custom_output_dir", "") ?: ""
     )
     val customOutputDirPath: StateFlow<String> = _customOutputDirPath.asStateFlow()
     val customOutputPath: StateFlow<String?> = _customOutputDirPath.map { if (it.isBlank()) null else it }.stateIn(viewModelScope, SharingStarted.Eagerly, if (_customOutputDirPath.value.isBlank()) null else _customOutputDirPath.value)
@@ -403,7 +419,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
     // --- AI Video Transcription State ---
     private val _geminiApiKey = MutableStateFlow(
-        prefs.getString("pref_gemini_api_key", "") ?: ""
+        prefString("pref_gemini_api_key", "") ?: ""
     )
     val geminiApiKey: StateFlow<String> = _geminiApiKey.asStateFlow()
 
@@ -487,8 +503,8 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             stopAllProcessing()
         }
         // Restore persistent speech settings (Default 1.0f speed + locked Auto-Fit for subtitle synchrony)
-        val savedPitch = prefs.getFloat("pref_global_pitch", 1.0f)
-        val savedVoice = prefs.getString("pref_global_voice", null)
+        val savedPitch = prefFloat("pref_global_pitch", 1.0f)
+        val savedVoice = prefString("pref_global_voice", null)
         ttsManager.setSpeed(1.0f)
         ttsManager.setPitch(savedPitch)
         ttsManager.setAutoFitSubtitleDuration(true)
@@ -503,8 +519,12 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
         // Auto-recover last active session (if user exited app or it closed unexpectedly)
         viewModelScope.launch(Dispatchers.IO) {
+            // If the on-disk database cannot be opened/verified at all (schema
+            // from another build), wipe and recreate it instead of leaving
+            // the app in a crash-on-launch loop.
+            AppDatabase.ensureHealthy(getApplication())
             try {
-                val lastId = prefs.getLong("pref_last_active_task_id", -1L)
+                val lastId = prefLong("pref_last_active_task_id", -1L)
                 val task = if (lastId != -1L) {
                     mediaTaskHistoryDao.getTaskById(lastId)
                 } else {
