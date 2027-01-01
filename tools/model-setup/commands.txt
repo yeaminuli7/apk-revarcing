@@ -1,0 +1,12 @@
+# ---- Linux / macOS / WSL: copy and run these in order ----
+
+cd qwen25-coder-3b-setup
+export HF_TOKEN=hf_আপনার_টোকেন_এখানে
+bash setup_qwen25_coder_3b.sh
+
+# ---- After the download finishes, optional check ----
+source .venv/bin/activate
+python -c "from transformers import AutoTokenizer; t=AutoTokenizer.from_pretrained('models/Qwen2.5-Coder-3B-Instruct-ONNX'); print('tokenizer OK')"
+
+# ---- Later sessions: activate the environment only ----
+source .venv/bin/activate
