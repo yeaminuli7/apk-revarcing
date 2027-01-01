@@ -87,6 +87,99 @@ mountvol X: /D
 
 Reboot → bootloader menu থেকে **AmdAndro4** → প্রথম boot-এ setup wizard আসবে, system file unpack/খাপ খাওয়াতে কয়েক মিনিট লাগতে পারে। Wizard শেষ হলে apps/settings `data` folder / `data.img`-এ persist করবে — reboot করেও থাকবে।
 
+### Variant B — Live Linux pendrive থেকে করলে (ধাপে ধাপে কমান্ড)
+
+> অবস্থা ধরে নেওয়া হচ্ছে: SATA disk-এ Windows আছে, পুরানো Linux partition সরিয়ে **খালি partition তৈরি** (format করা), আর তুমি আলাদা Linux live pendrive থেকে boot করেছো partition edit করার জন্য। `<...>` জায়গাগুলোতে নিজের আসল device নাম বসাবে — অনুমান করবে না, নিচের `lsblk` আউটপুট থেকে দেখে নেবে।
+
+**ধাপ B-1 — Partition গুলো চেনো (কিছু লেখার আগে)**
+
+```bash
+lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
+```
+
+এর থেকে তিনটা চিহ্নিত করো:
+- **Target partition** — আগের Linux-এর জায়গা, এখন খালি।উদ্দেশ্য: AmdAndro এখানে বসবে।
+- **ESP** — FAT32, ~100–500 MB, ভেতরে `EFI/Microsoft` folder থাকবে।
+- **Windows partition** — NTFS, সবচেয়ে বড়টা। এটায় হাত দেবে না।
+
+⚠️ Target partition-এর `FSTYPE` যদি `ntfs`/`exfat`/`vfat` হয় (Windows থেকে format করলে এমনই হয়), Live Linux-এর GParted থেকে এখনই **ext4** করে নাও — খালি partition, হারানোর কিছু নেই। ext4 হলে data folder পদ্ধতি চলবে, তা না হলে `data.img` লাগবে।
+
+**ধাপ B-2 — Target partition mount করে folder বানাও**
+
+```bash
+sudo mkdir -p /mnt/target
+sudo mount /dev/<TARGET> /mnt/target      # যেমন /dev/sda3 — lsblk দেখে নিশ্চিত হও
+ls -la /mnt/target                        # খালি/পরিচিত কিছু দেখাচ্ছে কিনা যাচাই
+sudo mkdir -p /mnt/target/amdandro/data
+```
+
+**ধাপ B-3 — ISO mount করে ফাইল কপি করো**
+
+ISO-টা যেখানেই থাকুক (Windows partition-এ, অন্য pendrive-এ) প্রথমে সেটা live session-এ mount করতে হবে, তারপর:
+
+```bash
+sudo mkdir -p /mnt/iso
+sudo mount -o loop /path/to/AmdAndro4.iso /mnt/iso
+ls /mnt/iso                               # kernel, initrd.img, system.* নামগুলো নোট করো
+cat /mnt/iso/boot/grub/grub.cfg           # linux লাইনের androidboot.hardware=... হুবহু নোট করো
+```
+
+কপি (নামগুলো `ls` দেখে মিলিয়ে নাও — `system.sfs`/`system.efs`/`system.img` যেটা আছে):
+
+```bash
+sudo cp -av /mnt/iso/kernel /mnt/iso/initrd.img /mnt/target/amdandro/
+sudo cp -av /mnt/iso/system.* /mnt/target/amdandro/
+ls -lh /mnt/target/amdandro/              # সব ফাইল এসেছে কিনা, sync হতে দাও
+sync
+```
+
+(`/mnt/iso/ramdisk.img` আলাদা থাকলে সেটাও কপি করো — নতুন Android-এ system-এর ভেতরে merge থাকলে লাগবে না।)
+
+**ধাপ B-4 — Disk-এর ESP-তে GRUB বসাও (installer-এর ESP check এখানে bypass)**
+
+প্রথমে নিশ্চিত হও live Linux-টা **UEFI mode-এ boot** হয়েছে (Legacy-তে হলে reboot করে BIOS boot menu থেকে `UEFI: <pendrive>` বেছে নাও), তারপর:
+
+```bash
+sudo mkdir -p /mnt/esp
+sudo mount /dev/<ESP_PART> /mnt/esp       # যেমন /dev/sda1 (FAT32)
+ls /mnt/esp/EFI                           # Microsoft, Boot দেখা উচিত — এটাই সঠিক ESP-র প্রমাণ
+sudo mkdir -p /mnt/esp/EFI/amdandro
+# ISO-র GRUB EFI ফাইলগুলো কপি করো (আগে /mnt/iso-তে find করে দেখো কোথায় আছে):
+#   find /mnt/iso -iname "grubx64.efi" -o -iname "BOOTX64.EFI" -o -iname "*efi*.img"
+sudo cp -av /mnt/iso/efi/boot/* /mnt/esp/EFI/amdandro/   # পাথটা find-এর আউটপুট অনুযায়ী
+```
+
+ESP-তে নিজের `grub.cfg` বানাও (`/mnt/esp/EFI/amdandro/grub.cfg`) — ISO-র linux লাইন থেকে নেওয়া `androidboot.hardware=` মান বসিয়ে:
+
+```
+set timeout=5
+menuentry "AmdAndro4" {
+  search --no-floppy --file --set=root /amdandro/kernel
+  linux /amdandro/kernel quiet root=/dev/ram0 androidboot.hardware=<ISO-র grub.cfg থেকে> SRC=/amdandro
+  initrd /amdandro/initrd.img
+}
+```
+
+Windows-এর `EFI\Microsoft` আর `EFI\BOOT\BOOTX64.EFI`-তে হাত দেবে না — নতুন folder শুধু যোগ হচ্ছে।
+
+**ধাপ B-5 — UEFI boot entry বানাও**
+
+```bash
+sudo ls /sys/firmware/efi/efivars >/dev/null && echo "UEFI OK"   # Legacy boot হলে এটা ফেইল করবে
+sudo efibootmgr -c -d /dev/<DISK> -p <ESP_partition_no> -L "AmdAndro4" -l '\EFI\amdandro\grubx64.efi'
+sudo efibootmgr -v                  # Windows entry এখনো আছে কিনা + নতুন entry দেখো
+sync
+sudo umount /mnt/esp /mnt/target /mnt/iso
+```
+
+**ধাপ B-6 — Test boot**
+
+Pendrive খুলে reboot → BIOS boot menu (সাধারণত F12/F8) থেকে **AmdAndro4** entry বেছে boot করো। প্রথম boot-এ setup wizard আসা উচিত। Windows boot menu-তেও আগের মতোই থাকবে — boot order বদলাতে চাইলে BIOS-এ করে নেবে।
+
+**আটকালে:** `Detecting Android-x86...`-এ আটকালে ধরে নাও target filesystem ext4 নয় অথবা `SRC=` পাথ ভুল — B-1/B-3 যাচাই করো। Logo-তে bootloop হলে `data/` folder সরিয়ে একই folder-এ `data.img` বানাও (`truncate -s 12G data.img && sudo mkfs.ext4 -F data.img`)। এই ধাপগুলোর আউটপুট (`lsblk`, ISO-র `ls`, ISO-র `grub.cfg`-এর linux লাইন) agent-কে পাঠালে সঠিক final GRUB entry বানিয়ে দেওয়া যাবে।
+
+---
+
 ## Variant C — পুরো Disk wipe করে manual (শুধু Android চলবে)
 
 Windows লাগবে না হলে: disk GPT করে প্রথমে 512 MB `ef00` FAT32 ESP বানাও, সেখানে `EFI\BOOT\BOOTX64.EFI` (= grubx64.efi কপি) + `grub.cfg`; বাকি ext4 partition-এর root-এ Variant A-এর মতো `amdandro/` folder + `data/`। Disk থেকে UEFI boot করলেই চলবে। Installer-এর চেয়ে বেশি কাজ, সুবিধা শুধু একটাই: কোনো installer check-ই নেই।
