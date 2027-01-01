@@ -97,6 +97,15 @@ function writeKilled(list: string[]) {
 }
 
 function clearLoadingMark() {
+  // Finishing a job (a load, a download, an unload) means the app was not cut
+  // off in the middle of it, so any strike recorded for this model is void.
+  if (loadingRepo) {
+    const strikes = readStrikes();
+    if (strikes[loadingRepo]) {
+      delete strikes[loadingRepo];
+      writeStrikes(strikes);
+    }
+  }
   loadingRepo = null;
   try {
     localStorage.removeItem(LOADING_KEY);
@@ -105,22 +114,66 @@ function clearLoadingMark() {
   }
 }
 
+/**
+ * How many times in a row a model was cut off while loading. One cut-off is
+ * not proof that the model is too big: Android also kills a backgrounded app
+ * for no reason of its own. Only a repeat is refused, so a single bad moment
+ * does not lock a model out for good.
+ */
+const KILL_STRIKES = 2;
+const STRIKES_KEY = "underdesk.loadStrikes";
+
+function readStrikes(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(STRIKES_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+function writeStrikes(map: Record<string, number>) {
+  try {
+    localStorage.setItem(STRIKES_KEY, JSON.stringify(map));
+  } catch {
+    // Storage full or blocked: the count is simply not kept.
+  }
+}
+
 function noteKilledAtStartup() {
   try {
     const repo = localStorage.getItem(LOADING_KEY);
     if (!repo) return;
-    const list = readKilled();
-    if (!list.includes(repo)) writeKilled([...list, repo]);
+    const strikes = readStrikes();
+    const count = (strikes[repo] ?? 0) + 1;
+    strikes[repo] = count;
+    writeStrikes(strikes);
+    if (count >= KILL_STRIKES) {
+      const list = readKilled();
+      if (!list.includes(repo)) writeKilled([...list, repo]);
+    }
     localStorage.removeItem(LOADING_KEY);
   } catch {
     // No storage, no memory of crashes.
   }
+}
+// Blocks written by the old rule (one cut-off was enough) are cleared once, so
+// a phone that was locked out by a single bad moment can try again.
+try {
+  if (localStorage.getItem("underdesk.killRule") !== "strikes-2") {
+    localStorage.removeItem(KILLED_KEY);
+    localStorage.setItem("underdesk.killRule", "strikes-2");
+  }
+} catch {
+  // No storage: nothing to migrate.
 }
 noteKilledAtStartup();
 
 /** Lets a person try a model again after a smaller setting or a new phone. */
 export function forgetKilledLoad(repo: string) {
   writeKilled(readKilled().filter((r) => r !== repo));
+  const strikes = readStrikes();
+  delete strikes[repo];
+  writeStrikes(strikes);
 }
 let profile: Profile = detect();
 let settings: EngineSettings = {
