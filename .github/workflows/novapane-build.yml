@@ -15,7 +15,7 @@ jobs:
     env:
       # Keep the generated debug key in a known, cacheable location. The
       # default ~/.android path is not reliably expanded by actions/cache.
-      ANDROID_USER_HOME: ${{ runner.temp }}/novapane-android
+      ANDROID_USER_HOME: /tmp/novapane-android
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
       - name: Cache debug signing key for future updates
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/novapane-android/debug.keystore
+          path: /tmp/novapane-android/debug.keystore
           key: novapane-debug-signing-v2
           restore-keys: |
             novapane-debug-signing-
