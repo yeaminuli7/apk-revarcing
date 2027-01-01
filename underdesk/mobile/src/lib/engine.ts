@@ -327,8 +327,30 @@ function start(): Worker {
       publish({ state: "error", error: error.message, progress: 0 });
     }
   };
+  // A worker that dies must be dropped. Keeping the dead one meant every later
+  // download was posted to it and never answered, so the screen sat on
+  // "Downloading" for good until the app was restarted.
+  const dropWorker = () => {
+    try {
+      worker?.terminate();
+    } catch {
+      // Already gone.
+    }
+    worker = null;
+  };
   worker.onerror = (event) => {
     const error = new Error(event.message || "The model worker stopped.");
+    dropWorker();
+    for (const [id, job] of pending) {
+      job.reject(error);
+      finish(id);
+    }
+    queue.length = 0;
+    publish({ state: "error", error: error.message });
+  };
+  worker.onmessageerror = () => {
+    const error = new Error("The model worker sent a message that could not be read.");
+    dropWorker();
     for (const [id, job] of pending) {
       job.reject(error);
       finish(id);
