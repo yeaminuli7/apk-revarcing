@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.PrivilegedMode
 import com.example.data.WorkspaceRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -140,6 +141,23 @@ class WorkspaceRepositoryTest {
         assertFalse(repository.isNavigationRoot("/storage/emulated"))
         assertFalse(repository.isNavigationRoot("/storage"))
         assertTrue(repository.isNavigationRoot("/"))
+    }
+
+    @Test
+    fun rootBrowsingDoesNotGrantPrivilegedMutationAccess() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = WorkspaceRepository(context)
+        val previousMode = repository.privilegedMode
+        repository.setPrivilegedMode(PrivilegedMode.NONE)
+        try {
+            // Robolectric runs on a host filesystem whose / is readable. The
+            // policy must follow that ordinary read permission, while writes
+            // still require an explicitly enabled privileged backend.
+            assertTrue(repository.canBrowsePath("/"))
+            assertFalse(repository.canAccessPath("/"))
+        } finally {
+            repository.setPrivilegedMode(previousMode)
+        }
     }
 
     @Test

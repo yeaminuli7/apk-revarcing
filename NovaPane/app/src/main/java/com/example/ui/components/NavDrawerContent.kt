@@ -159,6 +159,10 @@ fun NavDrawerContent(
                             onCloseDrawer()
                         }
                     }
+                    DrawerSimpleRow(Icons.Rounded.Dns, "Root Directory /", MaterialTheme.colorScheme.onSurfaceVariant) {
+                        onNavigatePlace("/")
+                        onCloseDrawer()
+                    }
                     storageStats.forEach { storage ->
                         val progress = if (storage.totalBytes > 0) {
                             (storage.usedBytes.toFloat() / storage.totalBytes).coerceIn(0f, 1f)
@@ -193,16 +197,10 @@ fun NavDrawerContent(
                             onRemove = { onRemoveDocumentStorage(storage.uri) }
                         )
                     }
-                    if (privilegedEnabled) {
-                        DrawerSimpleRow(Icons.Rounded.Dns, "Root directory /", MaterialTheme.colorScheme.onSurfaceVariant) {
-                            onNavigatePlace("/")
+                    if (privilegedEnabled && androidDataPath != null) {
+                        DrawerSimpleRow(Icons.Rounded.Lock, "Android/data", nova.warning) {
+                            onNavigatePlace(androidDataPath)
                             onCloseDrawer()
-                        }
-                        if (androidDataPath != null) {
-                            DrawerSimpleRow(Icons.Rounded.Lock, "Android/data", nova.warning) {
-                                onNavigatePlace(androidDataPath)
-                                onCloseDrawer()
-                            }
                         }
                     }
                     DrawerSimpleRow(Icons.Rounded.Add, "Add local / SAF storage", MaterialTheme.colorScheme.onSurfaceVariant) {

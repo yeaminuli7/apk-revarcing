@@ -94,7 +94,7 @@ class WorkspaceRepository(private val context: Context) {
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
         ensureWorkspaceInitialized()
         runCatching {
-            ensureStorageAccess(dirPath)
+            ensureBrowseAccess(dirPath)
             if (rootBackendEnabled && isPrivilegedPath(dirPath)) {
                 val entries = rootShell.listDirectory(dirPath, showHidden).getOrThrow()
                 return@runCatching sortEntries(entries, sortField, sortOrder)
@@ -112,7 +112,13 @@ class WorkspaceRepository(private val context: Context) {
                 listedChildren
             } else {
                 storageParentFallback(dir) ?: listedChildren
-                    ?: throw IllegalStateException("Cannot read folder: $dirPath")
+                    ?: throw IllegalStateException(
+                        if (isPrivilegedPath(dirPath) && !rootBackendEnabled) {
+                            "Directory is not readable without Root/Shizuku: $dirPath"
+                        } else {
+                            "Cannot read folder: $dirPath"
+                        }
+                    )
             }
             val entries = children
                 .filter { file ->
@@ -163,7 +169,7 @@ class WorkspaceRepository(private val context: Context) {
     ): Result<List<FileEntry>> = withContext(Dispatchers.IO) {
         ensureWorkspaceInitialized()
         runCatching {
-            ensureStorageAccess(archivePath)
+            ensureReadAccess(archivePath)
             val prefix = internalPath.trim('/').let { if (it.isEmpty()) "" else "$it/" }
             val folderMap = mutableMapOf<String, FileEntry>()
             val files = mutableListOf<FileEntry>()
@@ -739,7 +745,7 @@ class WorkspaceRepository(private val context: Context) {
                     "Both archive path and entry path are required"
                 }
             }
-            ensureStorageAccess(archiveFilePath ?: filePath)
+            ensureReadAccess(archiveFilePath ?: filePath)
             if (archiveFilePath == null && archiveEntryPath == null &&
                 rootBackendEnabled && isPrivilegedPath(filePath)
             ) {
@@ -776,7 +782,7 @@ class WorkspaceRepository(private val context: Context) {
                     "Both archive path and entry path are required"
                 }
             }
-            ensureStorageAccess(archiveFilePath ?: filePath)
+            ensureReadAccess(archiveFilePath ?: filePath)
             if (archiveFilePath == null && archiveEntryPath == null &&
                 rootBackendEnabled && isPrivilegedPath(filePath)
             ) {
@@ -967,6 +973,37 @@ class WorkspaceRepository(private val context: Context) {
         return !isSharedStoragePath(path) || hasStorageAccess()
     }
 
+    /**
+     * Read-only directory browsing is intentionally separate from mutation
+     * access. Android may let an ordinary app enumerate a public system folder
+     * even though it cannot modify it. In that case we use java.io directly;
+     * otherwise Root/Shizuku is required and no bypass is attempted.
+     */
+    fun canBrowsePath(path: String): Boolean {
+        val privileged = isPrivilegedPath(path)
+        if (privileged && rootBackendEnabled) return true
+        if (privileged) {
+            return runCatching {
+                val directory = File(path)
+                directory.isDirectory && directory.canRead()
+            }.getOrDefault(false)
+        }
+        return canAccessPath(path)
+    }
+
+    /** Whether a file or directory can be read without changing its contents. */
+    fun canReadPath(path: String): Boolean {
+        val privileged = isPrivilegedPath(path)
+        if (privileged && rootBackendEnabled) return true
+        if (privileged) {
+            return runCatching {
+                val file = File(path)
+                file.exists() && file.canRead()
+            }.getOrDefault(false)
+        }
+        return canAccessPath(path)
+    }
+
     /** Paths which ordinary Android apps generally cannot enumerate or modify. */
     fun isPrivilegedPath(path: String): Boolean {
         val normalized = runCatching { File(path).canonicalFile.absolutePath }
@@ -1023,6 +1060,22 @@ class WorkspaceRepository(private val context: Context) {
         // Shared-storage roots are browsable parents, not navigation boundaries.
         // In particular, /storage/emulated/0 can move up to /storage/emulated.
         return false
+    }
+
+    private fun ensureBrowseAccess(path: String) {
+        if (canBrowsePath(path)) return
+        if (isPrivilegedPath(path) && !rootBackendEnabled) {
+            throw SecurityException("Directory is not readable without Root/Shizuku: $path")
+        }
+        throw SecurityException("Allow device storage access in system settings, then try again")
+    }
+
+    private fun ensureReadAccess(path: String) {
+        if (canReadPath(path)) return
+        if (isPrivilegedPath(path) && !rootBackendEnabled) {
+            throw SecurityException("File is not readable without Root/Shizuku: $path")
+        }
+        throw SecurityException("Allow device storage access in system settings, then try again")
     }
 
     private fun ensureStorageAccess(path: String) {

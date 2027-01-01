@@ -221,9 +221,16 @@ private fun NovaPaneApp(
     }
 
     fun navigateToPlace(path: String) {
-        if (!viewModel.repository.canAccessPath(path)) {
-            pendingStoragePath = path
-            requestStorageAccess()
+        if (!viewModel.repository.canBrowsePath(path)) {
+            if (viewModel.repository.isPrivilegedPath(path)) {
+                // Let the panel show the specific read/privileged-backend error
+                // instead of incorrectly opening shared-storage settings.
+                viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)
+                viewModel.navigatePanel(state.activeSide, path)
+            } else {
+                pendingStoragePath = path
+                requestStorageAccess()
+            }
             return
         }
         viewModel.switchRootScreen(AppScreen.Explorer, refresh = false)

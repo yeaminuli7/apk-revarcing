@@ -335,7 +335,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val requestId = ++nextNavigationRequest
         navigationRequests[side] = requestId
-        if (!repository.canAccessPath(path)) {
+        if (!repository.canBrowsePath(path)) {
             val message = if (repository.isPrivilegedPath(path) && !repository.rootBackendEnabled) {
                 "Protected directory requires the optional privileged backend"
             } else {
@@ -495,7 +495,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         val current = File(panel.currentPath)
         if (repository.isNavigationRoot(current.absolutePath)) return false
         val parent = current.parentFile ?: return false
-        return repository.canAccessPath(parent.absolutePath)
+        return repository.canBrowsePath(parent.absolutePath)
     }
 
     fun navigateUp(side: PanelSide): Boolean {
