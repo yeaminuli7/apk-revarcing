@@ -177,7 +177,9 @@ class DubbingForegroundService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(if (max > 0) "$status (${(progress * 100f / max).toInt()}%)" else status)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            // Status-bar icons must be a white silhouette; the coloured launcher art
+            // only works for the app icon itself.
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

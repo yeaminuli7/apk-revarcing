@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.balaspeak.ytwqzn"
     minSdk = 23   // Android 6.0 — androidx.core 1.18 / Compose 1.10 refuse to go lower
     targetSdk = 36
-    versionCode = 104
-    versionName = "1.0.5"
+    versionCode = 105
+    versionName = "1.0.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

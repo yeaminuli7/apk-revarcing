@@ -12,3 +12,4 @@ run 2026-12-25T10:18:00Z
 2026-12-25T17:10:51Z emulator verify v1.0.5 settings top v3
 2026-12-25T17:25:07Z emulator verify v1.0.5 keys field collapsed
 2026-12-25T17:39:28Z emulator verify v1.0.5 hold top
+2027-01-01T00:39:58Z emulator verify v1.0.6 icons
