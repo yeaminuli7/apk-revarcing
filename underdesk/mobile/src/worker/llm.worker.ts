@@ -313,14 +313,21 @@ async function fetchSlice(
   onBytes?: (seen: number) => void,
 ): Promise<Uint8Array> {
   let last = "";
-  const timeoutMs = 90_000;
+  // An idle timeout, not a deadline for the whole slice: a 16 MB piece on a
+  // slow mobile link can legitimately take minutes, and a deadline made such
+  // a piece fail every time. It only gives up when no bytes arrive for a while.
+  const timeoutMs = 60_000;
   const wanted = end - start + 1;
   for (let attempt = 1; attempt <= 6; attempt += 1) {
     if (signal?.aborted) throw new Error("stopped");
     const stop = new AbortController();
     const onAbort = () => stop.abort();
     signal?.addEventListener("abort", onAbort, { once: true });
-    const timer = setTimeout(() => stop.abort(), timeoutMs);
+    let timer = setTimeout(() => stop.abort(), timeoutMs);
+    const bump = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), timeoutMs);
+    };
     try {
       const response = await fetch(url, {
         headers: { Range: `bytes=${start}-${end}` },
@@ -363,6 +370,7 @@ async function fetchSlice(
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        bump();
         if (!value) continue;
         const room = wanted - got;
         if (room <= 0) break;
@@ -644,6 +652,14 @@ async function downloadFiles(
   modelFile?: string,
   signal?: AbortSignal,
 ): Promise<void> {
+  // Ask the browser to keep these files. Without it, Android may evict the
+  // cache under storage pressure, which shows up as pieces that vanish
+  // between downloads ("the storage kept only part of ...").
+  try {
+    await navigator.storage?.persist?.();
+  } catch {
+    // Not supported here; the download still works, it just may be evicted.
+  }
   const files = await ModelRegistry.get_files(repo, {
     dtype,
     device: "wasm",
@@ -1341,7 +1357,7 @@ self.onmessage = async (event: MessageEvent<In>) => {
  * no sense when the person is looking at the download they just tapped.
  */
 function isOurOwnMessage(text: string): boolean {
-  return /^(The download did not finish|The download failed|This repository has no weight file|This phone doesn't have enough free memory|The model couldn't run|The app could not start its engine|A part of .* is missing|The file .* arrived with|Failed to fetch|Could not locate file|Short read|Failed to store|This connection cannot resume)/i.test(
+  return /^(The download did not finish|The download failed|This repository has no weight file|This phone doesn't have enough free memory|The model couldn't run|The app could not start its engine|A part of .* is missing|The file .* arrived with|The phone's storage kept only part of|Failed to fetch|Could not locate file|Short read|Failed to store|This connection cannot resume)/i.test(
     text,
   );
 }
