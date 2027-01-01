@@ -51,8 +51,10 @@ jobs:
 
       - name: Verify debug APK signature
         run: |
+          mkdir -p ci-logs
+          set -o pipefail
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs \
-            NovaPane/app/build/outputs/apk/debug/app-debug.apk
+            NovaPane/app/build/outputs/apk/debug/app-debug.apk 2>&1 | tee ci-logs/signature.log
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -72,6 +74,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add artifacts/NovaPane-debug.apk artifacts/NovaPane-debug.apk.sha256
+          if git diff --cached --quiet; then
+            echo "APK is unchanged; skipping an empty artifact commit"
+            exit 0
+          fi
           git commit -m "Build NovaPane debug APK [skip ci]"
           git push origin "HEAD:${BRANCH_NAME}"
 
@@ -80,10 +86,10 @@ jobs:
         env:
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
-          if [ ! -f ci-logs/build.log ]; then exit 0; fi
+          if [ ! -f ci-logs/build.log ] && [ ! -f ci-logs/signature.log ]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci-logs/build.log
+          git add ci-logs
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Capture NovaPane build diagnostics [skip ci]"
           git push origin "HEAD:${BRANCH_NAME}"
