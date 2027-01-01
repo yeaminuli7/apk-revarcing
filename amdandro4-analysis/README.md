@@ -113,6 +113,7 @@ Android-x86 জাতীয় ISO-র installer (UEFI মোডে) নিজ�
 | `extract-and-analyze.py` | ISO পেলেই চালাও: El Torito EFI বুট আছে কিনা, `BOOTX64.EFI`/`grubx64.efi` আছে কিনা, grub.cfg, initrd-র ভেতরের installer স্ক্রিপ্টে ESP খোঁজার লজিক — সব যাচাই করে রিপোর্ট বানায় (শুধু Python, কোনো এক্সটার্নাল টুল লাগে না) |
 | `partition-checklist.md` | টার্গেট PC-তে BIOS→USB→পার্টিশন→ইনস্টল ধাপে ধাপে + ডিবাগ কমান্ড (lsblk/blkid/fdisk/efibootmgr) + Windows PowerShell থেকে GPT/MBR ও ESP type যাচাই |
 | `installer-esp-check-reference.sh` | Bliss/Android-x86 installer-এর `make_esp()` চেকের excerpt (commit bec189c) — "This is not an EFI System Partition" এররটা ঠিক কোন শর্তে আসে তার প্রমাণ |
+| `manual-install-no-installer.md` | Installer ছাড়া সরাসরি install: pendrive-এই persistent system / hard disk-এ folder+data.img manual install (ESP check bypass) / whole-disk manual — template GRUB entry-সহ (আসল parameter ISO পেলে চূড়ান্ত হবে) |
 | `iso/` | ISO-টা এখানে রাখার জায়গা (`.gitkeep` সহ; `.iso` ফাইল git-এ যাবে না — সাইজ >100 MB বলে GitHub নেবে না, স্থায়ী কপি Drive-এ) |
 
 ## এরপর কী লাগবে (তুমি দিলেই কাজ এগিয়ে যাবে)
