@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -612,10 +611,7 @@ private fun FlushFilePane(
         if (isActive) nova.panelActiveBorder else nova.panelInactiveBorder,
         label = "paneBorderColor"
     )
-    val borderWidth by animateDpAsState(
-        if (isActive) 3.dp else 1.dp,
-        label = "paneBorderWidth"
-    )
+    val borderWidth = if (isActive) 3.dp else 1.dp
     val displayed = panel.filteredEntries
 
     Column(
