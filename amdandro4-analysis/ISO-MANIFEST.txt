@@ -1,0 +1,64 @@
+AmdAndro4.iso — ISO MANIFEST / PERMANENT STORAGE RECORD
+=========================================================
+Created: 2027-01-01 (Dhaka, BD)
+Status: SOURCE VERIFIED, BINARY NOT YET IN ARCHIVE (see "Why" below)
+
+Source
+------
+- Original share link : https://gofile.io/d/HnmwnzaP
+- Content id          : HnmwnzaP
+- File name           : AmdAndro4.iso
+- Size shown by Gofile: 2.1 GB
+- Uploaded (Gofile)   : Dec 31, 2026, 09:22 AM
+- Verified by agent   : 2027-01-01 via https://gofile.io/d/HnmwnzaP
+                        (title "AmdAndro4.iso · Gofile") [fetch_page]
+
+Permanent storage (do-not-delete locations created 2027-01-01)
+----------------------------------------------------------------
+1. Google Drive folder : AmdAndro4-ISO-Archive  [STARRED]
+   Folder id           : 1IHCytwGR9Eu0i5fDXc53h_x9C9QsTiq4
+   Link                : https://drive.google.com/drive/folders/1IHCytwGR9Eu0i5fDXc53h_x9C9QsTiq4
+2. Dropbox folder      : /AmdAndro4-ISO-Archive
+   Dropbox id          : id:LzBNDpQmxbUAAAAAAAAAOQ
+3. This GitHub repo    : amdandro4-analysis/ISO-MANIFEST.txt (this file)
+   + amdandro4-analysis/README.md (problem report)
+   NOTE: the 2.1 GB .iso binary must NOT be committed to git.
+   GitHub rejects files >100 MB and this repo's snapshot cap is
+   ~128 MB. The binary lives in Drive/Dropbox; the repo keeps the
+   manifest, scripts and analysis so the work is never lost.
+
+Why the .iso binary is not in Drive/Dropbox yet
+------------------------------------------------
+- This sandbox's outbound network is allow-listed to github.com,
+  codeload.github.com, api.github.com, registry.npmjs.org, pypi.org
+  and files.pythonhosted.org only. gofile.io / api.gofile.io /
+  *.gofile.io are blocked at connect time:
+      curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL
+      in connection to api.gofile.io:443
+  (verified 2027-01-01, while github.com returns HTTP 200.)
+- The Drive/Dropbox connector upload tools also refuse workspace
+  files >100 MB, and Dropbox explicitly "cannot fetch a remote URL".
+  So a 2.1 GB file cannot be pushed as one object even if downloaded.
+
+How to finish the archive (pick one, then tell the agent "done")
+------------------------------------------------------------------
+Option A (best): upload AmdAndro4.iso DIRECTLY as a chat attachment
+  in the next message. It lands in the workspace, the agent splits it
+  into <100 MB parts (part000, part001, ...) and uploads every part to
+  BOTH folders above, then records SHA-256 of the joined file here.
+Option B: upload the .iso to a GitHub Release of apk-revarcing
+  (github.com is reachable from this sandbox) and paste the release
+  download URL here. Agent downloads, verifies, splits to Drive/Dropbox.
+Option C: download on your own PC with download-gofile.sh (in this
+  folder) or yt-dlp, then use Option A/B to hand the file over.
+  Splitting alone (your PC, 95 MB parts) also works:
+      split -b 95M -d AmdAndro4.iso AmdAndro4.iso.part-
+  Re-join/check:  cat AmdAndro4.iso.part-* > AmdAndro4.iso
+                  sha256sum AmdAndro4.iso   (agent will fill the hash)
+
+After the binary lands, fill in:
+  Exact size (bytes)  : ____________________
+  SHA-256             : ____________________
+  Drive parts         : part000 ... part0NN
+  Dropbox parts       : part000 ... part0NN
+  ISO contents check  : python3 extract-and-analyze.py amdandro4-analysis/iso/AmdAndro4.iso

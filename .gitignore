@@ -1,0 +1,7 @@
+# AmdAndro4.iso (2.1 GB) — কখনো git-এ না (GitHub 100 MB limit, repo bloat)
+# স্থায়ী কপি: Google Drive "AmdAndro4-ISO-Archive" — দেখো amdandro4-analysis/ISO-MANIFEST.txt
+*.iso
+*.iso.part-*
+*.iso.sha256
+!amdandro4-analysis/iso/.gitkeep
+__pycache__/
