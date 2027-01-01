@@ -26,7 +26,24 @@ env.backends.onnx.wasm!.proxy = false;
 env.backends.onnx.wasm!.simd = true;
 // Runtime files ship inside the app. `scripts/copy-wasm.mjs` puts them in
 // public/ort, which is served from the root of the app.
-env.backends.onnx.wasm!.wasmPaths = new URL("ort/", self.location.origin + "/").href;
+//
+// This must name the factory and the binary, as an object — not a directory.
+// With a directory string the ONNX runtime resolves the factory itself and, in
+// the build bundled inside transformers.js, that name is hardcoded to
+// `ort-wasm-simd-threaded.asyncify.mjs`. That file was never copied into the
+// app, so the WebView asked for https://localhost/ort/…asyncify.mjs, got
+// nothing, and reported "no available backend found" — while the app sat there
+// showing it as a download that had not finished.
+//
+// The plain build is pinned here because it is half the size of the asyncify
+// one (13.6 MB vs 25.6 MB) and this app never uses WebGPU, so every reply runs
+// on the phone's processor. `scripts/copy-wasm.mjs` copies exactly these two
+// files and fails the build if either is missing.
+const ortDir = new URL("ort/", self.location.origin + "/").href;
+env.backends.onnx.wasm!.wasmPaths = {
+  mjs: `${ortDir}ort-wasm-simd-threaded.mjs`,
+  wasm: `${ortDir}ort-wasm-simd-threaded.wasm`,
+};
 env.useBrowserCache = true;
 
 type Generator = Awaited<ReturnType<typeof pipeline<"text-generation">>>;
@@ -64,7 +81,11 @@ const stopRequested = new Set<number>();
 const aborts = new Map<number, AbortController>();
 
 type In =
-  | { type: "configure"; wasmPaths: string; threads: number }
+  | {
+      type: "configure";
+      wasmPaths: string | { mjs: string; wasm: string };
+      threads: number;
+    }
   | {
       type: "load";
       id: number;
@@ -172,6 +193,19 @@ function isOutOfMemory(text: string): boolean {
 /** The repository does not publish this file at all (a 404, or "Could not locate"). */
 function isMissingFile(text: string): boolean {
   return /could not locate file|\b404\b|status 404|no such file/i.test(text);
+}
+
+/**
+ * The engine itself could not start: the ONNX runtime file was missing from the
+ * app, or could not be imported. That has nothing to do with the connection and
+ * nothing to do with how far a download got, so it must not be dressed up as
+ * "the download did not finish" — the phone showed exactly that once, above a
+ * Download button that had nothing left to download.
+ */
+function isRuntimeFailure(text: string): boolean {
+  return /no available backend found|failed to fetch dynamically imported module|webassembly backend initializing failed|webassembly is not initialized|wasm is not initialized|cannot determine the script source url|failed to load ort/i.test(
+    text,
+  );
 }
 
 /**
@@ -762,6 +796,15 @@ async function load(
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       lastError = text;
+      // The runtime files failed to load. Say so plainly: retrying the download
+      // cannot fix this, and blaming the connection sends the person off to
+      // check WiFi over something that is not a network problem at all.
+      if (isRuntimeFailure(text)) {
+        throw new Error(
+          "The app could not start its engine — a file it needs to run the model is missing or damaged " +
+            `(${text}). Reinstalling the app fixes this; the model already on the phone is kept.`,
+        );
+      }
       if (isOutOfMemory(text)) failedAtSize = SIZE_ORDER.indexOf(dtype);
       if (isMissingFile(text)) missingFiles.push(`${dtype}: ${text}`);
       // A transfer that started and did not finish is the connection's fault, not
@@ -1090,7 +1133,19 @@ self.onmessage = async (event: MessageEvent<In>) => {
   if (msg.type === "configure") {
     // Sent once, before anything is loaded: the runtime reads these when it
     // starts, so changing them later would do nothing.
-    if (msg.wasmPaths) env.backends.onnx.wasm!.wasmPaths = msg.wasmPaths;
+    if (msg.wasmPaths) {
+      // The main thread sends a directory. Turn it into the explicit pair so
+      // the factory the runtime imports is one the app actually ships, instead
+      // of the hardcoded `.asyncify` name it would otherwise ask for.
+      const dir = typeof msg.wasmPaths === "string" ? msg.wasmPaths.replace(/\/?$/, "/") : "";
+      env.backends.onnx.wasm!.wasmPaths =
+        typeof msg.wasmPaths === "string"
+          ? {
+              mjs: `${dir}ort-wasm-simd-threaded.mjs`,
+              wasm: `${dir}ort-wasm-simd-threaded.wasm`,
+            }
+          : msg.wasmPaths;
+    }
     threads = Math.max(1, Math.min(4, msg.threads || 1));
     env.backends.onnx.wasm!.numThreads = threads;
     post({ type: "configured", wasmPaths: msg.wasmPaths, threads });
@@ -1251,7 +1306,7 @@ self.onmessage = async (event: MessageEvent<In>) => {
  * no sense when the person is looking at the download they just tapped.
  */
 function isOurOwnMessage(text: string): boolean {
-  return /^(The download did not finish|The download failed|This repository has no weight file|This phone doesn't have enough free memory|The model couldn't run|A part of .* is missing|The file .* arrived with|Failed to fetch|Could not locate file|Short read|Failed to store|This connection cannot resume)/i.test(
+  return /^(The download did not finish|The download failed|This repository has no weight file|This phone doesn't have enough free memory|The model couldn't run|The app could not start its engine|A part of .* is missing|The file .* arrived with|Failed to fetch|Could not locate file|Short read|Failed to store|This connection cannot resume)/i.test(
     text,
   );
 }

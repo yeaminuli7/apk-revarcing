@@ -61,15 +61,15 @@ You need Node.js 24 (for the Capacitor CLI), JDK 21, and the Android SDK
 
 The app is released, not debugged: `assembleRelease`, signed with the app's own
 key (`keystore/underdesk-release.jks`), `android:debuggable=false`,
-`versionName 1.7` (versionCode 8).
+`versionName 1.8` (versionCode 9).
 
 The build runs on GitHub Actions — `.github/workflows/build-underdesk-release.yml`
 — because that is where the Android SDK is. It never runs `assembleDebug`,
 verifies the result before publishing (`apksigner verify`, `aapt2 dump badging`,
 "no `android:debuggable`"), and publishes the APK to the release tag
-`v1.6-underdesk`:
+`v1.8-underdesk`:
 
-<https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.7-underdesk>
+<https://github.com/yeaminuli7/apk-revarcing/releases/tag/v1.8-underdesk>
 
 Earlier builds are at `v1.2-underdesk` and `v1.1-underdesk`.
 
@@ -87,10 +87,15 @@ cd android && ./gradlew assembleRelease
 `npm run apk` still runs `assembleDebug` for local testing; that build is never
 published.
 
-`npm run build` copies only the runtime files the app actually uses. The
-WebAssembly builds for the graphics card are 27 MB each and are skipped, which
-keeps the APK around 16 MB instead of 80 MB. Set `UNDERDESK_WEBGPU=1` if you
-want them included.
+`npm run build` copies the ONNX runtime into `public/ort`: exactly
+`ort-wasm-simd-threaded.mjs` and `ort-wasm-simd-threaded.wasm`, the plain
+single-threaded SIMD build (13.6 MB). The worker pins those two filenames in
+`env.backends.onnx.wasm.wasmPaths` before anything is loaded — leaving it unset
+makes the bundled runtime reach for `…asyncify.mjs`, which is not in the APK,
+and every model then fails with "no available backend found". The asyncify build
+is a further 25.6 MB and is only used by the WebGPU path this app never takes,
+so it is left out; the copy script fails the build if the two plain files are
+missing, and the release workflow fails if they are not inside the APK.
 
 ## Use it on a phone
 

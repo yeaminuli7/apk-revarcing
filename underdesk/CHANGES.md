@@ -991,3 +991,58 @@ starts with nothing on screen for a long time.
 - The slice reader was checked on three bodies: exact, short (refused, 16 of 20
   bytes) and over-long (truncated to 20 bytes, last byte from the second chunk).
 - Not verified on a device: no emulator here.
+
+---
+
+# Twelfth pass — the engine could never start (1.8)
+
+The error on the phone was not a download problem. It read:
+
+> The download did not finish (no available backend found. ERR: [wasm] TypeError:
+> Failed to fetch dynamically imported module:
+> https://localhost/ort/ort-wasm-simd-threaded.asyncify.mjs)
+
+Two separate faults sat behind that one red box.
+
+- **The runtime file the engine asks for was never in the app.** The copy of
+  `onnxruntime-web` bundled inside transformers.js 4.3.2 hardcodes
+  `ort-wasm-simd-threaded.asyncify.mjs` as the factory it imports.
+  `scripts/copy-wasm.mjs` copied only the plain build
+  (`ort-wasm-simd-threaded.{mjs,wasm}`) and deliberately left `.asyncify` out to
+  save 25.6 MB. So the WebView requested a file that did not exist inside the
+  APK, the backend never registered, and every model — downloaded or not — failed
+  with "no available backend found". This has been true of every build so far.
+- **A directory was handed to a runtime that wanted two filenames.**
+  `env.backends.onnx.wasm.wasmPaths` was set to a string (`https://localhost/ort/`),
+  which leaves the runtime to resolve the factory itself — and its bundled
+  logic picks the asyncify name. It is now set to an object naming both files
+  outright, at the worker's module top level and again in the `configure`
+  handler, so the choice is explicit and the names are the ones the app ships.
+- **`isInterrupted()` swallowed the failure.** Its regex matches
+  `failed to fetch`, which matched the runtime's
+  `Failed to fetch dynamically imported module`, so an engine that never started
+  was reported as a download that had not finished. A new `isRuntimeFailure()`
+  is checked first and says the engine could not start, with what to do about
+  it; `isOurOwnMessage()` keeps that text out of `friendly()`'s `/fetch/` rule.
+- **The build can no longer publish this.** The verify step now fails if
+  `assets/public/ort/ort-wasm-simd-threaded.{mjs,wasm}` is missing from the APK,
+  and fails if the bundled worker does not pin those two names.
+
+## Verified
+
+- The plain pair was booted in Node with the exact `wasmPaths` object the worker
+  now sets: the runtime initialised and reached model parsing
+  ("Failed to load model because protobuf parsing failed" on a dummy buffer),
+  which is the expected end of a successful start.
+- Error classification checked on six real strings: the ORT asyncify failure and
+  "WebAssembly backend initializing failed due to timeout" route to the new
+  runtime message; "TypeError: Failed to fetch" and "The operation was aborted"
+  stay interrupted; a 404 and out-of-memory stay on their own paths.
+- `friendly()` leaves the new runtime message verbatim.
+- `npx tsc --noEmit` clean, `npm run build` succeeds, and the built worker bundle
+  contains both pinned filenames.
+- The APK-check shell block was syntax-checked (`bash -n`) locally.
+- **Not verified on a device**: no emulator here, and the release CDN is not
+  reachable from the sandbox, so the APK was not re-downloaded and inspected.
+- Size note: the plain build is 13.6 MB; the asyncify build (25.6 MB) is left
+  out on purpose. The worker pins the plain pair, so it is never requested.
