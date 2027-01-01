@@ -55,11 +55,11 @@ Settings শিট আর নিচ থেকে খুলবে না — স�
 
 | ফাইল | সাইজ | SHA-256 |
 |---|---|---|
-| `BalaSpeak-1.0.6-release-universal.apk` | 30,249,486 B (≈28.9 MB) | `7ef45ec4830add676655041939e533bb2b6c021793724ed38abac69b090f10fb` |
+| `BalaSpeak-1.0.6-release-universal.apk` | 30,249,482 B (≈28.9 MB) | `8507006b6486ed98f0cafbfea1df1fd9d44d31270b219736824adb30a389daaa` |
 
 - versionCode `105`, versionName `1.0.6`, একই সাইনিং কী (v1+v2+v3), minSdk 23, targetSdk 36,
   ৪টি ABI (arm64-v8a, armeabi-v7a, x86, x86_64) — সব ফোনে একটাই APK।
-- CI: Build run `53065429848` (APK + unit tests), Emulator `53065429888` ও `53066896773`
+- CI: Build runs `53065429848` / `53068486263` (APK + unit tests), Emulator `53065429888` ও `53066896773`
   (ইনস্টল + লঞ্চ + স্ক্রিনশট, কোনো ক্র্যাশ নেই)।
 
 **স্ক্রিনশট:** `1.0.6-launcher-icon.png` (হোম স্ক্রিনের ডকে নতুন আইকন),
