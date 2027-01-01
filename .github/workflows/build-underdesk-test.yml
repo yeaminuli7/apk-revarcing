@@ -2,10 +2,11 @@ name: Build Underdesk test APK (artifact only)
 
 # Test build for the Capacitor app in `underdesk/mobile`.
 #
-# This workflow NEVER publishes anything: no GitHub release, no tag, no
-# `contents: write`. It builds a debug APK and uploads it as a workflow
-# artifact for testing on a phone. Debug APKs are debuggable and must not be
-# shared as the app. The signed release build stays in
+# This workflow never touches the v1.8 release. It builds a debug APK, uploads
+# it as a workflow artifact, and refreshes ONE pre-release (tag
+# `underdesk-debug-latest`, marked as a pre-release, never "latest") so there
+# is a stable download link for testing on a phone. Debug APKs are debuggable
+# and are for testing only. The signed release build stays in
 # build-underdesk-release.yml, which needs the keystore secrets.
 
 on:
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: underdesk-test-${{ github.ref }}
@@ -81,6 +82,21 @@ jobs:
           unzip -l "$APK" | tee /tmp/apk-contents.txt
           grep -q "ort-wasm-simd-threaded.mjs" /tmp/apk-contents.txt
           grep -q "ort-wasm-simd-threaded.wasm" /tmp/apk-contents.txt
+
+      - name: Refresh the debug test pre-release (not the v1.8 release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=underdesk-debug-latest
+          APK=underdesk/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          cp "$APK" /tmp/underdesk-debug-test.apk
+          NOTES="DEBUG TEST build, not the signed release and not for sharing. Built from branch arena/1229cf6f-apk-revarcing at commit ${GITHUB_SHA}. Replaced on every push to that branch."
+          gh release delete "$TAG" --yes --cleanup-tag > /dev/null 2>&1 || true
+          gh release create "$TAG" /tmp/underdesk-debug-test.apk \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Underdesk DEBUG test build (not release)" --notes "$NOTES"
+          gh release view "$TAG" --json url --jq .url
 
       - name: Upload test APK artifact
         uses: actions/upload-artifact@v4
