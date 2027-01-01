@@ -575,14 +575,49 @@ async function fetchResumable(
 
   // Join the pieces into the single entry the engine reads. A Blob of Blobs is
   // not copied into memory: the browser keeps it on disk.
+  //
+  // Every piece is checked against the size it must have before it is joined.
+  // A piece that reads back short (the cache can return less than was stored)
+  // is fetched again, instead of the whole file being rejected at the end with
+  // the same short result every time.
   const parts: Blob[] = [];
   for (let index = 0; index < count; index += 1) {
-    const hit = await cache.match(chunkKey(url, index));
-    if (!hit) throw new Error(`A part of ${url} is missing (piece ${index + 1} of ${count}).`);
-    parts.push(await hit.blob());
+    const start = index * CHUNK_BYTES;
+    const end = Math.min(total - 1, start + CHUNK_BYTES - 1);
+    const expected = end - start + 1;
+    const key = chunkKey(url, index);
+    let piece: Blob | null = null;
+    const hit = await cache.match(key);
+    if (hit) {
+      const blob = await hit.blob();
+      if (blob.size === expected) piece = blob;
+    }
+    if (!piece) {
+      await cache.delete(key);
+      const bytes = await fetchSlice(url, start, end, signal);
+      await cache.put(
+        key,
+        new Response(bytes as unknown as BodyInit, {
+          headers: { "content-type": "application/octet-stream", "x-underdesk-bytes": `${start}-${end}` },
+        }),
+      );
+      const again = await cache.match(key);
+      piece = again ? await again.blob() : null;
+      if (!piece || piece.size !== expected) {
+        // The cache is not keeping this piece whole. Clear every piece so the
+        // next attempt starts clean, and say so plainly.
+        for (let i = 0; i < count; i += 1) await cache.delete(chunkKey(url, i));
+        throw new Error(
+          `The phone's storage kept only part of ${url} (piece ${index + 1} of ${count}). ` +
+            "Free some space and download again — the download restarts from the beginning.",
+        );
+      }
+    }
+    parts.push(piece);
   }
   const whole = new Blob(parts, { type: "application/octet-stream" });
   if (whole.size !== total) {
+    for (let i = 0; i < count; i += 1) await cache.delete(chunkKey(url, i));
     throw new Error(`The file ${url} arrived with ${whole.size} of ${total} bytes. Download it again.`);
   }
   await cache.put(url, new Response(whole, { headers: { "content-type": "application/octet-stream" } }));

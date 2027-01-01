@@ -81,8 +81,6 @@ jobs:
           unzip -l "$APK" | tee /tmp/apk-contents.txt
           grep -q "ort-wasm-simd-threaded.mjs" /tmp/apk-contents.txt
           grep -q "ort-wasm-simd-threaded.wasm" /tmp/apk-contents.txt
-          # The engine asks for exactly this file name; a mismatch is the v1.7 bug.
-          grep -rq "ort-wasm-simd-threaded.mjs" ../../dist/assets || true
 
       - name: Upload test APK artifact
         uses: actions/upload-artifact@v4
