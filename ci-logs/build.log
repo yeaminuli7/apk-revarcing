@@ -13,8 +13,8 @@ For more details see https://docs.gradle.org/9.3.1/release-notes.html
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest :app:assembleDebug
-> Task :app:preBuild UP-TO-DATE
 > Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:generateDebugResources
@@ -27,25 +27,25 @@ Calculating task graph as no cached configuration is available for tasks: :app:t
 > Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
 > Task :app:compileDebugAidl
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:generateDebugRFile
 > Task :app:mergeDebugAssets
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:compressDebugAssets
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:parseDebugLocalResources
-> Task :app:generateDebugRFile
 > Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugResources
-> Task :app:checkDebugDuplicateClasses
-> Task :app:desugarDebugFileDependencies
-> Task :app:compileDebugKotlin
 > Task :app:processDebugUnitTestManifest
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
+> Task :app:compileDebugKotlin
 > Task :app:processDebugResources
 > Task :app:mergeExtDexDebug
 > Task :app:mergeLibDexDebug
-> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs
 
 > Task :app:stripDebugDebugSymbols
@@ -68,7 +68,7 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DocumentStorageScreen.kt:143:44 'val Icons.Rounded.NoteAdd: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.NoteAdd.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:160:56 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/DualPanelExplorer.kt:371:58 'val Icons.Rounded.CompareArrows: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.CompareArrows.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/NavDrawerContent.kt:248:51 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/components/NavDrawerContent.kt:246:51 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:117:17 'when' is exhaustive so 'else' is redundant here.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ApkLabScreen.kt:255:105 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/ui/tools/ToolsHubScreen.kt:45:79 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
@@ -80,8 +80,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 > Task :app:processDebugJavaRes
 > Task :app:mergeDebugJavaResource
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
@@ -94,6 +94,6 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 3m 22s
+BUILD SUCCESSFUL in 3m 42s
 47 actionable tasks: 46 executed, 1 from cache
 Configuration cache entry stored.
