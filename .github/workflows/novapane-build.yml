@@ -1,0 +1,42 @@
+name: NovaPane debug build
+
+on:
+  push:
+    branches:
+      - arena/8533ddc5-apk-revarcing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK 36
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: "36"
+          platform: "36"
+          build-tools: "36.0.0"
+
+      - name: Build NovaPane debug APK
+        working-directory: NovaPane
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: novapane-debug-apk
+          path: NovaPane/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
