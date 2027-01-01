@@ -12,6 +12,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    env:
+      # Keep the generated debug key in a known, cacheable location. The
+      # default ~/.android path is not reliably expanded by actions/cache.
+      ANDROID_USER_HOME: ${{ runner.temp }}/novapane-android
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -27,11 +31,16 @@ jobs:
         with:
           packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
 
+      - name: Prepare debug signing home
+        run: mkdir -p "$ANDROID_USER_HOME"
+
       - name: Cache debug signing key for future updates
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: novapane-debug-signing-v1
+          path: ${{ runner.temp }}/novapane-android/debug.keystore
+          key: novapane-debug-signing-v2
+          restore-keys: |
+            novapane-debug-signing-
 
       - name: Run unit tests and build NovaPane debug APK
         working-directory: NovaPane
