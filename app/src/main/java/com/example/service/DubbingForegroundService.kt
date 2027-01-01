@@ -179,7 +179,7 @@ class DubbingForegroundService : Service() {
             .setContentText(if (max > 0) "$status (${(progress * 100f / max).toInt()}%)" else status)
             // Status-bar icons must be a white silhouette; the coloured launcher art
             // only works for the app icon itself.
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_stat_balaspeak)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

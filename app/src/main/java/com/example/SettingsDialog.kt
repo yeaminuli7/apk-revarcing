@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,11 +23,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -102,24 +104,19 @@ fun SettingsModalDialog(
 
                 SettingsSheetHeader(onDismiss = onDismiss)
 
-                // The sheet must always open at the top: the AI-key text field could
-                // take focus on first layout, which made Compose scroll the list to
-                // the bottom before the user ever touched it.
+                // The sheet must always open at the top. Compose scrolls a
+                // verticalScroll container to whatever child holds focus, and the
+                // dialog window gives focus to *some* child on first layout — that is
+                // what used to open Settings half way down (fighting it with
+                // scrollTo() never worked, because the focus follow-up wins the race).
+                // So we park the initial focus on an invisible marker at the very top:
+                // the natural target of the focus follow-up is then the top itself.
                 val settingsScroll = rememberScrollState()
-                val focusManager = LocalFocusManager.current
+                val topFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) {
-                    // Compose can restore focus inside the freshly opened window a few
-                    // frames late, which yanks the list to whatever is focused. Hold the
-                    // top for the first seconds, then let the user scroll freely.
-                    var held = 0L
-                    while (held < 3_000L) {
-                        if (settingsScroll.value != 0) {
-                            focusManager.clearFocus(force = true)
-                            settingsScroll.scrollTo(0)
-                        }
-                        kotlinx.coroutines.delay(16)
-                        held += 16
-                    }
+                    kotlinx.coroutines.delay(50)   // let the dialog window attach
+                    runCatching { topFocus.requestFocus() }
+                    settingsScroll.scrollTo(0)
                 }
                 Column(
                     modifier = Modifier
@@ -128,6 +125,13 @@ fun SettingsModalDialog(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // Invisible focus anchor — keeps the sheet pinned to the top.
+                    Box(
+                        Modifier
+                            .size(1.dp)
+                            .focusRequester(topFocus)
+                            .focusable()
+                    )
 
                     // ---------------------------------------------------------------
                     // Interface language
