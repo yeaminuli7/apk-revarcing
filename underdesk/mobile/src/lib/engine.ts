@@ -400,6 +400,16 @@ export function loadedModel() {
  * not fit has to be refused here, before a single byte is loaded, instead of
  * being tried and hope for the best.
  */
+/**
+ * Share of the phone's physical memory a model's loading peak may take.
+ *
+ * Loading is what hangs the whole phone: the system starts swapping and other
+ * apps are killed before the WebView itself is. Keeping the peak under this
+ * share leaves Android room to breathe. Checked against physical RAM, not the
+ * usable figure, because the pressure comes from the whole device.
+ */
+const LOAD_PEAK_SHARE = 0.75;
+
 export function memoryVerdict(model: ModelInfo): { ok: boolean; message: string } {
   if (readKilled().includes(model.repo)) {
     return {
@@ -410,7 +420,17 @@ export function memoryVerdict(model: ModelInfo): { ok: boolean; message: string 
     };
   }
   const fit = phoneFit(model, profile);
-  if (fit.fit !== "too-large") return { ok: true, message: "" };
+  const physicalCap = profile.memoryGb * 1024 * LOAD_PEAK_SHARE;
+  if (fit.fit !== "too-large" && fit.neededMb <= physicalCap) return { ok: true, message: "" };
+  if (fit.fit !== "too-large") {
+    return {
+      ok: false,
+      message:
+        `${model.name} would need about ${Math.round(fit.neededMb)} MB while loading, more than ` +
+        `${Math.round(physicalCap)} MB this phone can safely give it, so loading it could freeze the whole phone. ` +
+        `Pick a smaller model, or 4-bit weights, or a shorter context in Settings.`,
+    };
+  }
   const needed = Math.round(fit.neededMb);
   const usable = Math.max(512, profile.memoryGb * 1024 - profile.budget.reserveMb);
   return {

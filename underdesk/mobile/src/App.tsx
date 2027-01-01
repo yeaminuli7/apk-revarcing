@@ -55,15 +55,24 @@ export function App() {
             whole app, with no way back except killing it. Switching tab clears
             the error. */}
         <ErrorBoundary resetKey={tab}>
-          {tab === "chat" && <Chat onNeedModel={() => setTab("models")} />}
-          {tab === "code" && <Code onNeedModel={() => setTab("models")} />}
+          {/* Chat, Code and Terminal stay mounted while another tab is open.
+              Unmounting them dropped a reply that was still being written:
+              the answer arrived after the screen was gone and was lost. */}
+          <div hidden={tab !== "chat"} className="h-full">
+            <Chat onNeedModel={() => setTab("models")} />
+          </div>
+          <div hidden={tab !== "code"} className="h-full">
+            <Code onNeedModel={() => setTab("models")} />
+          </div>
+          <div hidden={tab !== "terminal"} className="h-full">
+            <Terminal />
+          </div>
           {tab === "models" && (
             <div className="h-full overflow-y-auto">
               <Models />
             </div>
           )}
           {tab === "files" && <Files />}
-          {tab === "terminal" && <Terminal />}
           {tab === "settings" && prefs && (
             <div className="h-full overflow-y-auto">
               <SettingsScreen prefs={prefs} onChange={updatePrefs} />
