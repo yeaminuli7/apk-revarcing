@@ -85,3 +85,43 @@ ls /mnt/iso/efi/boot/            # ESP-তে কী কী কপি করত�
 ```
 
 এই তিনটার আউটপুট পাঠালে পথ ১/২-এর কোনটা তোমার ISO-র জন্য ঠিক, এবং হুবহু ready entry বানিয়ে দেওয়া যাবে।
+
+## 5. কোন folder-এ কোন config file? (ESP layout)
+
+GRUB EFI boot-এর নিয়মটা এক লাইনে: **firmware → `grubx64.efi` লোড করে → GRUB তার নিজের folder-এ (prefix) `grub.cfg` খোঁজে → সেই `grub.cfg` প্রয়োজনে একই folder-এর `android.cfg`-কে source করে → তারপর kernel-এর partition খুঁজে kernel/initrd লোড করে।** তাই config-এর জায়গা নির্ভর করে কোন `.efi` ফাইলটা firmware লোড করছে তার ওপর, আলাদা করে কোনো partition-এ `boot` folder লাগবে তার ওপর নয়।
+
+### তোমার setup-এর জন্য সঠিক layout (Windows-এর disk ESP)
+
+```
+ESP (FAT32, /mnt/esp হিসেবে mount করা):
+  EFI/
+    Microsoft/Boot/bootmgfw.efi     ← Windows, ছোঁবে না
+    BOOT/BOOTX64.EFI                ← Windows fallback, ছোঁবে না
+    amdandro/                       ← তুমি নতুন folder বানাবে
+      grubx64.efi
+      grub.cfg                      ← GRUB অটো-লোড করে (নাম হুবহু grub.cfg, ছোট হাতের)
+      android.cfg                   ← স্টক grub.cfg এটাকে source করে
+      *.mod, *.lst, fonts/, theme/  ← ISO-র EFI boot folder থেকে সবকিছু, শুধু .efi একা নয়
+```
+
+এবং `efibootmgr` entry-টা এই folder-টাই point করবে: `-l '\EFI\amdandro\grubx64.efi'`। GRUB ওই folder-কেই prefix হিসেবে ব্যবহার করবে, তাই একই folder-এ `grub.cfg` + `android.cfg` + module থাকলেই হলো।
+
+### "boot" নামের folder কখন লাগে?
+
+| পরিস্থিতি | config কোথায় যায় |
+|---|---|
+| **নিজের pendrive/USB থেকে UEFI boot** (firmware fallback মোড) | `EFI\BOOT\`-এর ভেতরে: `BOOTX64.EFI` (=grubx64.efi-এর কপি) + `grub.cfg` + `android.cfg` + module — USB-র নিজের ESP হলে folder-এর নাম `BOOT` হতে হবে, কারণ firmware ওই পাথটাই খোঁজে |
+| **Windows-এর disk ESP থেকে নিজের entry-তে boot** (তোমার কেস) | `EFI\amdandro\`-এ (উপরের layout) — `BOOT` folder লাগবে না, Windows-এর `EFI\BOOT\` অপরিবর্তিত থাকবে |
+| **Legacy/BIOS boot** | partition-এর root-এ `boot/grub/` folder-এ: GRUB core-এর পরের ধাপে `boot/grub/grub.cfg` লোড হয় (এই `android.cfg`-এর ৮৩-৮৫ লাইনে ISO loop boot-এ `prefix=/boot/grub` সেট করা আছে) |
+
+### একের অধিক config file থাকলে সমস্যা?
+
+**সাধারণত না — সমস্যা হয় শুধু নির্দিষ্ট কয়েকটা ক্ষেত্রে:**
+
+- ✅ **নিরাপদ:** ভিন্ন ভিন্ন folder-এ ভিন্ন `grub.cfg` (যেমন `EFI\Microsoft\` পাশে `EFI\amdandro\grub.cfg`, পুরানো `EFI\ubuntu\grub.cfg`) — boot-এর সময় GRUB শুধু **তার নিজের prefix folder-এর** `grub.cfg`-টাই লোড করে, বাকিগুলো পড়ে থাকে, কোনো conflict হয় না।
+- ✅ **নিরাপদ:** একই folder-এ `grub.cfg` + `android.cfg` + `custom.cfg` — এটা স্টক Bliss layout-ই (main `grub.cfg` → `android.cfg` source করে, শেষে `custom.cfg` source হয়, লাইন ১৫৩-১৫৭)।
+- ⚠️ **সমস্যা:** `grub.cfg` খুঁজে না পাওয়া — config অন্য folder-এ রাখলে (যেমন grubx64.efi আছে `EFI\amdandro\`-তে, কিন্তু `grub.cfg` রাখলে target ext4 partition-এ) GRUB menu ছাড়াই `grub>` prompt / rescue-তে আটকাবে। **Config সবসময় grubx64.efi-এর ঠিক একই folder-এ।**
+- ⚠️ **সমস্যা:** দুটো main config দুইভাবে `$kdir`/`$src` set করে দুটোই source করে দিলে — শেষেরটাই কার্যকর হয়, আগের entry গুলো ভুল পাথ নিয়ে তৈরি হতে পারে। এক folder-এ একটাই `grub.cfg` রাখো; বাড়তি entry লাগলে `custom.cfg`-এ যোগ করো।
+- ⚠️ **মনোযোগ:** একই folder-এ দুটো `grub.cfg` নামের ফাইল রাখা যায় না (filesystem একই নাম দুবার নেয় না) — "একাধিক config" বলতে ভিন্ন নামের ফাইল (`android.cfg`, `custom.cfg`) বা ভিন্ন folder-এর কথা বোঝায়, দুটোতেই উপরের নিয়ম।
+
+**সারসংক্ষেপ:** Target (ext4) partition-এ শুধু Android-এর ফাইল (`kernel`, `initrd.img`, `system.*`, `data/`) — কোনো config সেখানে লাগবে না। সব GRUB config ESP-র `EFI\amdandro\` folder-এ, `grubx64.efi`-এর ঠিক পাশে।
