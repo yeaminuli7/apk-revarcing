@@ -13,8 +13,7 @@ import java.io.File
  * storage root, every public sub-folder (Download, Pictures, ...) and "/"
  * as if they were separate devices, each with its own duplicated capacity bar.
  *
- * Public shortcut folders are *not* volumes; see
- * [WorkspaceRepository.publicStorageDirectories].
+ * Public shortcut folders are *not* volumes and are not listed here.
  */
 object StorageVolumes {
 

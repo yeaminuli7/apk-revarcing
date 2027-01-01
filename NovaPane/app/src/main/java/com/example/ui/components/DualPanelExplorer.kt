@@ -35,8 +35,6 @@ import com.example.data.*
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalNovaColors
 import com.example.viewmodel.NovaUiState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -44,7 +42,6 @@ fun DualPanelExplorerScreen(
     state: NovaUiState,
     rootPath: String,
     extPath: String?,
-    deviceStoragePath: String?,
     recycleBinPath: String,
     onOpenDrawer: () -> Unit,
     onSelectPanel: (PanelSide) -> Unit,
@@ -61,12 +58,12 @@ fun DualPanelExplorerScreen(
     onToggleHidden: () -> Unit,
     onToggleBookmark: (String) -> Unit,
     onOpenBookmarks: () -> Unit,
-    onOpenTargetAppProvider: () -> Unit,
     onSetAsHome: (String) -> Unit,
     onSwapPanels: () -> Unit,
     onOpenSettings: () -> Unit,
     onExitApp: () -> Unit,
     onOpenImport: () -> Unit,
+    canNavigateUp: (PanelSide) -> Boolean,
     onNavigateUp: (PanelSide) -> Unit,
     onHistoryBack: (PanelSide) -> Unit,
     onHistoryForward: (PanelSide) -> Unit,
@@ -92,7 +89,6 @@ fun DualPanelExplorerScreen(
     val active = state.activePanel
     val isInRecycleBin = active.currentPath == recycleBinPath
     var menuExpanded by remember { mutableStateOf(false) }
-    var rightMenuExpanded by remember { mutableStateOf(false) }
 
     val primaryDisk = state.storageStats.firstOrNull()
     val folderCount = remember(active.filteredEntries) { active.filteredEntries.count { it.isDirectory } }
@@ -274,33 +270,6 @@ fun DualPanelExplorerScreen(
                         }
                     }
                 }
-                // Right overflow remains available in selection and browse modes.
-                Box {
-                    IconButton(
-                        onClick = { rightMenuExpanded = true },
-                        modifier = Modifier.testTag("right_overflow_menu_button")
-                    ) {
-                        Icon(
-                            Icons.Rounded.MoreVert,
-                            contentDescription = "More options",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = rightMenuExpanded,
-                        onDismissRequest = { rightMenuExpanded = false },
-                        containerColor = nova.menuSurface
-                    ) {
-                        OverflowMenuItem(Icons.Rounded.FolderOpen, "Target app storage") {
-                            rightMenuExpanded = false
-                            onOpenTargetAppProvider()
-                        }
-                        OverflowMenuItem(Icons.Rounded.Settings, "Storage preferences") {
-                            rightMenuExpanded = false
-                            onOpenSettings()
-                        }
-                    }
-                }
                 IconButton(
                     onClick = onOpenDrawer,
                     modifier = Modifier.testTag("drawer_menu_button")
@@ -340,7 +309,7 @@ fun DualPanelExplorerScreen(
                     isRecycleBin = panelState.currentPath == recycleBinPath,
                     rootPath = rootPath,
                     extPath = extPath,
-                    deviceStoragePath = deviceStoragePath,
+                    canNavigateUp = { canNavigateUp(side) },
                     modifier = modifier,
                     showPermissions = state.showPermissions,
                     compactDensity = state.compactDensity,
@@ -588,7 +557,7 @@ private fun FlushFilePane(
     isRecycleBin: Boolean,
     rootPath: String,
     extPath: String?,
-    deviceStoragePath: String? = null,
+    canNavigateUp: () -> Boolean,
     modifier: Modifier = Modifier,
     onActivate: () -> Unit,
     onNavigateUp: () -> Unit,
@@ -634,15 +603,6 @@ private fun FlushFilePane(
                 }
             }
     ) {
-        val cue = panel.folderTransitionCue
-        var cueVisible by remember(cue?.id) { mutableStateOf(cue != null) }
-        LaunchedEffect(cue?.id) {
-            cueVisible = cue != null
-            if (cue != null) {
-                delay(650)
-                cueVisible = false
-            }
-        }
         // Subtle razor active indicator line at top of active window
         Box(
             modifier = Modifier
@@ -650,38 +610,6 @@ private fun FlushFilePane(
                 .height(2.dp)
                 .background(if (isActive) MaterialTheme.colorScheme.primary else Color.Transparent)
         )
-
-        if (cueVisible && cue != null) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shadowElevation = 4.dp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        if (cue.entering) Icons.Rounded.FolderOpen else Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        text = if (cue.entering) {
-                            "Entered ${File(cue.toPath).name.ifEmpty { cue.toPath }}"
-                        } else {
-                            "Left ${File(cue.fromPath).name.ifEmpty { cue.fromPath }}"
-                        },
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
 
         // Compact inline banner ONLY when inside an archive or Recycle Bin
         if (panel.isInsideArchive && panel.archiveFilePath != null) {
@@ -756,11 +684,7 @@ private fun FlushFilePane(
             }
 
             else -> {
-                val canGoUp = panel.isInsideArchive || panel.searchQuery != null ||
-                    (panel.currentPath != "/" &&
-                        panel.currentPath != rootPath &&
-                        panel.currentPath != extPath &&
-                        (deviceStoragePath == null || panel.currentPath != deviceStoragePath))
+                val canGoUp = canNavigateUp()
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

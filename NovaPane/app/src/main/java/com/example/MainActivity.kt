@@ -266,23 +266,16 @@ private fun NovaPaneApp(
         }
     }
 
-    BackHandler(
-        enabled = (startupPermissionFlow && !state.storageAccessGranted) ||
-            drawerState.isOpen ||
-            state.currentScreen != AppScreen.Explorer ||
-            state.activePanel.hasSelection ||
-            state.activePanel.isInsideArchive ||
-            state.activePanel.searchQuery != null ||
-            (state.activePanel.currentPath != rootPath &&
-                state.activePanel.currentPath != extPath &&
-                (deviceStoragePath == null || state.activePanel.currentPath != deviceStoragePath))
-    ) {
+    BackHandler(enabled = true) {
         if (startupPermissionFlow && !state.storageAccessGranted) {
             onExitApp()
         } else if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
-        } else {
-            viewModel.navigateBack()
+        } else if (!viewModel.navigateBack()) {
+            // At a real navigation root, preserve the usual exit behavior.
+            // Shared-storage roots are not roots anymore, so back can climb
+            // through /storage/emulated/0 and its accessible parents.
+            onExitApp()
         }
     }
 
@@ -298,12 +291,12 @@ private fun NovaPaneApp(
                             storageStats = state.storageStats,
                             documentStorages = state.documentStorages,
                             storageAccessGranted = state.storageAccessGranted,
-                            quickFolders = viewModel.repository.publicStorageDirectories,
                             privilegedEnabled = state.rootBackendEnabled,
                             androidDataPath = deviceStoragePath?.let { "$it/Android/data" },
                             darkTheme = state.darkTheme,
                             onNavigatePlace = ::navigateToPlace,
                             onOpenDocumentStorage = viewModel::openDocumentStorage,
+                            onOpenTargetAppProvider = { viewModel.openScreen(AppScreen.TargetAppProvider) },
                             onAddLocalStorage = { localStorageLauncher.launch(null) },
                             onRemoveDocumentStorage = viewModel::removeDocumentStorage,
                             onRequestStorageAccess = { requestStorageAccess() },
@@ -322,7 +315,6 @@ private fun NovaPaneApp(
                         state = state,
                         rootPath = rootPath,
                         extPath = extPath,
-                        deviceStoragePath = deviceStoragePath,
                         recycleBinPath = recycleBinPath,
                         onOpenDrawer = { scope.launch { drawerState.open() } },
                         onSelectPanel = viewModel::setActivePanel,
@@ -343,14 +335,12 @@ private fun NovaPaneApp(
                         onToggleHidden = viewModel::toggleShowHidden,
                         onToggleBookmark = viewModel::toggleBookmark,
                         onOpenBookmarks = { viewModel.openScreen(AppScreen.Bookmarks) },
-                        onOpenTargetAppProvider = {
-                            viewModel.openScreen(AppScreen.TargetAppProvider)
-                        },
                         onSetAsHome = viewModel::setAsHome,
                         onSwapPanels = viewModel::swapPanels,
                         onOpenSettings = { viewModel.openScreen(AppScreen.Settings) },
                         onExitApp = onExitApp,
                         onOpenImport = { importLauncher.launch(arrayOf("*/*")) },
+                        canNavigateUp = viewModel::canNavigateUp,
                         onNavigateUp = { side -> viewModel.navigateUp(side) },
                         onHistoryBack = viewModel::navigateHistoryBack,
                         onHistoryForward = viewModel::navigateHistoryForward,

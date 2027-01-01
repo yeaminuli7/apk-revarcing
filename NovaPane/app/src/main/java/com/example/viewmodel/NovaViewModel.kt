@@ -353,10 +353,6 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         val cacheKey = "$path\n${previousPanel.sortField}\n${previousPanel.sortOrder}\n$showHidden"
         val cached = if (useCache) directoryCache[cacheKey] else null
         val shouldPush = recordHistory && path != previousPath && !wasInsideArchive
-        val entering = isChildPath(path, previousPath)
-        val cue = if (path != previousPath) {
-            FolderTransitionCue(requestId, previousPath, path, entering)
-        } else null
 
         updatePanel(side) { panel ->
             val newHistory = if (shouldPush) {
@@ -374,8 +370,7 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                 errorMessage = null,
                 searchQuery = null,
                 isContentSearch = false,
-                highlightedEntryPath = highlightPath,
-                folderTransitionCue = cue ?: panel.folderTransitionCue
+                highlightedEntryPath = highlightPath
             )
         }
 
@@ -408,12 +403,6 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-    }
-
-    private fun isChildPath(child: String, parent: String): Boolean {
-        val childFile = File(child).absoluteFile
-        val parentFile = File(parent).absoluteFile
-        return childFile != parentFile && childFile.path.startsWith(parentFile.path.trimEnd('/') + "/")
     }
 
     private fun isCurrentNavigationRequest(side: PanelSide, requestId: Long, path: String): Boolean {
@@ -499,6 +488,16 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Whether the panel can move to a real parent without crossing a protected root. */
+    fun canNavigateUp(side: PanelSide): Boolean {
+        val panel = getPanel(side)
+        if (panel.searchQuery != null || panel.isInsideArchive) return true
+        val current = File(panel.currentPath)
+        if (repository.isNavigationRoot(current.absolutePath)) return false
+        val parent = current.parentFile ?: return false
+        return repository.canAccessPath(parent.absolutePath)
+    }
+
     fun navigateUp(side: PanelSide): Boolean {
         val panel = getPanel(side)
         if (panel.searchQuery != null) {
@@ -516,15 +515,10 @@ class NovaViewModel(application: Application) : AndroidViewModel(application) {
                 true
             }
         }
-        val curr = File(panel.currentPath)
-        if (repository.isNavigationRoot(curr.absolutePath)) return false
-        val parent = curr.parentFile
-        return if (parent != null && repository.canAccessPath(parent.absolutePath)) {
-            navigatePanel(side, parent.absolutePath, highlightPath = panel.currentPath)
-            true
-        } else {
-            false
-        }
+        if (!canNavigateUp(side)) return false
+        val parent = File(panel.currentPath).parentFile ?: return false
+        navigatePanel(side, parent.absolutePath, highlightPath = panel.currentPath)
+        return true
     }
 
     fun setSort(side: PanelSide, field: SortField, order: SortOrder) {

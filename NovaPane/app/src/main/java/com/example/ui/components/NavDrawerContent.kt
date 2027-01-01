@@ -26,7 +26,6 @@ import com.example.data.AppScreen
 import com.example.data.DocumentStorageEntry
 import com.example.data.StorageStats
 import com.example.ui.theme.LocalNovaColors
-import java.io.File
 
 @Composable
 fun NavDrawerContent(
@@ -34,12 +33,12 @@ fun NavDrawerContent(
     storageStats: List<StorageStats>,
     documentStorages: List<DocumentStorageEntry>,
     storageAccessGranted: Boolean,
-    quickFolders: List<File> = emptyList(),
     privilegedEnabled: Boolean = false,
     androidDataPath: String? = null,
     darkTheme: Boolean,
     onNavigatePlace: (String) -> Unit,
     onOpenDocumentStorage: (DocumentStorageEntry) -> Unit,
+    onOpenTargetAppProvider: () -> Unit,
     onAddLocalStorage: () -> Unit,
     onRemoveDocumentStorage: (String) -> Unit,
     onRequestStorageAccess: () -> Unit,
@@ -125,6 +124,7 @@ fun NavDrawerContent(
                             onClick = {
                                 drawerMenuExpanded = false
                                 onAddLocalStorage()
+                                onCloseDrawer()
                             }
                         )
                         DropdownMenuItem(
@@ -186,25 +186,12 @@ fun NavDrawerContent(
                     documentStorages.forEach { storage ->
                         DocumentStorageRow(
                             storage = storage,
-                            onOpen = { onOpenDocumentStorage(storage) },
+                            onOpen = {
+                                onCloseDrawer()
+                                onOpenDocumentStorage(storage)
+                            },
                             onRemove = { onRemoveDocumentStorage(storage.uri) }
                         )
-                    }
-                    // Quick public folders: shortcuts into the internal volume,
-                    // not separate storage devices with their own capacity.
-                    if (quickFolders.isNotEmpty()) {
-                        Text(
-                            "Quick folders",
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-                            color = nova.mutedText,
-                            fontSize = 11.sp
-                        )
-                        quickFolders.forEach { folder ->
-                            DrawerSimpleRow(Icons.Rounded.FolderOpen, folder.name, MaterialTheme.colorScheme.onSurfaceVariant) {
-                                onNavigatePlace(folder.absolutePath)
-                                onCloseDrawer()
-                            }
-                        }
                     }
                     if (privilegedEnabled) {
                         DrawerSimpleRow(Icons.Rounded.Dns, "Root directory /", MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -220,8 +207,9 @@ fun NavDrawerContent(
                     }
                     DrawerSimpleRow(Icons.Rounded.Add, "Add local / SAF storage", MaterialTheme.colorScheme.onSurfaceVariant) {
                         onAddLocalStorage()
+                        onCloseDrawer()
                     }
-                    if (storageStats.isEmpty() && documentStorages.isEmpty() && quickFolders.isEmpty()) {
+                    if (storageStats.isEmpty() && documentStorages.isEmpty()) {
                         Text(
                             "No storage locations",
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
@@ -268,6 +256,10 @@ fun NavDrawerContent(
                     DrawerSimpleRow(Icons.Rounded.Memory, "Device Info", MaterialTheme.colorScheme.onSurfaceVariant) {
                         onCloseDrawer()
                         onOpenScreen(AppScreen.DeviceInfo)
+                    }
+                    DrawerSimpleRow(Icons.Rounded.FolderOpen, "Target app storage", MaterialTheme.colorScheme.onSurfaceVariant) {
+                        onCloseDrawer()
+                        onOpenTargetAppProvider()
                     }
                 }
             }

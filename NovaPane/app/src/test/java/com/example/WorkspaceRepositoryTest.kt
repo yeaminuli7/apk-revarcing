@@ -132,6 +132,28 @@ class WorkspaceRepositoryTest {
     }
 
     @Test
+    fun sharedStorageParentsAreNotNavigationRoots() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = WorkspaceRepository(context)
+
+        assertFalse(repository.isNavigationRoot("/storage/emulated/0"))
+        assertFalse(repository.isNavigationRoot("/storage/emulated"))
+        assertFalse(repository.isNavigationRoot("/storage"))
+        assertTrue(repository.isNavigationRoot("/"))
+    }
+
+    @Test
+    fun protectedStorageRemainsProtectedWhileParentsAreBrowsable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = WorkspaceRepository(context)
+
+        assertFalse(repository.isPrivilegedPath("/storage/emulated"))
+        assertFalse(repository.isPrivilegedPath("/storage"))
+        assertTrue(repository.isPrivilegedPath("/storage/emulated/0/Android/data"))
+        assertTrue(repository.isPrivilegedPath("/storage/emulated/0/Android/obb"))
+    }
+
+    @Test
     fun savedNullProviderMetadataStaysNullInsteadOfBecomingTargetApp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val repository = WorkspaceRepository(context)

@@ -1,8 +1,5 @@
 package com.example.ui.tools
 
-import android.app.ActivityManager
-import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,8 +25,11 @@ import com.example.ui.components.formatFileSize
 import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalNovaColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -231,9 +232,33 @@ fun DeviceInfoScreen(
 ) {
     val nova = LocalNovaColors.current
     val context = LocalContext.current
-    val memInfo = remember {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    var snapshot by remember { mutableStateOf<DeviceInfoSnapshot?>(null) }
+    var frameRateFps by remember { mutableStateOf<Float?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(refreshKey) {
+        snapshot = null
+        frameRateFps = null
+        snapshot = withContext(Dispatchers.IO) { DeviceInfoCollector.collect(context) }
+    }
+
+    // Compose's frame clock gives a real UI frame-rate sample without adding
+    // a permission or a background sensor service to this screen.
+    LaunchedEffect(refreshKey) {
+        val sampleStart = withFrameNanos { it }
+        var lastFrame = sampleStart
+        var frames = 0
+        while (System.nanoTime() - sampleStart < 750_000_000L) {
+            val now = withFrameNanos { it }
+            if (now > lastFrame) {
+                frames += 1
+                lastFrame = now
+            }
+        }
+        val elapsedNanos = lastFrame - sampleStart
+        if (elapsedNanos > 0L) {
+            frameRateFps = frames * 1_000_000_000f / elapsedNanos
+        }
     }
 
     Scaffold(
@@ -243,7 +268,15 @@ fun DeviceInfoScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 },
-                title = { Text("Device & Storage Info") }
+                title = { Text("Device & Storage Info") },
+                actions = {
+                    IconButton(
+                        onClick = { refreshKey += 1 },
+                        modifier = Modifier.testTag("device_info_refresh")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh device info")
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -254,34 +287,78 @@ fun DeviceInfoScreen(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(storageStats) { st ->
-                val pct = if (st.totalBytes > 0) (st.usedBytes.toFloat() / st.totalBytes).coerceIn(0f, 1f) else 0f
-                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(st.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                        LinearProgressIndicator(
-                            progress = { pct },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                        )
-                        Text(
-                            "Used: ${formatFileSize(st.usedBytes)} / ${formatFileSize(st.totalBytes)} (${formatFileSize(st.freeBytes)} free)",
-                            fontFamily = JetBrainsMonoFamily,
-                            fontSize = 10.5.sp,
-                            color = nova.mutedText
-                        )
+            val current = snapshot
+            if (current == null) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else {
+                item {
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Memory & runtime", style = MaterialTheme.typography.titleSmall, color = nova.warning)
+                            InfoLine("RAM used", "${formatFileSize(current.memory.usedBytes)} (${formatPercent(current.memory.usedPercent)})")
+                            InfoLine("RAM free", formatFileSize(current.memory.freeBytes))
+                            InfoLine("RAM total", formatFileSize(current.memory.totalBytes))
+                            InfoLine("Low-memory threshold", formatFileSize(current.memoryThresholdBytes))
+                            InfoLine("Low memory now", if (current.lowMemory) "Yes" else "No")
+                            InfoLine("JVM heap used", "${formatFileSize(current.heap.usedBytes)} / ${formatFileSize(current.heap.allocatedBytes)}")
+                            InfoLine("JVM heap free", formatFileSize(current.heap.freeBytes))
+                            InfoLine("JVM heap max", formatFileSize(current.heap.maxBytes))
+                            InfoLine(
+                                "Frame rate",
+                                frameRateFps?.let { "${String.format(Locale.US, "%.1f", it)} fps" } ?: "Measuring…"
+                            )
+                        }
+                    }
+                }
+                item {
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("Device & CPU", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                            InfoLine("Device", "${current.manufacturer} ${current.model}")
+                            InfoLine("Brand / device", "${current.brand} / ${current.device}")
+                            InfoLine("Product", current.product)
+                            InfoLine("Android", "${current.androidVersion} (API ${current.apiLevel}) · ${current.codename}")
+                            InfoLine("Security patch", current.securityPatch)
+                            InfoLine("Build", "${current.buildId} · ${current.hardware}")
+                            InfoLine("CPU cores", current.cpuCores.toString())
+                            InfoLine("CPU architecture", current.supportedAbis.joinToString(", "))
+                            InfoLine("OS architecture", current.osArch)
+                            InfoLine("Kernel", current.kernelVersion ?: "Unavailable")
+                            InfoLine("Java runtime", "${current.javaRuntimeName} ${current.javaVersion}")
+                            InfoLine("Java vendor", current.javaVendor)
+                            InfoLine("OS", "${current.osName} ${current.osVersion}")
+                        }
                     }
                 }
             }
             item {
-                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Hardware & Runtime", style = MaterialTheme.typography.titleSmall, color = nova.warning)
-                        InfoLine("Device", "${Build.MANUFACTURER} ${Build.MODEL}")
-                        InfoLine("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                        InfoLine("Supported ABIs", Build.SUPPORTED_ABIS.joinToString(", "))
-                        InfoLine("System RAM", "${formatFileSize(memInfo.availMem)} free / ${formatFileSize(memInfo.totalMem)}")
-                        InfoLine("JVM Heap", "${formatFileSize(Runtime.getRuntime().totalMemory())} allocated")
-                        InfoLine("CPU Cores", Runtime.getRuntime().availableProcessors().toString())
+                Text("Storage volumes", style = MaterialTheme.typography.titleSmall, color = nova.warning)
+            }
+            if (storageStats.isEmpty()) {
+                item { Text("No mounted storage volumes reported", color = nova.mutedText, fontSize = 12.sp) }
+            } else {
+                items(storageStats, key = { it.path }) { st ->
+                    val usedPercent = if (st.totalBytes > 0L) {
+                        (st.usedBytes.toDouble() / st.totalBytes * 100.0).coerceIn(0.0, 100.0).toFloat()
+                    } else 0f
+                    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(st.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(st.path, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp, color = nova.mutedText)
+                            LinearProgressIndicator(
+                                progress = { usedPercent / 100f },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                            InfoLine("Used", "${formatFileSize(st.usedBytes)} (${formatPercent(usedPercent)})")
+                            InfoLine("Free", formatFileSize(st.freeBytes))
+                            InfoLine("Total", formatFileSize(st.totalBytes))
+                            InfoLine("Type", "${st.kind.name.replace('_', ' ')}${if (st.removable) " · removable" else ""}")
+                            st.uuid?.let { InfoLine("Volume ID", it) }
+                        }
                     }
                 }
             }
@@ -289,11 +366,27 @@ fun DeviceInfoScreen(
     }
 }
 
+private fun formatPercent(value: Float): String = String.format(Locale.US, "%.1f%%", value)
+
 @Composable
 private fun InfoLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            value,
+            fontFamily = JetBrainsMonoFamily,
+            fontSize = 11.sp,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

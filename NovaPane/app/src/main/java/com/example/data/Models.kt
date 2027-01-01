@@ -94,8 +94,7 @@ data class PanelState(
     val searchQuery: String? = null,
     val isContentSearch: Boolean = false,
     val scrollIndex: Int = 0,
-    val highlightedEntryPath: String? = null,
-    val folderTransitionCue: FolderTransitionCue? = null
+    val highlightedEntryPath: String? = null
 ) {
     val isInsideArchive: Boolean get() = archiveFilePath != null
     val hasSelection: Boolean get() = selectedKeys.isNotEmpty()
@@ -129,14 +128,6 @@ data class DocumentStorageEntry(
     val uri: String,
     val targetPackage: String? = null,
     val providerAuthority: String? = null
-)
-
-/** A short, non-blocking indication of a folder transition in one panel. */
-data class FolderTransitionCue(
-    val id: Long,
-    val fromPath: String,
-    val toPath: String,
-    val entering: Boolean
 )
 
 data class OperationLogEntry(

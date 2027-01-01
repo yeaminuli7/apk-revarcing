@@ -65,18 +65,6 @@ class WorkspaceRepository(private val context: Context) {
      * in the drawer. Exposed only after the user grants the appropriate access.
      */
     val deviceStorageDir: File? get() = StorageVolumes.primaryDirectory(context)
-    val publicStorageDirectories: List<File>
-        get() = deviceStorageDir?.let { root ->
-            listOf(
-                File(root, Environment.DIRECTORY_DOWNLOADS),
-                File(root, Environment.DIRECTORY_DOCUMENTS),
-                File(root, Environment.DIRECTORY_PICTURES),
-                File(root, Environment.DIRECTORY_MUSIC),
-                File(root, Environment.DIRECTORY_MOVIES),
-                File(root, Environment.DIRECTORY_DCIM)
-            )
-        }.orEmpty()
-
     private val prefs = context.getSharedPreferences("novapane_prefs", Context.MODE_PRIVATE)
 
     private val workspaceInitLock = Any()
@@ -119,8 +107,13 @@ class WorkspaceRepository(private val context: Context) {
                 getRecycleMetadata().associateBy { it.trashName }
             } else emptyMap()
 
-            val children = dir.listFiles()?.toList()
-                ?: throw IllegalStateException("Cannot read folder: $dirPath")
+            val listedChildren = dir.listFiles()?.toList()
+            val children = if (!listedChildren.isNullOrEmpty()) {
+                listedChildren
+            } else {
+                storageParentFallback(dir) ?: listedChildren
+                    ?: throw IllegalStateException("Cannot read folder: $dirPath")
+            }
             val entries = children
                 .filter { file ->
                     if (file.name == ".novapane_initialized") return@filter false
@@ -132,6 +125,34 @@ class WorkspaceRepository(private val context: Context) {
                 }
             sortEntries(entries, sortField, sortOrder)
         }
+    }
+
+    /**
+     * Some Android releases hide /storage children from java.io even when the
+     * parent itself is readable. Use mounted-volume metadata only for these two
+     * public parents; never use it to enumerate a protected child directory.
+     */
+    private fun storageParentFallback(dir: File): List<File>? {
+        val mounted = runCatching {
+            StorageVolumes.list(context).map { File(it.path) }
+        }.getOrDefault(emptyList())
+        val candidates = when (dir.absolutePath) {
+            "/storage/emulated" -> mounted.filter {
+                it.parentFile?.absolutePath == "/storage/emulated"
+            } + File("/storage/emulated/0")
+            "/storage" -> listOf(File("/storage/emulated")) + mounted.filter {
+                it.parentFile?.absolutePath == "/storage"
+            }
+            else -> return null
+        }
+        return candidates.asSequence()
+            .filter { candidate ->
+                candidate.exists() && candidate.isDirectory &&
+                    !isPrivilegedPath(candidate.absolutePath) &&
+                    canAccessPath(candidate.absolutePath)
+            }
+            .distinctBy { it.absolutePath }
+            .toList()
     }
 
     suspend fun listArchiveEntries(
@@ -926,14 +947,19 @@ class WorkspaceRepository(private val context: Context) {
     }
 
     fun isSharedStoragePath(path: String): Boolean {
-        val root = deviceStorageDir?.canonicalFile ?: return false
-        val candidate = File(path).canonicalFile
+        val candidate = runCatching { File(path).canonicalFile }.getOrElse { File(path).absoluteFile }
         externalAppDir?.canonicalFile?.let { appExternal ->
             if (candidate == appExternal || candidate.path.startsWith(appExternal.path + File.separator)) {
                 return false
             }
         }
-        return candidate == root || candidate.path.startsWith(root.path + File.separator)
+        // Check every mounted volume, not only the primary /storage/emulated/0
+        // root. Otherwise an SD/USB path can look accessible before permission
+        // is granted and then fail later during directory enumeration.
+        return StorageVolumes.list(context).any { volume ->
+            val root = runCatching { File(volume.path).canonicalFile }.getOrElse { File(volume.path).absoluteFile }
+            candidate == root || candidate.path.startsWith(root.path + File.separator)
+        }
     }
 
     fun canAccessPath(path: String): Boolean {
@@ -994,7 +1020,9 @@ class WorkspaceRepository(private val context: Context) {
         if (candidate == rootDir.canonicalFile) return true
         if (externalAppDir?.canonicalFile == candidate) return true
         if (candidate == File("/").canonicalFile) return true
-        return deviceStorageDir?.canonicalFile == candidate
+        // Shared-storage roots are browsable parents, not navigation boundaries.
+        // In particular, /storage/emulated/0 can move up to /storage/emulated.
+        return false
     }
 
     private fun ensureStorageAccess(path: String) {
