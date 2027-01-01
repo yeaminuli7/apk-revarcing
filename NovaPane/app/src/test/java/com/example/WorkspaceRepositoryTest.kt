@@ -3,6 +3,8 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.PrivilegedMode
+import com.example.data.SortField
+import com.example.data.SortOrder
 import com.example.data.WorkspaceRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -10,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -155,6 +158,23 @@ class WorkspaceRepositoryTest {
             // still require an explicitly enabled privileged backend.
             assertTrue(repository.canBrowsePath("/"))
             assertFalse(repository.canAccessPath("/"))
+        } finally {
+            repository.setPrivilegedMode(previousMode)
+        }
+    }
+
+    @Test
+    fun readableRootCanBeListedWithoutEnablingPrivilegedBackend() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = WorkspaceRepository(context)
+        val previousMode = repository.privilegedMode
+        repository.setPrivilegedMode(PrivilegedMode.NONE)
+        try {
+            assumeTrue(repository.canBrowsePath("/"))
+            val root = repository.listDirectory(
+                "/", showHidden = true, sortField = SortField.NAME, sortOrder = SortOrder.ASC
+            ).getOrThrow()
+            assertTrue("Root listing must include the visible system folders", root.any { it.name == "etc" })
         } finally {
             repository.setPrivilegedMode(previousMode)
         }

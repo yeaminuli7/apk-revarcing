@@ -209,7 +209,7 @@ fun NavDrawerContent(
                     }
                     if (storageStats.isEmpty() && documentStorages.isEmpty()) {
                         Text(
-                            "No storage locations",
+                            "No mounted storage volumes",
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                             color = nova.mutedText,
                             fontSize = 12.sp

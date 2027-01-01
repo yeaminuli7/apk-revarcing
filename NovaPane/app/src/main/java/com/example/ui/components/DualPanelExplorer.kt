@@ -229,7 +229,9 @@ fun DualPanelExplorerScreen(
                         val pathTitle = when {
                             active.searchQuery != null -> "Search: ${active.searchQuery}"
                             active.isInsideArchive -> "${File(active.archiveFilePath!!).name}/${active.archiveInternalPath}"
-                            else -> formatDisplayPath(active.currentPath, rootPath, extPath) + "/"
+                            else -> formatDisplayPath(active.currentPath, rootPath, extPath).let { path ->
+                                if (path == "/") path else "$path/"
+                            }
                         }
                         Text(
                             text = pathTitle,
