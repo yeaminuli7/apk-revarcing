@@ -120,7 +120,7 @@ fun NavDrawerContent(
                         containerColor = nova.menuSurface
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Add SAF storage (user grant)") },
+                            text = { Text("Add local / SAF storage") },
                             leadingIcon = { Icon(Icons.Rounded.Add, null) },
                             onClick = {
                                 drawerMenuExpanded = false
@@ -218,7 +218,7 @@ fun NavDrawerContent(
                             }
                         }
                     }
-                    DrawerSimpleRow(Icons.Rounded.Add, "Add SAF storage folder", MaterialTheme.colorScheme.onSurfaceVariant) {
+                    DrawerSimpleRow(Icons.Rounded.Add, "Add local / SAF storage", MaterialTheme.colorScheme.onSurfaceVariant) {
                         onAddLocalStorage()
                     }
                     if (storageStats.isEmpty() && documentStorages.isEmpty() && quickFolders.isEmpty()) {

@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -607,13 +608,23 @@ private fun FlushFilePane(
         if (isActive) nova.panelActiveBg else nova.panelInactiveBg,
         label = "paneBg"
     )
-    val borderColor = if (isActive) nova.panelActiveBorder else nova.panelInactiveBorder
+    val borderColor by animateColorAsState(
+        if (isActive) nova.panelActiveBorder else nova.panelInactiveBorder,
+        label = "paneBorderColor"
+    )
+    val borderWidth by animateDpAsState(
+        if (isActive) 3.dp else 1.dp,
+        label = "paneBorderWidth"
+    )
     val displayed = panel.filteredEntries
 
     Column(
         modifier = modifier
             .background(bgColor)
-            .border(if (isActive) 2.dp else 1.dp, borderColor)
+            .border(borderWidth, borderColor, RoundedCornerShape(6.dp))
+            // Keep the border visible around the whole pane instead of letting
+            // the scrolling content paint over its outer edge.
+            .padding(2.dp)
             .clickable(onClick = onActivate)
             .pointerInput(onActivate) {
                 var wasPressed = false

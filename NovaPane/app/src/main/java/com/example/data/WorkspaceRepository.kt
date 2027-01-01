@@ -1026,10 +1026,10 @@ class WorkspaceRepository(private val context: Context) {
             buildList {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
-                    val label = item.optString("label").ifBlank { "Local storage" }
-                    val uri = item.optString("uri")
-                    val targetPackage = item.optString("targetPackage").ifBlank { null }
-                    val providerAuthority = item.optString("providerAuthority").ifBlank { null }
+                    val label = nullableJsonString(item, "label") ?: "Local storage"
+                    val uri = item.optString("uri").trim()
+                    val targetPackage = nullableJsonString(item, "targetPackage")
+                    val providerAuthority = nullableJsonString(item, "providerAuthority")
                     if (uri.startsWith("content://")) {
                         add(DocumentStorageEntry(label, uri, targetPackage, providerAuthority))
                     }
@@ -1038,7 +1038,16 @@ class WorkspaceRepository(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /** JSON null and legacy literal "null" values both mean no target provider. */
+    private fun nullableJsonString(item: JSONObject, key: String): String? {
+        val value = item.opt(key) ?: return null
+        if (value == JSONObject.NULL) return null
+        return value.toString().trim()
+            .takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    }
+
     fun addDocumentStorage(uri: Uri): Result<DocumentStorageEntry> = runCatching {
+        require(DocumentsContract.isTreeUri(uri)) { "Choose a provider folder, not a single document" }
         persistDocumentStorage(uri, null, null, null)
     }
 
@@ -1071,12 +1080,26 @@ class WorkspaceRepository(private val context: Context) {
         providerAuthority: String?,
         targetLabel: String?
     ): DocumentStorageEntry {
+        require(DocumentsContract.isTreeUri(uri)) { "Choose a provider folder, not a single document" }
         val resolver = context.contentResolver
-        val readWrite = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val readWrite = read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         try {
             resolver.takePersistableUriPermission(uri, readWrite)
         } catch (_: SecurityException) {
-            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                // Some providers are read-only. Keep the grant only when
+                // Android explicitly supports persisting it.
+                resolver.takePersistableUriPermission(uri, read)
+            } catch (error: SecurityException) {
+                throw SecurityException(
+                    "This provider does not allow persistent access. Choose another local folder.",
+                    error
+                )
+            }
+        }
+        if (resolver.persistedUriPermissions.none { it.uri == uri }) {
+            throw SecurityException("Android did not persist access for this provider root")
         }
         val entry = DocumentStorageEntry(
             label = targetLabel ?: documentLabel(uri),
@@ -1115,10 +1138,17 @@ class WorkspaceRepository(private val context: Context) {
     fun removeDocumentStorage(uri: String) {
         val locations = getDocumentStorages().filterNot { it.uri == uri }
         prefs.edit().putString("document_storages_json", locations.toJsonArray().toString()).apply()
+        val parsedUri = Uri.parse(uri)
         runCatching {
             context.contentResolver.releasePersistableUriPermission(
-                Uri.parse(uri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                parsedUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                parsedUri,
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
         }
     }

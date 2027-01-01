@@ -12,6 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.json.JSONArray
+import org.json.JSONObject
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.UUID
@@ -126,6 +128,47 @@ class WorkspaceRepositoryTest {
             } finally {
                 base.deleteRecursively()
             }
+        }
+    }
+
+    @Test
+    fun savedNullProviderMetadataStaysNullInsteadOfBecomingTargetApp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repository = WorkspaceRepository(context)
+        val prefs = context.getSharedPreferences("novapane_prefs", Context.MODE_PRIVATE)
+        val key = "document_storages_json"
+        val previous = prefs.getString(key, null)
+        try {
+            val stored = JSONArray()
+            stored.put(
+                JSONObject()
+                    .put("label", "home")
+                    .put("uri", "content://com.termux.documents/tree/primary%3ANovaPane")
+                    .put("targetPackage", JSONObject.NULL)
+                    .put("providerAuthority", JSONObject.NULL)
+            )
+            // Older builds could write the literal string "null" after a
+            // failed read. It must be treated the same way as JSON null.
+            stored.put(
+                JSONObject()
+                    .put("label", "legacy")
+                    .put("uri", "content://com.example.documents/tree/primary%3ADocs")
+                    .put("targetPackage", "null")
+                    .put("providerAuthority", "null")
+            )
+            prefs.edit().putString(key, stored.toString()).commit()
+
+            val entries = repository.getDocumentStorages()
+            assertEquals(2, entries.size)
+            entries.forEach {
+                assertNull(it.targetPackage)
+                assertNull(it.providerAuthority)
+            }
+            // A user-granted SAF root must not enter target-app verification.
+            assertTrue(repository.verifyTargetDocumentStorage(entries.first()).isSuccess)
+        } finally {
+            if (previous == null) prefs.edit().remove(key).commit()
+            else prefs.edit().putString(key, previous).commit()
         }
     }
 }
