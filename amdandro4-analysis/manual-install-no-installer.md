@@ -203,3 +203,36 @@ Windows লাগবে না হলে: disk GPT করে প্রথমে 
 - **শুধু Android, Windows ফেলে দেবে** → Variant C
 
 ISO-টা GitHub Release থেকে পেলেই এই গাইডের template-এর জায়গায় আসল ফাইলের নাম, আসল `linux` parameter আর সঠিক `grub.cfg` entry বসিয়ে চূড়ান্ত সংস্করণ দেওয়া হবে।
+
+---
+
+## Format / resize করে আগের ফাইলগুলো ফেরত রাখলে আগের মতো চলবে?
+
+**হ্যাঁ, চলবে — যদি নিচের শর্তগুলো মেলে।** Partition-এর পরিচয় (নম্বর, UUID, সাইজ) আসলে গুরুত্বপূর্ণ নয়; গুরুত্বপূর্ণ হলো ভেতরে কী আছে আর কোন filesystem-এ আছে:
+
+| জিনিস | Format/resize-এর প্রভাব |
+|---|---|
+| **System ফাইল** (`kernel`, `initrd.img`, `system.*`) | কোনো প্রভাব নেই। একই path-এ (`/amdandro/` বা root) একই filesystem-এ (ext4) ফেরত রাখলেই আগের মতো boot হবে |
+| **Data** (apps/settings, `data/` folder বা `data.img`) | Backup **সম্পূর্ণ আর permission-সহ** হতে হবে (নিচে সঠিক পদ্ধতি)। শুধু system ফাইল ফেরত রাখলে fresh install-এর মতো চলবে, পুরানো apps/settings থাকবে না |
+| **GRUB entry** | আমাদের `search --file /amdandro/kernel` entry UUID/partition নম্বরের ওপর নির্ভর করে না, তাই format (নতুন UUID) বা partition নম্বর বদলালেও চলবে। কিন্তু কোথাও `(hd0,gpt3)` বা `--fs-uuid` hard-code করা থাকলে সেটা ভাঙবে — entry আপডেট করতে হবে |
+| **Partition সাইজ** | বড় করা নিরাপদ। ছোট করা যায় শুধু ফাঁকা জায়গা থাকলে, আর ছোট করার পরেও system+data+ভবিষ্যতের apps-এর জন্য যথেষ্ট ফাঁকা জায়গা থাকতে হবে। ব্যবহৃত জায়গার চেয়ে ছোট করা যায় না |
+| **Filesystem type** | একই রাখতে হবে। ext4 → ext4 হলে উপরের সব প্রযোজ্য। ext4 → NTFS/FAT32 করলে `data/` folder পদ্ধতি ভাঙবে, `data.img` লাগবে (permissions Linux filesystem ছাড়া ঠিকমতো থাকে না) |
+
+### সঠিক backup/restore পদ্ধতি (Live Linux থেকে)
+
+Windows দিয়ে NTFS/FAT32-এ কপি করলে Linux permission, ownership আর symlink নষ্ট হয় — ফাইল দেখতে একই থাকলেও Android-এর data ভাঙতে পারে (app crash/bootloop)। তাই Live Linux থেকেই tar দিয়ে করো:
+
+```bash
+# Backup (target partition mount করা অবস্থায়, root হিসেবে — permission সংরক্ষণের জন্য)
+sudo tar --xattrs --acls -czpf /mnt/backup/amdandro-backup.tar.gz -C /mnt/target amdandro
+
+# Format/resize-এর পর নতুন partition-এ restore
+sudo mount /dev/<TARGET> /mnt/target
+sudo tar --xattrs --acls -xzpf /mnt/backup/amdandro-backup.tar.gz -C /mnt/target
+
+# যাচাই — filesystem ঠিক আছে কিনা, ফাইলগুলো এসেছে কিনা
+sudo e2fsck -fn /dev/<TARGET>     # resize-এর পর অবশ্যই, unmounted অবস্থায়
+ls -lh /mnt/target/amdandro/
+```
+
+সতর্কতা: (ক) Resize/format শুধু **unmounted** target partition-এ করবে, কখনো ESP বা Windows partition-এ নয় — এই প্রশ্নের প্রেক্ষাপট হলো শুধু AmdAndro-এর নিজের partition। (খ) Format করলে নতুন UUID তৈরি হয় — কোনো config-এ UUID লেখা থাকলে আপডেট করো (আমাদের `search --file` entry-তে লাগে না)। (গ) Restore-এর পর path হুবহু আগের মতো হতে হবে — `SRC=/amdandro` থাকলে ফাইল আবার `/amdandro/`-তেই রাখতে হবে, root-এ ফেললে entry মিলবে না।
