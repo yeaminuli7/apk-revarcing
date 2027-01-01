@@ -2,6 +2,20 @@ AmdAndro4.iso — ISO MANIFEST / PERMANENT STORAGE RECORD
 =========================================================
 Created: 2027-01-01 (Dhaka, BD)
 Status: SOURCE VERIFIED, BINARY NOT YET IN ARCHIVE (see "Why" below)
+Update 2027-01-01 (phase 2):
+- Exact installer error (user-reported, paraphrased):
+  "This is not an EFI System Partition" — even though the selected
+  partition contains Windows files and Linux EFI files. Root-cause
+  narrowed: Android-x86/Bliss installer make_esp() only greps
+  `fdisk -l` output for "EFI System" (GPT ef00) / "EFI (FAT-12/16/32)"
+  (MBR 0xEF); partition CONTENTS are never checked. See README.md
+  phase-2 section + installer-esp-check-reference.sh.
+- Target machine: SATA disk, Windows installed (GPT/MBR unknown yet —
+  PowerShell Get-Disk/Get-Partition output requested to decide).
+- ISO delivery chosen by user: GitHub Release upload
+  (tag amdandro4-iso-v1 on yeaminuli7/apk-revarcing), link pending.
+  NOTE: GitHub asset limit is 2 GB/file; if the 2.1 GB ISO is rejected,
+  split into <900 MB parts (split -b 900M) in the same release.
 
 Source
 ------
@@ -46,9 +60,15 @@ Option A (best): upload AmdAndro4.iso DIRECTLY as a chat attachment
   in the next message. It lands in the workspace, the agent splits it
   into <100 MB parts (part000, part001, ...) and uploads every part to
   BOTH folders above, then records SHA-256 of the joined file here.
-Option B: upload the .iso to a GitHub Release of apk-revarcing
-  (github.com is reachable from this sandbox) and paste the release
-  download URL here. Agent downloads, verifies, splits to Drive/Dropbox.
+Option B (CHOSEN by user, 2027-01-01): upload the .iso to a GitHub
+  Release of apk-revarcing, tag amdandro4-iso-v1
+  (https://github.com/yeaminuli7/apk-revarcing/releases/new),
+  and paste the release URL here. Agent downloads, verifies, splits
+  to Drive/Dropbox. WARNING: GitHub release assets are limited to
+  2 GB per file and the ISO is shown as 2.1 GB on Gofile — if the
+  single upload is rejected, split first:
+      split -b 900M -d AmdAndro4.iso AmdAndro4.iso.part-
+  and upload all parts to the same release, stating the part order.
 Option C: download on your own PC with download-gofile.sh (in this
   folder) or yt-dlp, then use Option A/B to hand the file over.
   Splitting alone (your PC, 95 MB parts) also works:

@@ -7,6 +7,62 @@
 
 ---
 
+---
+
+## 🔴 আপডেট (2027-01-01, তোমার উত্তরের পর): এররটা হুবহু চেনা গেছে
+
+তুমি জানালে: partition select করলে installer বলে **"এটি EFI partition নয়"**, অথচ ওই partition-এর ভেতরেই Windows-এর ফাইল আছে, Linux-এর bootable/EFI ফাইলও আছে। টার্গেট ডিস্ক **SATA**, তাতে **Windows আছে** (GPT/MBR জানা নেই)।
+
+Android-x86/Bliss installer-এর `make_esp()` ফাংশনে হুবহু এই dialog-ই আছে — `"This is not an EFI System Partition, please check again"` — এবং একই অভিজ্ঞতার রিপোর্ট আছে: partition select করার পর "this is not an EFI partition" বলে installer restart হয়ে যায়, কারণ কোডটা partition-এর **type** চেক করে [1](https://www.reddit.com/r/Androidx86/comments/1h2sjzm/uefi_system_detected_cannot_install_bliss_os/)। মূল স্ক্রিপ্টের ওই অংশটা `installer-esp-check-reference.sh`-এ রাখা আছে (BlissOS/bootable_newinstaller, commit bec189c, লাইন 1004–1049)।
+
+**চেকটা ঠিক এইরকম (সারসংক্ষেপ):**
+
+```sh
+ESP_CHECK_GPT=$(fdisk -l | grep "EFI System"         | grep "/dev/$1" | awk '{print $1}')
+ESP_CHECK_MBR=$(fdisk -l | grep "EFI (FAT-12/16/32)" | grep "/dev/$1" | awk '{print $1}')
+# দুটোর একটাও "/dev/$1"-এর সমান না হলে → "This is not an EFI System Partition"
+```
+
+মানে installer **partition-এর ভেতরের ফাইল দেখে না মোটেও** — Windows/Linux EFI ফাইল থাকা না-থাকা এখানে অপ্রাসঙ্গিক। সে শুধু দেখে `fdisk -l`-এর আউটপুটে ওই partition-এর পাশে এই দুটো লেখার একটা আছে কিনা:
+
+- **GPT ডিস্ক:** partition-এর type GUID `ef00` (…C12A7328…) হলেই fdisk লেখে `EFI System`।
+- **MBR ডিস্ক:** partition-এর type byte `0xEF` হলেই fdisk লেখে `EFI (FAT-12/16/32)`।
+
+### তোমার কেসে সম্ভাব্য কারণ (নতুন ranking)
+
+1. **Partition type ঠিক `ef00`/`0xEF` নয় (সবচেয়ে সম্ভাব্য)।** GPT-তে Windows ESP সাধারণত `ef00` হয়, কিন্তু partition-টা যদি `Microsoft basic data` (EBD0A0A2…) বা অন্য GUID-এ টাইপ করা থাকে — ভেতরে যতই Windows/Linux EFI ফোল্ডার থাকুক — fdisk `Microsoft basic data` ছাপবে, `EFI System` নয় → রিজেক্ট। MBR ডিস্ক হলে একই ঘটনা: FAT32 partition type `0x0C` ("W95 FAT32 (LBA)") হলে fdisk `EFI (FAT-12/16/32)` ছাপে না → রিজেক্ট। *ফাইল প্রমাণ করে না partition-টা ESP-type — type GUID/byte-ই প্রমাণ।*
+2. **এই ISO-র `fdisk`-এর আউটপুট ফরম্যাট আলাদা।** Installer initrd-তে busybox fdisk থাকলে তার `-l` আউটপুটে "EFI System" লেখাই নাও থাকতে পারে — তাহলে আসল ESP থাকলেও সবসময় রিজেক্ট করবে। এটা হলে দোষ ISO-র installer-এর, তোমার ডিস্কের নয়। ISO হাতে পেলেই (GitHub Release থেকে) নিশ্চিত হওয়া যাবে কোন fdisk আর কোন চেক AmdAndro4 ব্যবহার করে।
+3. fdisk `/dev/sdaN` নামে ছাপে না / তুমি যে partition select করছ সেটা আসলে অন্য disk-এর (USB stick-এর নিজের EFI partition-টা ভুলে select করা ইত্যাদি)।
+
+### ১ মিনিটে নিশ্চিত হওয়ার উপায় (Windows থেকেই, কিছু মুছে না)
+
+Windows-এ PowerShell (Admin) চালাও:
+
+```powershell
+Get-Disk | Format-Table Number,FriendlyName,PartitionStyle,Size
+Get-Partition -DiskNumber 0 | Format-List PartitionNumber,Type,GptType,MbrType,Size
+```
+
+- `PartitionStyle: GPT` আর ওই partition-এর `GptType: {c12a7328-f81f-11d2-ba4b-00a0c93ec93b}`, `Type: System` → partition আসল ESP-ই। তাহলে কারণ অবশ্যই (2) — ISO-র installer/fdisk বাগ।
+- `GptType` অন্য GUID (`ebd0a0a2-…` basic data) অথবা `PartitionStyle: MBR` আর `MbrType: 12` (0x0C) → কারণ (1)। Type বদলে `ef00`/`0xEF` করলেই installer চিনবে, **ডাটা না মুছেই** — ধাপগুলো `partition-checklist.md`-এর নতুন "ধাপ ০.৫"-এ আছে (সাবধানে, সঠিক disk/partition নম্বর বেছে)।
+
+Installer-এর নিজের shell থেকেও দেখা যায় (ESP select স্ক্রিনে "Open command-line shell"):
+
+```sh
+fdisk -l | grep -E "Disklabel|EFI|FAT|Microsoft"
+blkid /dev/sda*
+```
+
+fdisk ওই partition-এর পাশে কী লেখে, সেটাই আসল উত্তর।
+
+### ISO পাঠানোর উপায় (তুমি বেছে নিয়েছ: GitHub Release)
+
+1. <https://github.com/yeaminuli7/apk-revarcing/releases/new> → Tag: `amdandro4-iso-v1` (Create new tag) → Title: `AmdAndro4.iso` → নিচে asset হিসেবে `AmdAndro4.iso` attach করে **Publish release**।
+2. ⚠️ GitHub-এর asset লিমিট **ফাইলপ্রতি 2 GB**। Gofile-এ সাইজ 2.1 GB দেখাচ্ছে — যদি upload error দেয়, ফাইলটা ভাগ করে দাও: `split -b 900M -d AmdAndro4.iso AmdAndro4.iso.part-` (Linux/Git-Bash) — part গুলো একই release-এ attach করো, নামের ক্রমটা এখানে বলে দিও, আমি জোড়া লাগিয়ে SHA-256 যাচাই করব।
+3. Release-এর লিংকটা এই চ্যাটে পেস্ট করো — আমি sandbox থেকে download করে `extract-and-analyze.py` চালাব, installer-এর নিজের ESP-check কোডটা বের করে (1) নাকি (2) সেটা চূড়ান্তভাবে বলব, দরকার হলে patched installer স্ক্রিপ্টও বানিয়ে দেব।
+
+---
+
 ## তুমি যা বললে (সংক্ষেপে)
 
 > ISO-র মধ্যে অনেক প্রবলেম আছে, সেগুলো খুঁজে বের করো। মেইন প্রবলেম: পার্টিশন বুঝতে পারে না — ইনস্টলেশনে গেলে **EFI পার্টিশন খুঁজে পায় না**, আর পেলেও **সিলেক্ট করে দিলে তবুও বলে…** *(মেসেজটা এখানে কেটে গেছে — ঠিক কোন এরর/লেখাটা আসে সেটা জানা দরকার, নিচে প্রশ্ন আছে।)*
@@ -55,13 +111,15 @@ Android-x86 জাতীয় ISO-র installer (UEFI মোডে) নিজ�
 | `ISO-MANIFEST.txt` | ISO-র সোর্স, স্থায়ী স্টোরেজ (Drive/Dropbox), ডাউনলোড/আর্কাইভের উপায় |
 | `download-gofile.sh` | তোমার নিজের PC-তে চালালে Gofile লিংক থেকে ISO ডাউনলোড (resumable) + SHA-256 |
 | `extract-and-analyze.py` | ISO পেলেই চালাও: El Torito EFI বুট আছে কিনা, `BOOTX64.EFI`/`grubx64.efi` আছে কিনা, grub.cfg, initrd-র ভেতরের installer স্ক্রিপ্টে ESP খোঁজার লজিক — সব যাচাই করে রিপোর্ট বানায় (শুধু Python, কোনো এক্সটার্নাল টুল লাগে না) |
-| `partition-checklist.md` | টার্গেট PC-তে BIOS→USB→পার্টিশন→ইনস্টল ধাপে ধাপে + ডিবাগ কমান্ড (lsblk/blkid/fdisk/efibootmgr) |
+| `partition-checklist.md` | টার্গেট PC-তে BIOS→USB→পার্টিশন→ইনস্টল ধাপে ধাপে + ডিবাগ কমান্ড (lsblk/blkid/fdisk/efibootmgr) + Windows PowerShell থেকে GPT/MBR ও ESP type যাচাই |
+| `installer-esp-check-reference.sh` | Bliss/Android-x86 installer-এর `make_esp()` চেকের excerpt (commit bec189c) — "This is not an EFI System Partition" এররটা ঠিক কোন শর্তে আসে তার প্রমাণ |
 | `iso/` | ISO-টা এখানে রাখার জায়গা (`.gitkeep` সহ; `.iso` ফাইল git-এ যাবে না — সাইজ >100 MB বলে GitHub নেবে না, স্থায়ী কপি Drive-এ) |
 
 ## এরপর কী লাগবে (তুমি দিলেই কাজ এগিয়ে যাবে)
 
-1. **ঠিক কোন এররটা আসে?** স্ক্রিনের লেখা হুবহু, বা একটা ছবি। (তোমার মেসেজ "তবুও বলে…" বলে থেমে গেছে।)
-2. **ISO-টা এই চ্যাটে অ্যাটাচ** করে দাও (সবচেয়ে সহজ), অথবা GitHub Release-এ দিয়ে লিংক দাও — `ISO-MANIFEST.txt`-এর Option A/B।
-3. টার্গেট মেশিন: ডিস্ক NVMe না SATA না eMMC? ডিস্কে GPT না MBR? Windows আগে থেকে ছিল কিনা, ESP আছে কিনা (`partition-checklist.md` ধাপ ০–২ দেখে নাও)।
+1. ~~ঠিক কোন এররটা আসে?~~ ✅ পাওয়া গেছে: *"This is not an EFI System Partition"* জাতীয় লেখা (উপরে আপডেট দেখো)।
+2. **GitHub Release-এর লিংক** (`amdandro4-iso-v1`) — উপরের নির্দেশ অনুযায়ী ISO (অথবা <900 MB করে split part) attach করে লিংকটা এই চ্যাটে দাও।
+3. **Windows PowerShell-এর আউটপুট** (১ মিনিটের কাজ, উপরে কমান্ড আছে): `Get-Disk` + `Get-Partition` — GPT নাকি MBR, আর ওই partition-এর `GptType`/`MbrType` কী। এটাই (1) vs (2) কারণ আলাদা করে দেবে।
+4. টার্গেট মেশিন: ✅ **SATA ডিস্ক, Windows আছে** (GPT/MBR অজানা — উপরের নং ৩-এই জানা যাবে)।
 
 ISO হাতে পেলে আমি যেগুলো **নিশ্চিতভাবে** যাচাই করব: ISO hybrid কিনা, El Torito-তে EFI বুট ইমেজ আছে কিনা, EFI ইমেজে `BOOTX64.EFI` + `grubx64.efi` + `grub.cfg` ঠিক আছে কিনা (grub.cfg-এর root পার্টিশন পাথ ভুল থাকলে ESP সিলেক্ট করেও বুট ফেইল করে), installer স্ক্রিপ্ট ESP খোঁজে কোন শর্তে (`ef00` GUID? vfat? esp ফ্ল্যাগ? শুধু একই ডিস্কে?), কার্নেলে NVMe/eMMC ড্রাইভার আছে কিনা, আর Secure Boot সাইনিং-এর অবস্থা।
