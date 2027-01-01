@@ -17,8 +17,8 @@ Calculating task graph as no cached configuration is available for tasks: :app:t
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResources
+> Task :app:generateDebugBuildConfig
 > Task :app:packageDebugResources
 > Task :app:processDebugNavigationResources
 > Task :app:javaPreCompileDebug
@@ -29,33 +29,33 @@ Calculating task graph as no cached configuration is available for tasks: :app:t
 > Task :app:extractDeepLinksDebug
 > Task :app:compileDebugNavigationResources
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
-> Task :app:mergeDebugAssets
-> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
-> Task :app:compressDebugAssets
 > Task :app:processDebugMainManifest
+> Task :app:mergeDebugAssets
+> Task :app:parseDebugLocalResources
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
-> Task :app:parseDebugLocalResources
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:generateDebugRFile
-> Task :app:checkDebugDuplicateClasses
-> Task :app:desugarDebugFileDependencies
+> Task :app:compressDebugAssets
 > Task :app:processDebugUnitTestManifest
-> Task :app:mergeDebugResources
-> Task :app:compileDebugKotlin
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
+> Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugJniLibFolders
-> Task :app:processDebugResources
 > Task :app:mergeDebugNativeLibs
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
 
-> Task :app:packageDebugUnitTestForUnitTest
-> Task :app:generateDebugUnitTestConfig
+> Task :app:checkDebugDuplicateClasses
+> Task :app:validateSigningDebug
+> Task :app:mergeDebugResources
+> Task :app:compileDebugKotlin
+> Task :app:mergeExtDexDebug
+> Task :app:mergeLibDexDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
-> Task :app:validateSigningDebug
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
 
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/java/com/example/data/ApkReverseEngine.kt:494:66 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ByteArray'.
@@ -94,6 +94,6 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/app/src/main/ja
 
 [Incubating] Problems report is available at: file:///home/runner/work/apk-revarcing/apk-revarcing/NovaPane/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 3m 29s
+BUILD SUCCESSFUL in 4m 32s
 47 actionable tasks: 46 executed, 1 from cache
 Configuration cache entry stored.
