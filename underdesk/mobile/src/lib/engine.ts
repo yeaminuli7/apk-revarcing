@@ -66,6 +66,62 @@ let loadedRepo: string | null = null;
 let loadedDtype: Dtype | null = null;
 let loadedContext = 0;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Loads that Android killed.
+ *
+ * When the runtime builds a session and the system closes the WebView, there is
+ * no exception: the app just restarts. So the repository is written down when
+ * the runtime stage starts and cleared when the job ends. Finding it still
+ * written at startup means the last load killed the app; that model is refused
+ * from then on, so reopening the app does not crash the same way again.
+ */
+const LOADING_KEY = "underdesk.loadingRepo";
+const KILLED_KEY = "underdesk.killedLoads";
+let loadingRepo: string | null = null;
+
+function readKilled(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(KILLED_KEY) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+function writeKilled(list: string[]) {
+  try {
+    localStorage.setItem(KILLED_KEY, JSON.stringify(list));
+  } catch {
+    // Storage full or blocked: the check simply does not remember.
+  }
+}
+
+function clearLoadingMark() {
+  loadingRepo = null;
+  try {
+    localStorage.removeItem(LOADING_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+function noteKilledAtStartup() {
+  try {
+    const repo = localStorage.getItem(LOADING_KEY);
+    if (!repo) return;
+    const list = readKilled();
+    if (!list.includes(repo)) writeKilled([...list, repo]);
+    localStorage.removeItem(LOADING_KEY);
+  } catch {
+    // No storage, no memory of crashes.
+  }
+}
+noteKilledAtStartup();
+
+/** Lets a person try a model again after a smaller setting or a new phone. */
+export function forgetKilledLoad(repo: string) {
+  writeKilled(readKilled().filter((r) => r !== repo));
+}
 let profile: Profile = detect();
 let settings: EngineSettings = {
   dtype: "auto",
@@ -239,6 +295,14 @@ function start(): Worker {
       scheduleIdle();
     } else if (msg.type === "stage") {
       // The bytes are on the phone; the runtime is now building the session.
+      // From here on a crash is the runtime's doing, so write the repo down.
+      if (msg.stage === "loading" && loadingRepo) {
+        try {
+          localStorage.setItem(LOADING_KEY, loadingRepo);
+        } catch {
+          // Without storage the crash simply is not remembered.
+        }
+      }
       job.onProgress?.({ progress: 1, file: "__loading__" });
       publish({ progress: 1, notice: msg.stage === "loading" ? "loading" : "" });
     } else if (msg.type === "files") {
@@ -278,6 +342,7 @@ function start(): Worker {
 /** Removes a job from the map and lets the queue move on. */
 function finish(id: number) {
   pending.delete(id);
+  clearLoadingMark();
   doneResolvers.get(id)?.();
   doneResolvers.delete(id);
 }
@@ -336,6 +401,14 @@ export function loadedModel() {
  * being tried and hope for the best.
  */
 export function memoryVerdict(model: ModelInfo): { ok: boolean; message: string } {
+  if (readKilled().includes(model.repo)) {
+    return {
+      ok: false,
+      message:
+        `${model.name} closed the app the last time it loaded on this phone, so it is not started again. ` +
+        `Pick a smaller model, or 4-bit weights, or lower the context window in Settings.`,
+    };
+  }
   const fit = phoneFit(model, profile);
   if (fit.fit !== "too-large") return { ok: true, message: "" };
   const needed = Math.round(fit.neededMb);
@@ -412,6 +485,7 @@ export function load(model: ModelInfo, onProgress?: (p: Progress) => void, optio
     }
   }
   const options = resolved(model);
+  loadingRepo = options_.downloadOnly ? null : model.repo;
   publish({ state: "loading", error: "", progress: 0, repo: model.repo });
   const id = nextId++;
   if (options_.downloadOnly) activeDownload = id;
