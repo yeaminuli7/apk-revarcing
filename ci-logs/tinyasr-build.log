@@ -5,10 +5,10 @@
 
 [1m== rust: arm64-v8a (aarch64-linux-android)[0m
    Compiling tinyasr v0.1.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinyasr-build)
-    Finished `release` profile [optimized] target(s) in 23.86s
+    Finished `release` profile [optimized] target(s) in 15.55s
 
 [1m== link: arm64-v8a -> libtinyasr_jni.so[0m
--rwxr-xr-x 1 runner runner 895K Jan  2 03:18 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+-rwxr-xr-x 1 runner runner 895K Jan  2 03:33 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
 
 [1m== rust: armeabi-v7a (armv7-linux-androideabi)[0m
    Compiling tinyasr v0.1.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinyasr-build)
@@ -25,19 +25,19 @@ warning: unstable feature specified for `-Ctarget-feature`: `vfp4`
   = note: for more information, see issue #162235 <https://github.com/rust-lang/rust/issues/162235>
 
 warning: `tinyasr` (lib) generated 2 warnings
-    Finished `release` profile [optimized] target(s) in 12.39s
+    Finished `release` profile [optimized] target(s) in 10.37s
 
 [1m== link: armeabi-v7a -> libtinyasr_jni.so[0m
--rwxr-xr-x 1 runner runner 629K Jan  2 03:18 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinyasr_jni.so
+-rwxr-xr-x 1 runner runner 629K Jan  2 03:33 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinyasr_jni.so
 
 [1m== rust: x86_64 (x86_64-linux-android)[0m
    Compiling tinyasr v0.1.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinyasr-build)
-    Finished `release` profile [optimized] target(s) in 15.27s
+    Finished `release` profile [optimized] target(s) in 13.76s
 
 [1m== link: x86_64 -> libtinyasr_jni.so[0m
--rwxr-xr-x 1 runner runner 1.3M Jan  2 03:19 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinyasr_jni.so
+-rwxr-xr-x 1 runner runner 1.3M Jan  2 03:33 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinyasr_jni.so
 
 [1m== done[0m
--rwxr-xr-x 1 runner runner 895K Jan  2 03:18 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
--rwxr-xr-x 1 runner runner 629K Jan  2 03:18 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinyasr_jni.so
--rwxr-xr-x 1 runner runner 1.3M Jan  2 03:19 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinyasr_jni.so
+-rwxr-xr-x 1 runner runner 895K Jan  2 03:33 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinyasr_jni.so
+-rwxr-xr-x 1 runner runner 629K Jan  2 03:33 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinyasr_jni.so
+-rwxr-xr-x 1 runner runner 1.3M Jan  2 03:33 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinyasr_jni.so
