@@ -16,21 +16,21 @@ Daemon will be stopped at the end of the build
 > Task :app:preReleaseBuild UP-TO-DATE
 > Task :app:mergeReleaseJniLibFolders
 > Task :app:mergeReleaseNativeLibs
-> Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseBuildConfig
+> Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseResources
 
 > Task :app:stripReleaseDebugSymbols
-Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libtinyasr_jni.so, libtranslate_jni.so. Run with --info option to learn more.
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libtinyasr_jni.so, libtinytranslate_jni.so, libtranslate_jni.so. Run with --info option to learn more.
 
 > Task :app:packageReleaseResources
 > Task :app:extractReleaseNativeSymbolTables
 > Task :app:processReleaseNavigationResources
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:parseReleaseLocalResources
+> Task :app:javaPreCompileRelease
 > Task :app:generateReleaseRFile
 > Task :app:mergeReleaseArtProfile
-> Task :app:javaPreCompileRelease
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:checkReleaseAarMetadata
 > Task :app:compileReleaseNavigationResources
@@ -45,10 +45,10 @@ The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml 
 
 > Task :app:processReleaseManifest
 > Task :app:extractProguardFiles
-> Task :app:processReleaseManifestForPackage
 > Task :app:mergeReleaseStartupProfile
 > Task :app:generateReleaseAssets UP-TO-DATE
 > Task :app:mergeReleaseAssets
+> Task :app:processReleaseManifestForPackage
 > Task :app:compressReleaseAssets
 > Task :app:extractReleaseVersionControlInfo
 > Task :app:collectReleaseDependencies
@@ -60,8 +60,8 @@ The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml 
 > Task :app:kspReleaseKotlin
 > Task :app:compileReleaseKotlin
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/SettingsDialog.kt:530:54 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:675:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:865:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:678:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:868:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:90:31 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:156:37 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:307:81 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
@@ -116,5 +116,5 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 3m 39s
+BUILD SUCCESSFUL in 5m 4s
 50 actionable tasks: 50 executed
