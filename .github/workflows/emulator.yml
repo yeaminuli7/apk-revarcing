@@ -147,6 +147,26 @@ jobs:
             adb shell input tap 255 97 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
 
+            # --- offline translation engine (tinytranslate) ---
+            # The tab row is already scrolled; "Translator" is the third tab.
+            adb shell input tap 255 97 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 3 || true
+            adb exec-out screencap -p > ci-logs/screen-translator.png 2>&1 || true
+            true
+            # Scroll to the offline card and start the download it offers.
+            for attempt in 1 2 3 4; do
+              python3 scripts/ci_ui.py tap "Download pack" >> ci-logs/emulator.txt 2>&1 && break
+              adb shell input swipe 160 480 160 200 300 >> ci-logs/emulator.txt 2>&1 || true
+              sleep 1 || true
+            done
+            true
+            sleep 3 || true
+            adb exec-out screencap -p > ci-logs/screen-translate-download-start.png 2>&1 || true
+            sleep 200 || true
+            adb exec-out screencap -p > ci-logs/screen-translate-packs.png 2>&1 || true
+            python3 scripts/ci_ui.py list >> ci-logs/ui-translate.txt 2>&1 || true
+            adb logcat -d | grep -iE "tinytranslate" | tail -20 >> ci-logs/emulator.txt 2>&1 || true
+
             adb shell input tap 290 48 >> ci-logs/emulator.txt 2>&1 || true
             sleep 5 || true
             sleep 2 || true

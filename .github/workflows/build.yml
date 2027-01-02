@@ -128,7 +128,9 @@ jobs:
         run: |
           set -e
           mkdir -p staging
-          cp app/build/outputs/apk/release/app-release.apk staging/BalaSpeak-1.1.0-release-universal.apk
+          VERSION=$(sed -n 's/^ *versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          cp app/build/outputs/apk/release/app-release.apk \
+             "staging/BalaSpeak-${VERSION}-release-universal.apk"
           ls -lh staging
           sha256sum staging/*.apk | tee staging/SHA256SUMS.txt
           echo "APK_SIZE=$(du -h staging/*.apk | cut -f1)" >> "$GITHUB_ENV"
@@ -136,7 +138,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BalaSpeak-1.1.0-apk
+          name: BalaSpeak-1.2.0-apk
           path: staging/*
           if-no-files-found: error
           compression-level: 0
@@ -150,7 +152,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f artifacts
           if git diff --cached --quiet; then echo "no changes"; exit 0; fi
-          git commit -m "ci: BalaSpeak 1.1.0 release APK [skip ci]"
+          git commit -m "ci: BalaSpeak 1.2.0 release APK [skip ci]"
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
@@ -177,23 +179,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG=v1.1.0-ym
-          NOTES=/tmp/notes-slim.md
+          VERSION=$(sed -n 's/^ *versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          TAG="v${VERSION}-ym"
+          NOTES=/tmp/notes-release.md
           {
-            echo "BalaSpeak 1.1.0 — release build (new package com.balaspeak.ym)."
-            echo "Fixes the crash on launch (ML Kit classes were being renamed by R8) and"
-            echo "replaces every bitmap icon with a scalable vector (SVG) mark."
+            echo "BalaSpeak ${VERSION} — release build (package \`com.balaspeak.ym\`)."
             echo
-            echo "Every voice comes from the phone's own speech engine (Google Speech"
-            echo "Services / Samsung TTS / …): nothing is downloaded, nothing is bundled."
+            echo "**Translate offline, the way people actually talk.** The offline card now"
+            echo "offers two engines: tinytranslate (Apache-2.0, 82 languages) or the small"
+            echo "Google packs. tinytranslate is downloaded once from the upstream project —"
+            echo "25 MB shared core + about 10 MB per language, stored in the app, nothing"
+            echo "bundled in the APK and nothing uploaded."
             echo
-            echo "- \`BalaSpeak-1.0.6-release-universal.apk\` — R8-minified, signed with the"
-            echo "  stable release key (size ${{ env.APK_SIZE }})."
+            echo "Because the model takes an explicit register bit, every subtitle line is"
+            echo "translated as everyday speech instead of textbook sentences: hard or formal"
+            echo "source words become the word a native speaker would use, idioms get their"
+            echo "natural equivalent, and cue numbers/timestamps are never touched. You only"
+            echo "pick the languages — the style is built into the app."
+            echo
+            echo "The same plain-speech rules are part of the online (Gemini) transcription"
+            echo "prompt, and 1.1.0's on-device transcriber (TinyASR, 22 languages) is unchanged."
+            echo
+            echo "- \`BalaSpeak-${VERSION}-release-universal.apk\` — R8-minified, signed with the"
+            echo "  stable release key (size ${{ env.APK_SIZE }}); native engines for"
+            echo "  arm64-v8a / armeabi-v7a / x86_64."
             echo "- \`SHA256SUMS.txt\` — checksum of the APK."
             echo
-            echo "**If installation fails:** uninstall any older BalaSpeak build first"
-            echo "(previous versions may use a different signing key), then install again."
-            echo "On Android 6/7 the installer needs the v1 signature - it is included."
+            echo "**Package name:** \`com.balaspeak.ym\`, unchanged since 1.1.0 — this update"
+            echo "installs straight over 1.1.0 and keeps your settings. On Android 6/7 the"
+            echo "installer needs the v1 signature, which is included."
           } > "$NOTES"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" staging/*.apk staging/SHA256SUMS.txt --clobber

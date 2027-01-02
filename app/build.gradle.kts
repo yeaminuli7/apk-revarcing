@@ -14,8 +14,8 @@ android {
     applicationId = "com.balaspeak.ym"
     minSdk = 23   // Android 6.0 — androidx.core 1.18 / Compose 1.10 refuse to go lower
     targetSdk = 36
-    versionCode = 106
-    versionName = "1.1.0"
+    versionCode = 107
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
