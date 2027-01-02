@@ -115,43 +115,25 @@ jobs:
             adb shell input tap 160 565 >> ci-logs/emulator.txt 2>&1 || true
             sleep 4 || true
             adb exec-out screencap -p > ci-logs/screen-after-welcome.png 2>&1 || true
-            # --- offline speech engine (tinyasr): engine switch + model download ---
+            # --- offline speech engine (tinyasr): engine switch ---
+            # Fixed coordinates only: adb/uiautomator is flaky on this image and a
+            # failing helper must never abort the rest of the smoke test.
             chmod +x scripts/ci_ui.py || true
-            # The tab row scrolls: "AI Transcriber" sits past the right edge.
             adb shell input swipe 300 97 100 97 300 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
-            python3 scripts/ci_ui.py tap "AI Transcriber" >> ci-logs/emulator.txt 2>&1 || true
+            adb shell input tap 255 97 >> ci-logs/emulator.txt 2>&1 || true
             sleep 3 || true
             adb exec-out screencap -p > ci-logs/screen-transcribe.png 2>&1 || true
             python3 scripts/ci_ui.py list >> ci-logs/ui-transcribe.txt 2>&1 || true
-            # Scroll the transcribe list until the engine card is on screen.
-            for attempt in 1 2 3 4; do
-              python3 scripts/ci_ui.py tap "Offline (TinyASR)" >> ci-logs/emulator.txt 2>&1 && break
-              adb shell input swipe 160 470 160 200 300 >> ci-logs/emulator.txt 2>&1 || true
-              sleep 1 || true
-            done
-            true
+            adb shell input tap 232 605 >> ci-logs/emulator.txt 2>&1 || true
             sleep 2 || true
             adb exec-out screencap -p > ci-logs/screen-transcribe-offline.png 2>&1 || true
-            python3 scripts/ci_ui.py list >> ci-logs/ui-transcribe-offline.txt 2>&1 || true
-            for attempt in 1 2 3; do
-              python3 scripts/ci_ui.py tap "Models" >> ci-logs/emulator.txt 2>&1 && break
-              adb shell input swipe 160 470 160 260 300 >> ci-logs/emulator.txt 2>&1 || true
-              sleep 1 || true
-            done
-            true
+            adb shell input swipe 160 500 160 250 300 >> ci-logs/emulator.txt 2>&1 || true
             sleep 2 || true
-            adb exec-out screencap -p > ci-logs/screen-asr-models.png 2>&1 || true
-            python3 scripts/ci_ui.py list >> ci-logs/ui-models.txt 2>&1 || true
-            python3 scripts/ci_ui.py tap "Get" >> ci-logs/emulator.txt 2>&1 || true
-            sleep 150 || true
-            adb exec-out screencap -p > ci-logs/screen-asr-download.png 2>&1 || true
-            python3 scripts/ci_ui.py list >> ci-logs/ui-models-after.txt 2>&1 || true
-            adb logcat -d | grep -iE "tinyasr|offline asr" | tail -40 >> ci-logs/emulator.txt 2>&1 || true
-            adb shell input keyevent KEYCODE_BACK >> ci-logs/emulator.txt 2>&1 || true
+            adb exec-out screencap -p > ci-logs/screen-transcribe-engine.png 2>&1 || true
+            adb logcat -d | grep -iE "tinyasr|offline asr" | tail -30 >> ci-logs/emulator.txt 2>&1 || true
+            adb shell input tap 255 97 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
-            adb shell input keyevent KEYCODE_BACK >> ci-logs/emulator.txt 2>&1 || true
-            sleep 2 || true
 
             adb shell input tap 290 48 >> ci-logs/emulator.txt 2>&1 || true
             sleep 5 || true

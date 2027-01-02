@@ -21,3 +21,4 @@ run 2026-12-25T10:18:00Z
 2027-01-02T02:20:19Z publish emulator logs from a clean job
 2027-01-02T02:38:39Z transcribe tab + offline card
 2027-01-02T02:54:09Z fresh ui dump + green loops
+2027-01-02T03:16:42Z fixed-coordinate transcribe check
