@@ -98,6 +98,6 @@ TinyASR একটা Rust লাইব্রেরি, তাই অ্যাপ
 
 | ফাইল | সাইজ | SHA-256 |
 |---|---|---|
-| `BalaSpeak-1.1.0-release-universal.apk` | 31,722,106 B (≈30.3 MB) | `9c03c147574090ecaea1a16fc13a5fbcdfda23e3ddd55ffe381973d34bf27b26` |
+| `BalaSpeak-1.1.0-release-universal.apk` | 31,722,103 B (≈30.3 MB) | `e29a5e28eae19314ea693d7bdf2f7460e37bf986ccfa527fdb9e0a34bc4302c2` |
 
-রিলিজ: `v1.1.0-ym`। Build run `53244191284`, Emulator run `53244191292` (দুটোই সবুজ)।
+রিলিজ: `v1.1.0-ym`। Build run `53247375410`, Emulator run `53244191292` (দুটোই সবুজ)।
