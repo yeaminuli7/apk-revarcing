@@ -3,6 +3,7 @@ import { baseName, files, native, parentOf, readAsBase64, type Entry } from "../
 import { fileSizeText } from "../lib/files";
 import { relative } from "../lib/format";
 import { Button, CopyButton, Empty, IconButton, Sheet } from "../components/ui";
+import { Subtitles } from "../components/Subtitles";
 import {
   IconArrowUp,
   IconDots,
@@ -32,6 +33,7 @@ export function Files() {
   const [list, setList] = useState<Entry[]>([]);
   const [error, setError] = useState("");
   const [viewing, setViewing] = useState<{ path: string; text: string } | null>(null);
+  const [subtitling, setSubtitling] = useState(false);
   const [editing, setEditing] = useState<{ path: string; text: string } | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Entry[] | null>(null);
@@ -138,7 +140,10 @@ export function Files() {
           <IconPlus size={14} />
           File
         </Button>
-        <Button small variant="line" className="ml-auto" onClick={() => upload.current?.click()}>
+        <Button small variant="line" className="ml-auto" onClick={() => setSubtitling(true)}>
+          Subtitles
+        </Button>
+        <Button small variant="line" onClick={() => upload.current?.click()}>
           Add from phone
         </Button>
         <input
@@ -259,6 +264,12 @@ export function Files() {
           : "Browser preview. On the phone these are real files in Underdesk's folder."}
       </p>
 
+      {subtitling && (
+        <Subtitles
+          onClose={() => setSubtitling(false)}
+          onSaved={(saved) => void refresh(parentOf(saved))}
+        />
+      )}
       {viewing && (
         <Sheet
           title={baseName(viewing.path)}
