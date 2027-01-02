@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -74,7 +74,7 @@ fun OfflineAsrCard(
 
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+            containerColor = MaterialTheme.colorScheme.surface
         ),
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
@@ -356,7 +356,7 @@ private fun OfflineModelDialog(
                         if (!active) {
                             TextButton(onClick = { onSelectLanguage(language.code) }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.GraphicEq,
+                                    imageVector = Icons.Rounded.PlayArrow,
                                     contentDescription = "Use ${language.label}",
                                     modifier = Modifier.size(16.dp)
                                 )
