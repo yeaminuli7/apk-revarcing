@@ -165,7 +165,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f ci-logs/unit-tests.log ci-logs/tinyasr-build.log
+          git add -f ci-logs/unit-tests.log ci-logs/tinyasr-build.log ci-logs/tinytranslate-build.log
           git diff --cached --quiet && { echo "no log"; exit 0; }
           git commit -m "ci: build/test log [skip ci]"
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
