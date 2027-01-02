@@ -228,3 +228,44 @@ async function transcribeHeld(
   )) as Word[];
   return words;
 }
+
+export type SpeechPack = { url: string; languages: string[] };
+
+/** One row per downloadable speech file, with the languages it covers. */
+export async function listSpeechPacks(): Promise<SpeechPack[]> {
+  const packs = await loadCatalog();
+  const byUrl = new Map<string, SpeechPack>();
+  for (const [code, entry] of packs) {
+    if (HELPERS.has(code)) continue;
+    const row = byUrl.get(entry.model) ?? { url: entry.model, languages: [] };
+    row.languages.push(code);
+    byUrl.set(entry.model, row);
+  }
+  return [...byUrl.values()];
+}
+
+/** Whether this pack is already on the phone. */
+export async function packDownloaded(url: string): Promise<boolean> {
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  return Boolean(cache && (await cache.match(url)));
+}
+
+/** Downloads a pack into the cache. Calling it again with a pack present does nothing. */
+export async function downloadPack(url: string, onProgress: (fraction: number) => void): Promise<void> {
+  const release = hold();
+  try {
+    await fetchCached(url, onProgress);
+  } finally {
+    release();
+  }
+}
+
+/** Removes a pack from the phone. */
+export async function deletePack(url: string): Promise<void> {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.delete(url);
+  if (loadedModel === url) {
+    // The loaded copy in the worker is kept until the next load replaces it.
+    loadedModel = null;
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AsrPacks } from "../components/AsrPacks";
 import {
   KIND_LABEL,
   MODELS,
@@ -522,6 +523,9 @@ export function Models() {
           Delete every downloaded model
         </Button>
       </section>
+
+      {/* -------------------------------------------------------------- ASR */}
+      <AsrPacks />
 
       {/* ------------------------------------------------------------ notes */}
       <section className="grid gap-3" aria-labelledby="notes-title">
