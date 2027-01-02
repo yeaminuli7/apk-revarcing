@@ -65,8 +65,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // CI hook: "am start --ez tt_selftest true" runs the on-device translation
+        // check headlessly (see DocumentViewModel.runTinyTranslateSelfTest).
+        val runTinyTranslateSelfTest = intent?.getBooleanExtra("tt_selftest", false) == true
         setContent {
             val viewModel: DocumentViewModel = viewModel()
+            LaunchedEffect(runTinyTranslateSelfTest) {
+                if (runTinyTranslateSelfTest) viewModel.runTinyTranslateSelfTest()
+            }
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val isDark = when (themeMode) {
                 "dark" -> true

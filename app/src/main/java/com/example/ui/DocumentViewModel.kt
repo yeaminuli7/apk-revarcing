@@ -2058,6 +2058,41 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    /**
+     * Headless check of the on-device translation chain: download the packs for
+     * English → Bengali, load them, translate two spoken sentences and log the
+     * result. Started by the emulator workflow through an intent extra so the
+     * engine is verified without tapping through the UI.
+     */
+    fun runTinyTranslateSelfTest() {
+        trackJob(viewModelScope.launch(Dispatchers.IO) {
+            Log.i("TT-SELFTEST", "available=${TinyTranslateNative.available} v=${TinyTranslateNative.version()}")
+            val source = "en"
+            val target = "bn"
+            val download = TinyTranslateStore.ensurePair(getApplication(), source, target) {
+                Log.i("TT-SELFTEST", "status: $it")
+            }
+            Log.i(
+                "TT-SELFTEST",
+                "download ok=${download.isSuccess} " +
+                    (download.exceptionOrNull()?.message ?: "")
+            )
+            try {
+                TinyTranslateEngine.load(getApplication(), source, target).use { engine ->
+                    listOf(
+                        "Hey, are you coming to the game tonight?",
+                        "I'm not sure yet, my ride fell through."
+                    ).forEach { line ->
+                        Log.i("TT-SELFTEST", "in:  $line")
+                        Log.i("TT-SELFTEST", "out: ${engine.translateLine(line)}")
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.e("TT-SELFTEST", "engine failed: ${t.message}", t)
+            }
+        })
+    }
+
     fun downloadOfflineLanguagePack() {
         if (_offlineTranslateEngine.value == TINYTRANSLATE) {
             downloadTinyTranslatePacks()
