@@ -19,8 +19,8 @@ Daemon will be stopped at the end of the build
 > Task :app:packageDebugResources
 > Task :app:processDebugNavigationResources
 > Task :app:parseDebugLocalResources
-> Task :app:generateDebugRFile
 > Task :app:javaPreCompileDebug
+> Task :app:generateDebugRFile
 > Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
 > Task :app:compileDebugNavigationResources
@@ -46,8 +46,8 @@ The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml 
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/SettingsDialog.kt:530:54 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:675:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:865:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:678:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/TranslatorScreen.kt:868:77 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:90:31 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:156:37 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:307:81 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
@@ -86,8 +86,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/util/AudioVideoMerger.kt:695:56 Condition is always 'true'.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugJavaRes
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestKotlin
@@ -96,5 +96,5 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug SKIPPED
 
-BUILD SUCCESSFUL in 2m 34s
+BUILD SUCCESSFUL in 2m 37s
 32 actionable tasks: 32 executed
