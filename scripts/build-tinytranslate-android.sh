@@ -84,8 +84,12 @@ for ABI in $ABIS; do
   if [ "$ABI" = "armeabi-v7a" ]; then
     RUSTFLAGS_ABI="-C target-feature=+neon,+vfp4"
   fi
+  # The crate also declares a cdylib; building that for Android would make cargo
+  # link a .so with the host `cc` (it fails on -llog/-lunwind). We only need the
+  # static library, so ask rustc for exactly that.
   if ! ( cd "$WORK" && RUSTFLAGS="${RUSTFLAGS:-} $RUSTFLAGS_ABI" \
-           cargo build --release --target "$TRIPLE" --features c-api ); then
+           cargo rustc --release --lib --target "$TRIPLE" --features c-api \
+             --crate-type staticlib ); then
     echo "warning: no engine for $ABI (skipping; tinytranslate stays hidden there)" >&2
     continue
   fi
