@@ -5,10 +5,10 @@
 
 [1m== rust: arm64-v8a (aarch64-linux-android)[0m
    Compiling tinytranslate v0.2.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinytranslate-build)
-    Finished `release` profile [optimized] target(s) in 14.59s
+    Finished `release` profile [optimized] target(s) in 12.56s
 
 [1m== link: arm64-v8a -> libtinytranslate_jni.so[0m
--rwxr-xr-x 1 runner runner 982K Jan  2 09:40 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinytranslate_jni.so
+-rwxr-xr-x 1 runner runner 982K Jan  2 09:58 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinytranslate_jni.so
 
 [1m== rust: armeabi-v7a (armv7-linux-androideabi)[0m
    Compiling tinytranslate v0.2.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinytranslate-build)
@@ -25,19 +25,19 @@ warning: unstable feature specified for `-Ctarget-feature`: `vfp4`
   = note: for more information, see issue #162235 <https://github.com/rust-lang/rust/issues/162235>
 
 warning: `tinytranslate` (lib) generated 2 warnings
-    Finished `release` profile [optimized] target(s) in 10.82s
+    Finished `release` profile [optimized] target(s) in 8.82s
 
 [1m== link: armeabi-v7a -> libtinytranslate_jni.so[0m
--rwxr-xr-x 1 runner runner 611K Jan  2 09:40 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinytranslate_jni.so
+-rwxr-xr-x 1 runner runner 611K Jan  2 09:59 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinytranslate_jni.so
 
 [1m== rust: x86_64 (x86_64-linux-android)[0m
    Compiling tinytranslate v0.2.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinytranslate-build)
-    Finished `release` profile [optimized] target(s) in 12.13s
+    Finished `release` profile [optimized] target(s) in 9.81s
 
 [1m== link: x86_64 -> libtinytranslate_jni.so[0m
--rwxr-xr-x 1 runner runner 1.1M Jan  2 09:40 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinytranslate_jni.so
+-rwxr-xr-x 1 runner runner 1.1M Jan  2 09:59 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinytranslate_jni.so
 
 [1m== done[0m
--rwxr-xr-x 1 runner runner 982K Jan  2 09:40 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinytranslate_jni.so
--rwxr-xr-x 1 runner runner 611K Jan  2 09:40 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinytranslate_jni.so
--rwxr-xr-x 1 runner runner 1.1M Jan  2 09:40 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinytranslate_jni.so
+-rwxr-xr-x 1 runner runner 982K Jan  2 09:58 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/arm64-v8a/libtinytranslate_jni.so
+-rwxr-xr-x 1 runner runner 611K Jan  2 09:59 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/armeabi-v7a/libtinytranslate_jni.so
+-rwxr-xr-x 1 runner runner 1.1M Jan  2 09:59 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/jniLibs/x86_64/libtinytranslate_jni.so
