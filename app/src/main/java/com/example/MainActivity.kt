@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.DocumentViewModel
 import com.example.ui.BatchDubItem
@@ -66,13 +67,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // CI hook: "am start --ez tt_selftest true" runs the on-device translation
-        // check headlessly (see DocumentViewModel.runTinyTranslateSelfTest).
-        val runTinyTranslateSelfTest = intent?.getBooleanExtra("tt_selftest", false) == true
+        // check headlessly (see DocumentViewModel.runTinyTranslateSelfTest). It is
+        // started here, not from a composable, so it runs even if the first frame
+        // is still being prepared.
+        if (intent?.getBooleanExtra("tt_selftest", false) == true) {
+            ViewModelProvider(this)[DocumentViewModel::class.java].runTinyTranslateSelfTest()
+        }
         setContent {
             val viewModel: DocumentViewModel = viewModel()
-            LaunchedEffect(runTinyTranslateSelfTest) {
-                if (runTinyTranslateSelfTest) viewModel.runTinyTranslateSelfTest()
-            }
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val isDark = when (themeMode) {
                 "dark" -> true
