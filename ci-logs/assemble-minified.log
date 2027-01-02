@@ -16,8 +16,8 @@ Daemon will be stopped at the end of the build
 > Task :app:preReleaseBuild UP-TO-DATE
 > Task :app:mergeReleaseJniLibFolders
 > Task :app:mergeReleaseNativeLibs
-> Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseBuildConfig
+> Task :app:checkReleaseDuplicateClasses
 > Task :app:generateReleaseResources
 
 > Task :app:stripReleaseDebugSymbols
@@ -28,8 +28,8 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 > Task :app:processReleaseNavigationResources
 > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
 > Task :app:parseReleaseLocalResources
-> Task :app:generateReleaseRFile
 > Task :app:javaPreCompileRelease
+> Task :app:generateReleaseRFile
 > Task :app:mergeReleaseArtProfile
 > Task :app:mapReleaseSourceSetPaths
 > Task :app:checkReleaseAarMetadata
@@ -42,11 +42,11 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 	android:extractNativeLibs should not be specified in this source AndroidManifest.xml file. See https://d.android.com/guide/topics/manifest/application-element#extractNativeLibs for more information.
 The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml file and update the build file accordingly. See https://d.android.com/studio/build/agp-upgrade-assistant for more information.
 
+> Task :app:mergeReleaseResources
 > Task :app:processReleaseManifest
 > Task :app:extractProguardFiles
 > Task :app:mergeReleaseStartupProfile
 > Task :app:generateReleaseAssets UP-TO-DATE
-> Task :app:mergeReleaseResources
 > Task :app:mergeReleaseAssets
 > Task :app:processReleaseManifestForPackage
 > Task :app:compressReleaseAssets
@@ -116,5 +116,5 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 > Task :app:createReleaseApkListingFileRedirect
 > Task :app:assembleRelease
 
-BUILD SUCCESSFUL in 4m 15s
+BUILD SUCCESSFUL in 3m 54s
 50 actionable tasks: 50 executed
