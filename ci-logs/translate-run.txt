@@ -1,9 +1,7 @@
-run 53288186714
+run 53289592447
 List of devices attached
 emulator-5554	device
 
 Performing Streamed Install
 Success
-Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity }
--- self test --
 Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity (has extras) }
