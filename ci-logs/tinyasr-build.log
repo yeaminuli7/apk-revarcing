@@ -1,0 +1,14 @@
+
+[1m== NDK: /usr/local/lib/android/sdk/ndk/27.3.13750724[0m
+
+[1m== fetching tinyasr @ 82df8aaa266baacd80f54f80459028dd24e55b31[0m
+
+[1m== rust: arm64-v8a (aarch64-linux-android)[0m
+   Compiling tinyasr v0.1.0 (/home/runner/work/apk-revarcing/apk-revarcing/.tinyasr-build)
+    Finished `release` profile [optimized] target(s) in 24.52s
+
+[1m== link: arm64-v8a -> libtinyasr_jni.so[0m
+/home/runner/work/apk-revarcing/apk-revarcing/app/src/main/cpp/tinyasr_jni.c:130:17: error: initializing 'const char *' with an expression of incompatible type 'void'
+  130 |     const char *json = tinyasr_file_push(file, samples + offset, (size_t) length);
+      |                 ^      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
