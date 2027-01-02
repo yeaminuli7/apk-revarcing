@@ -77,7 +77,18 @@ for ABI in $ABIS; do
 
   say "rust: $ABI ($TRIPLE)"
   rustup target add "$TRIPLE" >/dev/null 2>&1 || true
-  ( cd "$WORK" && cargo build --release --target "$TRIPLE" --features c-api )
+  # The engine uses NEON inline asm; rust's armv7 baseline (no NEON) cannot
+  # assemble it, so 32-bit ARM is built with NEON turned on. A failure there is
+  # not fatal: 32-bit devices simply get the online engine only.
+  RUSTFLAGS_ABI=""
+  if [ "$ABI" = "armeabi-v7a" ]; then
+    RUSTFLAGS_ABI="-C target-feature=+neon,+vfp4"
+  fi
+  if ! ( cd "$WORK" && RUSTFLAGS="${RUSTFLAGS:-} $RUSTFLAGS_ABI" \
+           cargo build --release --target "$TRIPLE" --features c-api ); then
+    echo "warning: no engine for $ABI (skipping; offline ASR will be hidden on 32-bit devices)" >&2
+    continue
+  fi
 
   LIB="$WORK/target/$TRIPLE/release/libtinyasr.a"
   [ -f "$LIB" ] || { echo "error: $LIB missing" >&2; exit 1; }
