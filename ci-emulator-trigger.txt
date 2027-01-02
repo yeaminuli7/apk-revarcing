@@ -27,3 +27,4 @@ run 2026-12-25T10:18:00Z
 2027-01-02T09:36:53Z tinytranslate on the emulator
 2027-01-02T09:55:39Z tt selftest headless
 2027-01-02T10:19:19Z tt selftest v2
+2027-01-02T11:58:26Z smoke after 1.2.0 cleanup
