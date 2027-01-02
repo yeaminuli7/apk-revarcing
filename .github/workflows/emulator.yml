@@ -115,6 +115,29 @@ jobs:
             adb shell input tap 160 565 >> ci-logs/emulator.txt 2>&1 || true
             sleep 4 || true
             adb exec-out screencap -p > ci-logs/screen-after-welcome.png 2>&1 || true
+            # --- offline speech engine (tinyasr): engine switch + model download ---
+            chmod +x scripts/ci_ui.py || true
+            python3 scripts/ci_ui.py tap "AI Transcriber" >> ci-logs/emulator.txt 2>&1 || true
+            sleep 3 || true
+            adb exec-out screencap -p > ci-logs/screen-transcribe.png 2>&1 || true
+            python3 scripts/ci_ui.py list >> ci-logs/ui-transcribe.txt 2>&1 || true
+            python3 scripts/ci_ui.py tap "Offline (TinyASR)" >> ci-logs/emulator.txt 2>&1 || true
+            sleep 2 || true
+            adb exec-out screencap -p > ci-logs/screen-transcribe-offline.png 2>&1 || true
+            python3 scripts/ci_ui.py tap "Models" >> ci-logs/emulator.txt 2>&1 || true
+            sleep 2 || true
+            adb exec-out screencap -p > ci-logs/screen-asr-models.png 2>&1 || true
+            python3 scripts/ci_ui.py list >> ci-logs/ui-models.txt 2>&1 || true
+            python3 scripts/ci_ui.py tap "Get" >> ci-logs/emulator.txt 2>&1 || true
+            sleep 120 || true
+            adb exec-out screencap -p > ci-logs/screen-asr-download.png 2>&1 || true
+            python3 scripts/ci_ui.py list >> ci-logs/ui-models-after.txt 2>&1 || true
+            adb logcat -d | grep -iE "tinyasr|TinyAsr|offline" | tail -40 >> ci-logs/emulator.txt 2>&1 || true
+            adb shell input keyevent KEYCODE_BACK >> ci-logs/emulator.txt 2>&1 || true
+            sleep 1 || true
+            adb shell input keyevent KEYCODE_BACK >> ci-logs/emulator.txt 2>&1 || true
+            sleep 2 || true
+
             adb shell input tap 290 48 >> ci-logs/emulator.txt 2>&1 || true
             sleep 5 || true
             sleep 2 || true

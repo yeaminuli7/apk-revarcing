@@ -2574,7 +2574,22 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             val result = TinyAsrStore.downloadPack(getApplication(), pack)
             _asrModelsRevision.value++
             result
-                .onSuccess { _toastMessage.emit("$label offline model ready") }
+                .onSuccess {
+                    // Load it once so a corrupt download is caught here, not mid-task.
+                    val loaded = runCatching {
+                        TinyAsrEngine.load(getApplication(), pack).use { engine -> engine.languages }
+                    }
+                    loaded
+                        .onSuccess { languages ->
+                            _toastMessage.emit(
+                                "$label offline model ready" +
+                                    if (languages.isEmpty()) "" else " (${languages.joinToString(", ")})"
+                            )
+                        }
+                        .onFailure { error ->
+                            _toastMessage.emit("Model downloaded but cannot be loaded: ${error.message}")
+                        }
+                }
                 .onFailure { _toastMessage.emit("Download failed: ${it.message}") }
         }
     }
