@@ -60,5 +60,5 @@ Workflow: `Translate engine check` (run `53290996126`)।
 
 ## ৬. ফাইল
 
-`BalaSpeak-1.2.0-release-universal.apk` — versionCode 107, প্যাকেজ `com.balaspeak.ym` (১.১.০-র উপরে সরাসরি ইনস্টল হবে, সেটিংস থাকবে), রিলিজ ট্যাগ `v1.2.0-ym`।
+`BalaSpeak-1.2.0-release-universal.apk` — 33,140,826 B (≈31.6 MB), sha256 `f1f5ecbd13723e85aff29681e42f9829a38eb46fee3c3b623e7ad44b316e36ab`, versionCode 107, প্যাকেজ `com.balaspeak.ym` (১.১.০-র উপরে সরাসরি ইনস্টল হবে, সেটিংস থাকবে), রিলিজ ট্যাগ `v1.2.0-ym`।
 সাইজ ও SHA-256: `artifacts/SHA256SUMS.txt` অথবা রিলিজ পেজে।
