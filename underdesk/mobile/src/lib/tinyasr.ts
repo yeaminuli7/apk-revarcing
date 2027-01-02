@@ -6,6 +6,7 @@
 // use the entry with the highest version that is not newer than the library.
 
 import type { TimedWord } from "./subtitles";
+import { hold } from "./keepalive";
 import type { Word } from "../worker/asr.worker";
 
 /** tinyasr_version() of the bundled public/asr/tinyasr.wasm. */
@@ -175,6 +176,19 @@ function wasmUrl(): string {
  * The speech pack for `lang` is downloaded the first time only.
  */
 export async function transcribeFile(
+  file: File,
+  lang: string,
+  onProgress: (p: AsrProgress) => void,
+): Promise<TimedWord[]> {
+  const release = hold();
+  try {
+    return await transcribeHeld(file, lang, onProgress);
+  } finally {
+    release();
+  }
+}
+
+async function transcribeHeld(
   file: File,
   lang: string,
   onProgress: (p: AsrProgress) => void,

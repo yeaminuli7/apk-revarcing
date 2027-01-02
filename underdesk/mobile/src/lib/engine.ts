@@ -1,5 +1,6 @@
 // Main-thread side of the model worker. One reply at a time; anything else
 // waits its turn instead of failing.
+import { hold } from "./keepalive";
 import { findModel, type ModelInfo } from "./catalog";
 import { phoneDtypes, phoneFit } from "./recommend";
 import { detect, heapShare, type Dtype, type Profile } from "./device";
@@ -444,6 +445,8 @@ function enqueue(id: number, send: (id: number) => void, settle: Pending) {
 async function drain() {
   if (running) return;
   running = true;
+  // While work is queued the app stays alive in the background (see keepalive.ts).
+  const release = hold();
   while (queue.length) {
     const job = queue.shift()!;
     const w = start();
@@ -457,6 +460,7 @@ async function drain() {
     void w;
   }
   running = false;
+  release();
 }
 
 export function isLoaded(model: ModelInfo) {
