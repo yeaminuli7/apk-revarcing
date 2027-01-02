@@ -76,7 +76,7 @@ class TinyAsrTest {
         assertEquals("Hello there this is BalaSpeak.", entries[0].text)
         assertEquals(2400L, entries[0].endTimeMs)
         assertEquals(2, entries[1].index)
-        assertEquals(3100L, entries[1].startTimeMs)
+        assertEquals(2400L, entries[1].startTimeMs)   // a cue starts at its first word
         assertEquals(5000L, entries[1].endTimeMs)
         assertTrue(entries[1].text.contains("বাংলায়"))
     }
