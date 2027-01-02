@@ -108,21 +108,19 @@ jobs:
             -camera-back none -camera-front none
           script: |
             set +e
-            mkdir -p ci-logs
-            echo "run ${{ github.run_id }}" > ci-logs/translate-run.txt
-            adb devices >> ci-logs/translate-run.txt 2>&1
-            adb install -r app/build/outputs/apk/release/app-release.apk >> ci-logs/translate-run.txt 2>&1
-            adb shell am start -n com.balaspeak.ym/com.example.MainActivity >> ci-logs/translate-run.txt 2>&1
-            sleep 20
-            adb shell am force-stop com.balaspeak.ym >> ci-logs/translate-run.txt 2>&1
-            echo '-- self test --' >> ci-logs/translate-run.txt || true
-            adb shell am start -n com.balaspeak.ym/com.example.MainActivity --ez tt_selftest true >> ci-logs/translate-run.txt 2>&1
-            sleep 40
-            adb logcat -d | grep -iE "TT-SELFTEST" >> ci-logs/translate-run.txt 2>&1
-            sleep 90
-            adb logcat -d | grep -iE "TT-SELFTEST|tinytranslate" >> ci-logs/translate-run.txt 2>&1
-            sleep 90
-            adb logcat -d | grep -iE "TT-SELFTEST|tinytranslate" >> ci-logs/translate-run.txt 2>&1
+            # The runner aborts the script on any non-zero status, so every line
+            # has to be guarded - a grep that finds nothing must not end the run.
+            mkdir -p ci-logs || true
+            echo "run ${{ github.run_id }}" > ci-logs/translate-run.txt || true
+            adb devices >> ci-logs/translate-run.txt 2>&1 || true
+            adb install -r app/build/outputs/apk/release/app-release.apk >> ci-logs/translate-run.txt 2>&1 || true
+            sleep 5 || true
+            adb shell am force-stop com.balaspeak.ym >> ci-logs/translate-run.txt 2>&1 || true
+            adb shell am start -n com.balaspeak.ym/com.example.MainActivity --ez tt_selftest true >> ci-logs/translate-run.txt 2>&1 || true
+            sleep 60 || true
+            adb logcat -d | grep -iE "TT-SELFTEST" >> ci-logs/translate-run.txt 2>&1 || true
+            sleep 120 || true
+            adb logcat -d | grep -iE "TT-SELFTEST|tinytranslate" >> ci-logs/translate-run.txt 2>&1 || true
             adb exec-out screencap -p > ci-logs/screen-translate-selftest.png 2>&1 || true
             adb logcat -d > ci-logs/logcat-selftest.txt 2>&1 || true
 
