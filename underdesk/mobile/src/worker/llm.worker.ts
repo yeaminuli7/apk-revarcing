@@ -669,6 +669,23 @@ async function downloadFiles(
   } catch {
     // Not supported here; the download still works, it just may be evicted.
   }
+  // A model whose files are all on the phone needs no network at all. Asking
+  // Hugging Face for the file list first made every start fail offline with
+  // "isn't on this phone yet", even though the files were right there.
+  {
+    const cache = await caches.open(env.cacheKey);
+    const known = await loadManifest(cache, repo, dtype);
+    if (known.length > 0) {
+      let whole = true;
+      for (const url of known) {
+        if (!(await cache.match(url))) {
+          whole = false;
+          break;
+        }
+      }
+      if (whole) return;
+    }
+  }
   // Listing the files is a network call of its own. Without a limit a dead
   // connection leaves the screen on "Downloading" with nothing ever happening.
   const files = await withTimeout(
