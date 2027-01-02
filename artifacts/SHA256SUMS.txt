@@ -1,6 +1,1 @@
-9c03c147574090ecaea1a16fc13a5fbcdfda23e3ddd55ffe381973d34bf27b26  BalaSpeak-1.1.0-release-universal.apk
-8507006b6486ed98f0cafbfea1df1fd9d44d31270b219736824adb30a389daaa  BalaSpeak-1.0.6-release-universal.apk
-91670556ebfa567e7c3a9661d2d0546779b2f208761e31ab0f9423c6fbc42b1a  BalaSpeak-1.0.5-release-universal.apk
-527a9f68c60eaa180f1928b4459c2b3a77a97b6e504bf13ea221e36a38001cf9  BalaSpeak-1.0.4-release-universal.apk
-d391a19ed98096cbb65d083c504e6886e17bf059caff86f1e148a347f22e19e6  BalaSpeak-1.0.3-release-universal.apk
-64e7433ccdfd6854cb49b3a28badb18731bd2dea3ff55c20191b60afe810854b  BalaSpeak-1.0.2-release-universal.apk
+e29a5e28eae19314ea693d7bdf2f7460e37bf986ccfa527fdb9e0a34bc4302c2  staging/BalaSpeak-1.1.0-release-universal.apk
