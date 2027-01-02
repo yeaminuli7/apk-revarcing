@@ -21,18 +21,18 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:generateDebugRFile
 > Task :app:javaPreCompileDebug
-> Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
 > Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
 
 > Task :app:processDebugMainManifest
 /home/runner/work/apk-revarcing/apk-revarcing/app/src/main/AndroidManifest.xml:20:9-41 Warning:
 	android:extractNativeLibs should not be specified in this source AndroidManifest.xml file. See https://d.android.com/guide/topics/manifest/application-element#extractNativeLibs for more information.
 The AGP Upgrade Assistant can remove the attribute from the AndroidManifest.xml file and update the build file accordingly. See https://d.android.com/studio/build/agp-upgrade-assistant for more information.
 
-> Task :app:mergeDebugResources
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:generateDebugAssets UP-TO-DATE
@@ -51,8 +51,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:90:31 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:156:37 'constructor(p0: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/VoiceDialogs.kt:307:81 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/asr/OfflineAsrCard.kt:153:46 Condition is always 'true'.
-w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/asr/OfflineAsrCard.kt:338:42 Condition is always 'true'.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/asr/OfflineAsrCard.kt:152:46 Condition is always 'true'.
+w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/asr/OfflineAsrCard.kt:325:42 Condition is always 'true'.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/data/AppDatabase.kt:111:22 'fun fallbackToDestructiveMigrationOnDowngrade(): RoomDatabase.Builder<AppDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/tts/TextToSpeechManager.kt:103:21 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/tts/TextToSpeechManager.kt:104:21 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
@@ -86,8 +86,8 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/example/util/AudioVideoMerger.kt:695:56 Condition is always 'true'.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugJavaRes
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestKotlin
@@ -96,5 +96,5 @@ w: file:///home/runner/work/apk-revarcing/apk-revarcing/app/src/main/java/com/ex
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug SKIPPED
 
-BUILD SUCCESSFUL in 2m 22s
+BUILD SUCCESSFUL in 2m 15s
 32 actionable tasks: 32 executed
