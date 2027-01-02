@@ -132,6 +132,12 @@ jobs:
             sleep 2 || true
             adb exec-out screencap -p > ci-logs/screen-transcribe-engine.png 2>&1 || true
             adb logcat -d | grep -iE "tinyasr|offline asr" | tail -30 >> ci-logs/emulator.txt 2>&1 || true
+            # Download the model the card offers (English + es/it/pt, 31 MB) and let
+            # the app load it once: the engine logs "loaded pack ..." on success.
+            adb shell input tap 100 397 >> ci-logs/emulator.txt 2>&1 || true
+            sleep 150 || true
+            adb exec-out screencap -p > ci-logs/screen-asr-download.png 2>&1 || true
+            adb logcat -d | grep -iE "tinyasr" | tail -20 >> ci-logs/emulator.txt 2>&1 || true
             adb shell input tap 255 97 >> ci-logs/emulator.txt 2>&1 || true
             sleep 1 || true
 
