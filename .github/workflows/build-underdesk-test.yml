@@ -10,7 +10,6 @@ name: Build Underdesk test APK (artifact only)
 # build-underdesk-release.yml, which needs the keystore secrets.
 
 on:
-  workflow_dispatch:
   push:
     branches: [ "arena/1229cf6f-apk-revarcing" ]
     paths:
