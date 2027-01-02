@@ -1,7 +1,33 @@
-run 53289592447
+run 53290996126
 List of devices attached
 emulator-5554	device
 
 Performing Streamed Install
 Success
 Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity (has extras) }
+01-02 11:38:52.898  3585  3617 W System.err: TT-SELFTEST available=true v=3
+01-02 11:38:52.899  3585  3617 W System.err: TT-SELFTEST status: Downloading shared core (25 MB)
+01-02 11:38:56.009  3585  3617 W System.err: TT-SELFTEST status: Downloading en vocabulary (3 MB)
+01-02 11:38:56.275  3585  3617 W System.err: TT-SELFTEST status: Downloading en encoder (7 MB)
+01-02 11:38:56.781  3585  3617 W System.err: TT-SELFTEST status: Downloading bn vocabulary (3 MB)
+01-02 11:38:57.075  3585  3617 W System.err: TT-SELFTEST status: Downloading bn decoder (7 MB)
+01-02 11:38:57.791  3585  3617 W System.err: TT-SELFTEST status: Offline packs ready. No internet needed.
+01-02 11:38:57.792  3585  3617 W System.err: TT-SELFTEST download ok=true 
+01-02 11:38:58.307  3585  3617 W System.err: TT-SELFTEST in:  Hey, are you coming to the game tonight?
+01-02 11:39:02.331  3585  3617 W System.err: TT-SELFTEST out: হেই, আজ রাতে তুমি কি ম্যাচে আসবে?
+01-02 11:39:02.331  3585  3617 W System.err: TT-SELFTEST in:  I'm not sure yet, my ride fell through.
+01-02 11:39:04.095  3585  3617 W System.err: TT-SELFTEST out: এখনও নিশ্চিত নই, আমার গাড়িটা ভেঙে গেল।
+01-02 11:39:04.105  3585  3617 W System.err: TT-SELFTEST done
+01-02 11:38:52.898  3585  3617 W System.err: TT-SELFTEST available=true v=3
+01-02 11:38:52.899  3585  3617 W System.err: TT-SELFTEST status: Downloading shared core (25 MB)
+01-02 11:38:56.009  3585  3617 W System.err: TT-SELFTEST status: Downloading en vocabulary (3 MB)
+01-02 11:38:56.275  3585  3617 W System.err: TT-SELFTEST status: Downloading en encoder (7 MB)
+01-02 11:38:56.781  3585  3617 W System.err: TT-SELFTEST status: Downloading bn vocabulary (3 MB)
+01-02 11:38:57.075  3585  3617 W System.err: TT-SELFTEST status: Downloading bn decoder (7 MB)
+01-02 11:38:57.791  3585  3617 W System.err: TT-SELFTEST status: Offline packs ready. No internet needed.
+01-02 11:38:57.792  3585  3617 W System.err: TT-SELFTEST download ok=true 
+01-02 11:38:58.307  3585  3617 W System.err: TT-SELFTEST in:  Hey, are you coming to the game tonight?
+01-02 11:39:02.331  3585  3617 W System.err: TT-SELFTEST out: হেই, আজ রাতে তুমি কি ম্যাচে আসবে?
+01-02 11:39:02.331  3585  3617 W System.err: TT-SELFTEST in:  I'm not sure yet, my ride fell through.
+01-02 11:39:04.095  3585  3617 W System.err: TT-SELFTEST out: এখনও নিশ্চিত নই, আমার গাড়িটা ভেঙে গেল।
+01-02 11:39:04.105  3585  3617 W System.err: TT-SELFTEST done
