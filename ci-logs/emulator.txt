@@ -819,3 +819,48 @@ Complete
       rootOfTask=true task=Task{ed7fe95 #9 type=standard A=10174:com.balaspeak.ym}
       taskAffinity=10174:com.balaspeak.ym
 tapped 'AI Transcriber' at 255,97
+List of devices attached
+emulator-5554	device
+
+========== VARIANT: minified ==========
+Failure [DELETE_FAILED_INTERNAL_ERROR]
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.balaspeak.ym/com.example.MainActivity
+TotalTime: 3787
+WaitTime: 3960
+Complete
+-- pid:
+3442
+  * Task{b8655a8 #9 type=standard A=10174:com.balaspeak.ym U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{34484f2 u0 com.balaspeak.ym/com.example.MainActivity} t9}
+    * Hist  #0: ActivityRecord{34484f2 u0 com.balaspeak.ym/com.example.MainActivity} t9}
+      packageName=com.balaspeak.ym processName=com.balaspeak.ym
+      app=ProcessRecord{5ebacb9 3442:com.balaspeak.ym/u0a174}
+      Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity }
+      rootOfTask=true task=Task{b8655a8 #9 type=standard A=10174:com.balaspeak.ym}
+      taskAffinity=10174:com.balaspeak.ym
+========== VARIANT: nominify ==========
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.balaspeak.ym/com.example.MainActivity
+TotalTime: 2877
+WaitTime: 2911
+Complete
+-- pid:
+6831
+  * Task{72b9d2a #10 type=standard A=10175:com.balaspeak.ym U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{9ded0b8 u0 com.balaspeak.ym/com.example.MainActivity} t10}
+    * Hist  #0: ActivityRecord{9ded0b8 u0 com.balaspeak.ym/com.example.MainActivity} t10}
+      packageName=com.balaspeak.ym processName=com.balaspeak.ym
+      app=ProcessRecord{3d5cd0b 6831:com.balaspeak.ym/u0a175}
+      Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity }
+      rootOfTask=true task=Task{72b9d2a #10 type=standard A=10175:com.balaspeak.ym}
+      taskAffinity=10175:com.balaspeak.ym
