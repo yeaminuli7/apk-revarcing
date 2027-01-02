@@ -18,3 +18,4 @@ run 2026-12-25T10:18:00Z
 2027-01-02T01:05:11Z tinyasr offline engine + com.balaspeak.ym
 2027-01-02T01:33:36Z tinyasr armv7 neon retry
 2027-01-02T01:59:54Z tinyasr UI + model download on emulator
+2027-01-02T02:20:19Z publish emulator logs from a clean job

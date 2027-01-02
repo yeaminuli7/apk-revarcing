@@ -206,14 +206,41 @@ jobs:
             ls -l ci-logs || true
             exit 0
 
-      - name: Commit results to the branch
+      - name: Upload the emulator logs as an artifact
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-logs
+          path: ci-logs/
+          if-no-files-found: ignore
+
+  # Committing from a fresh runner: the emulator job's own workspace is full of
+  # build output and mid-run state, which made the in-job commit silently skip.
+  publish:
+    name: Publish emulator logs
+    needs: emulator
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Download the emulator logs
+        uses: actions/download-artifact@v4
+        with:
+          name: emulator-logs
+          path: ci-logs
+
+      - name: Commit results to the branch
         run: |
+          set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f ci-logs-trigger.txt
+          rm -f ci-emulator-trigger.txt
           git add -f ci-logs
-          git diff --cached --quiet && { echo "no logs"; exit 0; }
+          if git diff --cached --quiet; then echo "no logs"; exit 0; fi
           git commit -m "ci: emulator logcat [skip ci]"
-          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
-          git push origin "HEAD:${GITHUB_REF_NAME}" || (git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}")
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
