@@ -2065,31 +2065,32 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
      * engine is verified without tapping through the UI.
      */
     fun runTinyTranslateSelfTest() {
+        // Release builds strip android.util.Log (see proguard-rules.pro), so the
+        // self test talks through System.err, which logcat still shows.
+        fun say(line: String) = System.err.println("TT-SELFTEST $line")
+
         trackJob(viewModelScope.launch(Dispatchers.IO) {
-            Log.i("TT-SELFTEST", "available=${TinyTranslateNative.available} v=${TinyTranslateNative.version()}")
+            say("available=${TinyTranslateNative.available} v=${TinyTranslateNative.version()}")
             val source = "en"
             val target = "bn"
             val download = TinyTranslateStore.ensurePair(getApplication(), source, target) {
-                Log.i("TT-SELFTEST", "status: $it")
+                say("status: $it")
             }
-            Log.i(
-                "TT-SELFTEST",
-                "download ok=${download.isSuccess} " +
-                    (download.exceptionOrNull()?.message ?: "")
-            )
+            say("download ok=${download.isSuccess} ${download.exceptionOrNull()?.message ?: ""}")
             try {
                 TinyTranslateEngine.load(getApplication(), source, target).use { engine ->
                     listOf(
                         "Hey, are you coming to the game tonight?",
                         "I'm not sure yet, my ride fell through."
                     ).forEach { line ->
-                        Log.i("TT-SELFTEST", "in:  $line")
-                        Log.i("TT-SELFTEST", "out: ${engine.translateLine(line)}")
+                        say("in:  $line")
+                        say("out: ${engine.translateLine(line)}")
                     }
                 }
             } catch (t: Throwable) {
-                Log.e("TT-SELFTEST", "engine failed: ${t.message}", t)
+                say("engine failed: ${t.message}")
             }
+            say("done")
         })
     }
 

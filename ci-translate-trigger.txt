@@ -1,1 +1,1 @@
-2027-01-02T11:15:19Z translate check v3 guarded
+2027-01-02T11:28:35Z selftest via stderr
