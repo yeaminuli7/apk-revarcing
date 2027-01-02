@@ -2,7 +2,7 @@
 
 Android app (Kotlin + Jetpack Compose): AI video dubbing, multi-language subtitle
 translation, voice-over and audio-video sync. Package `com.example`,
-applicationId `com.aistudio.balaspeak.ytwqzn`, version 1.0.1 (code 100).
+applicationId `com.balaspeak.ym`, version 1.0.1 (code 100).
 
 - `BalaSpeak-source-cleaned.zip` — the uploaded source archive, unchanged.
 - Everything else at the repo root — the same source, unpacked, so it can be built.

@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      PKG: com.aistudio.balaspeak.ytwqzn
+      PKG: com.balaspeak.ym
       ACT: com.example.MainActivity
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +60,14 @@ jobs:
             echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
           fi
 
+      - name: Build the tinyasr engine (native, per ABI)
+        run: |
+          set -e
+          cargo --version || (curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH")
+          export PATH="$HOME/.cargo/bin:$PATH"
+          chmod +x scripts/build-tinyasr-android.sh
+          ABIS="arm64-v8a armeabi-v7a x86_64" scripts/build-tinyasr-android.sh 2>&1 | tail -60 | tee ci-logs/tinyasr-build.log
+
       - name: Build A — minified release (R8 + keep rules)
         run: |
           set -e
@@ -92,13 +100,13 @@ jobs:
             mkdir -p ci-logs
             adb devices >> ci-logs/emulator.txt 2>&1 || true
             echo '========== VARIANT: minified ==========' >> ci-logs/emulator.txt || true
-            adb uninstall com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb uninstall com.balaspeak.ym >> ci-logs/emulator.txt 2>&1 || true
             adb logcat -c || true
             adb install -r staging/minified.apk >> ci-logs/emulator.txt 2>&1 || true
-            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity >> ci-logs/emulator.txt 2>&1 || true
+            adb shell am start -W -n com.balaspeak.ym/com.example.MainActivity >> ci-logs/emulator.txt 2>&1 || true
             sleep 25 || true
             echo '-- pid:' >> ci-logs/emulator.txt || true
-            adb shell pidof com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb shell pidof com.balaspeak.ym >> ci-logs/emulator.txt 2>&1 || true
             adb shell dumpsys activity activities | grep -iE 'balaspeak|mResumedActivity' | head -8 >> ci-logs/emulator.txt 2>&1 || true
             adb logcat -d -b crash > ci-logs/crash-minified.txt 2>&1 || true
             adb logcat -d | tail -c 300000 > ci-logs/full-minified.txt 2>&1 || true
@@ -161,13 +169,13 @@ jobs:
             sleep 5 || true
             adb exec-out screencap -p > ci-logs/screen-launcher.png 2>&1 || true
             echo '========== VARIANT: nominify ==========' >> ci-logs/emulator.txt || true
-            adb uninstall com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb uninstall com.balaspeak.ym >> ci-logs/emulator.txt 2>&1 || true
             adb logcat -c || true
             adb install -r staging/nominify.apk >> ci-logs/emulator.txt 2>&1 || true
-            adb shell am start -W -n com.aistudio.balaspeak.ytwqzn/com.example.MainActivity >> ci-logs/emulator.txt 2>&1 || true
+            adb shell am start -W -n com.balaspeak.ym/com.example.MainActivity >> ci-logs/emulator.txt 2>&1 || true
             sleep 25 || true
             echo '-- pid:' >> ci-logs/emulator.txt || true
-            adb shell pidof com.aistudio.balaspeak.ytwqzn >> ci-logs/emulator.txt 2>&1 || true
+            adb shell pidof com.balaspeak.ym >> ci-logs/emulator.txt 2>&1 || true
             adb shell dumpsys activity activities | grep -iE 'balaspeak|mResumedActivity' | head -8 >> ci-logs/emulator.txt 2>&1 || true
             adb logcat -d -b crash > ci-logs/crash-nominify.txt 2>&1 || true
             adb logcat -d | tail -c 300000 > ci-logs/full-nominify.txt 2>&1 || true

@@ -79,3 +79,9 @@
     public static int w(...);
     public static int e(...);
 }
+
+# The tinyasr JNI bridge: the native side resolves these by their full JVM name
+# (Java_com_example_asr_TinyAsrNative_*), so neither the class nor its native
+# method names may be renamed or stripped.
+-keep class com.example.asr.TinyAsrNative { *; }
+-keepclasseswithmembernames class com.example.asr.TinyAsrNative { native <methods>; }

@@ -14,7 +14,7 @@
 ## APK-তে যা আছে (যাচাই করা)
 
 ```
-package      com.aistudio.balaspeak.ytwqzn
+package      com.balaspeak.ym
 versionName  1.0.2        versionCode 101
 minSdk       23 (Android 6.0)     targetSdk 36
 ABI          arm64-v8a, armeabi-v7a, x86, x86_64   (universal)

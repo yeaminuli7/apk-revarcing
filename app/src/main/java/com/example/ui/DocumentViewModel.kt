@@ -34,6 +34,13 @@ import com.example.util.SubtitleParser
 import com.example.util.SubtitleTranslator
 import com.example.util.ApiKeyStore
 import com.example.util.VideoTranscriber
+import com.example.asr.AsrCatalog
+import com.example.asr.AsrDownload
+import com.example.asr.AsrEngineMode
+import com.example.asr.AsrSegment
+import com.example.asr.TinyAsrEngine
+import com.example.asr.TinyAsrNative
+import com.example.asr.TinyAsrStore
 import com.example.data.AppDatabase
 import com.example.data.DubCueState
 import com.example.data.MediaTaskHistory
@@ -2349,6 +2356,12 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             return
         }
 
+        // Offline (tinyasr) runs entirely on the phone: no key, no upload.
+        if (_asrEngine.value == AsrEngineMode.OFFLINE) {
+            startOfflineTranscription()
+            return
+        }
+
         val effectiveKeys = getEffectiveApiKeys()
         if (effectiveKeys.isEmpty()) {
             viewModelScope.launch { _toastMessage.emit("Please enter at least one Gemini or Groq API Key in Settings") }
@@ -2506,6 +2519,247 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 _transcribeStatusText.value = "Error: $errorDetails"
                 _toastMessage.emit("Transcription failed: $errorDetails")
             } finally {
+                _isTranscribing.value = false
+                finishBackgroundEngine()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Offline speech engine (tinyasr): one downloaded model per language, runs
+    // completely on the device — no API key, no network, nothing uploaded.
+    // ---------------------------------------------------------------------------
+
+    val asrDownloads: StateFlow<Map<String, AsrDownload>> = TinyAsrStore.downloads
+
+    private val _asrEngine = MutableStateFlow(
+        prefs.getString("pref_asr_engine", AsrEngineMode.ONLINE) ?: AsrEngineMode.ONLINE
+    )
+    val asrEngine: StateFlow<String> = _asrEngine.asStateFlow()
+
+    private val _offlineAsrLanguage = MutableStateFlow(
+        prefs.getString("pref_asr_language", "en") ?: "en"
+    )
+    val offlineAsrLanguage: StateFlow<String> = _offlineAsrLanguage.asStateFlow()
+
+    /** Bumped whenever a model is added or removed, so the UI refreshes. */
+    private val _asrModelsRevision = MutableStateFlow(0)
+    val asrModelsRevision: StateFlow<Int> = _asrModelsRevision.asStateFlow()
+
+    fun isOfflineEngineBuilt(): Boolean = TinyAsrNative.available
+
+    fun offlineEngineVersion(): Int = TinyAsrStore.engineVersion
+
+    fun installedAsrPacks(): Set<String> = TinyAsrStore.installedPacks(getApplication())
+
+    fun installedAsrLanguages(): Set<String> = TinyAsrStore.installedLanguages(getApplication())
+
+    fun offlineModelBytes(): Long = TinyAsrStore.usedBytes(getApplication())
+
+    fun setAsrEngine(mode: String) {
+        _asrEngine.value =
+            if (mode == AsrEngineMode.OFFLINE) AsrEngineMode.OFFLINE else AsrEngineMode.ONLINE
+        prefs.edit().putString("pref_asr_engine", _asrEngine.value).apply()
+    }
+
+    fun setOfflineAsrLanguage(code: String) {
+        _offlineAsrLanguage.value = code
+        prefs.edit().putString("pref_asr_language", code).apply()
+    }
+
+    fun downloadAsrPack(pack: String) {
+        viewModelScope.launch {
+            val label = AsrCatalog.pack(pack).languages.joinToString("/") { it.uppercase() }
+            _toastMessage.emit("Downloading the $label offline model…")
+            val result = TinyAsrStore.downloadPack(getApplication(), pack)
+            _asrModelsRevision.value++
+            result
+                .onSuccess { _toastMessage.emit("$label offline model ready") }
+                .onFailure { _toastMessage.emit("Download failed: ${it.message}") }
+        }
+    }
+
+    fun deleteAsrPack(pack: String) {
+        TinyAsrStore.deletePack(getApplication(), pack)
+        _asrModelsRevision.value++
+    }
+
+    fun deleteAllAsrModels() {
+        TinyAsrStore.deleteAll(getApplication())
+        _asrModelsRevision.value++
+    }
+
+    /** Resolves the selected media to a real file (copying it out of the URI if needed). */
+    private suspend fun resolveTranscribeMediaFile(): File? {
+        val context = getApplication<Application>()
+        val uri = _transcribeVideoUri.value
+        val file = _transcribeVideoFile.value
+        var resolved: File? = file ?: uri?.let { resolveRealFileFromUri(it) }
+        if (resolved == null || !resolved.exists()) {
+            _transcribeStatusText.value = "Copying media file..."
+            val extension = _transcribeVideoName.value.substringAfterLast('.', "mp4")
+            val temp = File(context.cacheDir, "transcribe_src_${System.currentTimeMillis()}.$extension")
+            context.contentResolver.openInputStream(uri!!)?.use { input ->
+                FileOutputStream(temp).use { output -> input.copyTo(output) }
+            }
+            resolved = temp
+        }
+        return resolved?.takeIf { it.exists() && it.length() > 0L }
+    }
+
+    /**
+     * Transcribes with the downloaded tinyasr model: extracts the same 16 kHz mono
+     * WAV the online engine uses, then runs the recogniser on the phone.
+     */
+    fun startOfflineTranscription() {
+        val uri = _transcribeVideoUri.value
+        val file = _transcribeVideoFile.value
+        if (uri == null && file == null) {
+            viewModelScope.launch { _toastMessage.emit("Please select an audio or video file first") }
+            return
+        }
+
+        val context = getApplication<Application>()
+        val language = _offlineAsrLanguage.value
+        val languageLabel = AsrCatalog.languageFor(language)?.label ?: language
+        val pack = AsrCatalog.packForLanguage(language)
+
+        if (!TinyAsrNative.available) {
+            viewModelScope.launch {
+                _toastMessage.emit("This build has no offline engine — switch to the online engine")
+            }
+            return
+        }
+        if (pack == null || !TinyAsrEngine.isReady(context, pack.name)) {
+            viewModelScope.launch {
+                _toastMessage.emit("Download the $languageLabel offline model first")
+            }
+            return
+        }
+
+        _isTranscribing.value = true
+        _transcribeProgress.value = 0f
+        _transcribePercent.value = 0
+        _transcribePhase.value = "INITIALIZING"
+        _transcribeCurrentChunk.value = 0
+        _transcribeTotalChunks.value = 0
+        _transcribedSrtContent.value = ""
+        _transcribedSubtitles.value = emptyList()
+        _transcribeStatusText.value = "Preparing media file..."
+
+        transcriptionJob = viewModelScope.launch(Dispatchers.IO) {
+            val selfJob = coroutineContext[kotlinx.coroutines.Job]
+            var wavFile: File? = null
+            startBackgroundEngine("BalaSpeak Transcriber", "Transcribing on the device…")
+            try {
+                val resolvedMediaFile = resolveTranscribeMediaFile()
+                    ?: throw IllegalStateException("Failed to open media file.")
+                val tempDir = File(context.cacheDir, "transcribe_work").apply { mkdirs() }
+
+                _transcribePhase.value = "EXTRACTING"
+                _transcribeStatusText.value = "Extracting audio…"
+                wavFile = VideoTranscriber.extractAudioTo16kHzWav(
+                    context = context,
+                    mediaFile = resolvedMediaFile,
+                    mediaUri = null,
+                    tempDir = tempDir
+                ) { percent, status ->
+                    val scaled = (percent * 0.2f).toInt().coerceIn(0, 20)
+                    _transcribePercent.value = scaled
+                    _transcribeProgress.value = scaled / 100f
+                    _transcribeStatusText.value = status
+                    updateBackgroundEngine(status, scaled, 100)
+                }
+
+                _transcribePhase.value = "TRANSCRIBING"
+                _transcribeStatusText.value = "Loading the $languageLabel model…"
+                val engine = TinyAsrEngine.load(context, pack.name)
+                val segments: List<AsrSegment> = engine.use { loaded ->
+                    loaded.transcribe(
+                        wav = wavFile!!,
+                        language = language,
+                        onProgress = { fraction, pieces ->
+                            val percent = (20 + (fraction * 79f)).toInt().coerceIn(20, 99)
+                            _transcribePercent.value = percent
+                            _transcribeProgress.value = percent / 100f
+                            _transcribeCurrentChunk.value = pieces
+                            val status = "Transcribing on the device… $percent% ($pieces pieces)"
+                            _transcribeStatusText.value = status
+                            updateBackgroundEngine(status, percent, 100)
+                        },
+                        isCancelled = { selfJob?.isActive != true }
+                    )
+                }
+
+                val entries = TinyAsrEngine.toSubtitleEntries(segments)
+                if (entries.isEmpty()) {
+                    throw IllegalStateException("No speech was found in this file.")
+                }
+                val srtText = SubtitleTranslator.exportToSrt(entries)
+
+                _transcribedSrtContent.value = srtText
+                _transcribedSubtitles.value = entries
+                _transcribeProgress.value = 1f
+                _transcribePercent.value = 100
+                _transcribePhase.value = "COMPLETED"
+                _transcribeStatusText.value =
+                    "Transcription completed on the device (${entries.size} subtitles)"
+
+                val targetDir = resolvedMediaFile.parentFile ?: getEffectiveOutputDir()
+                val baseName = _transcribeVideoName.value
+                    .ifBlank { "audio_video" }
+                    .substringBeforeLast('.')
+                val savedFile = saveTranscribedSrt(targetDir, "$baseName.srt")
+                if (savedFile != null) {
+                    _savedSubtitleFilePath.value = savedFile.absolutePath
+                    _toastMessage.emit("Subtitles saved: ${savedFile.name}")
+                } else {
+                    _toastMessage.emit("Transcription completed on the device!")
+                }
+
+                val activeId = _currentActiveHistoryTaskId.value ?: 0L
+                val completedTask = MediaTaskHistory(
+                    id = activeId,
+                    taskType = "TRANSCRIBE",
+                    title = _transcribeVideoName.value.ifBlank { "Media Task" },
+                    filePath = resolvedMediaFile.absolutePath,
+                    fileUri = uri?.toString(),
+                    targetLanguage = "$languageLabel (offline)",
+                    srtContent = srtText,
+                    subtitleCount = entries.size,
+                    currentChunk = 0,
+                    totalChunks = 0,
+                    status = "COMPLETED",
+                    savedOutputPath = savedFile?.absolutePath,
+                    durationMs = _transcribeVideoDurationMs.value,
+                    fileSizeBytes = _transcribeVideoSizeBytes.value,
+                    updatedAt = System.currentTimeMillis()
+                )
+                try {
+                    val finalId = mediaTaskHistoryDao.insertTask(completedTask)
+                    _currentActiveHistoryTaskId.value = finalId
+                    prefs.edit().putLong("pref_last_active_task_id", finalId).apply()
+                } catch (e: Exception) {
+                    Log.w("DocumentViewModel", "Error finalizing offline task: ${e.message}")
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _transcribeStatusText.value =
+                    "Transcription cancelled (${_transcribedSubtitles.value.size} lines saved)"
+                _toastMessage.emit("Transcription cancelled")
+                throw e
+            } catch (t: Throwable) {
+                Log.e("VideoTranscribe", "Offline transcription error: ${t.message}", t)
+                val details = when (t) {
+                    is OutOfMemoryError -> "Low memory on device. Please close other apps and try again."
+                    else -> t.localizedMessage ?: t.message ?: "Unexpected error occurred"
+                }
+                _transcribeStatusText.value = "Error: $details"
+                _toastMessage.emit("Offline transcription failed: $details")
+            } finally {
+                try {
+                    wavFile?.delete()
+                } catch (_: Exception) {
+                }
                 _isTranscribing.value = false
                 finishBackgroundEngine()
             }

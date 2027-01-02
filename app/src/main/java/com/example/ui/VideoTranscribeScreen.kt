@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.asr.OfflineAsrCard
 import com.example.util.SubtitleEntry
 import com.example.util.SubtitleTranslator
 import java.io.File
@@ -57,6 +58,14 @@ fun VideoTranscribeScreen(
     val videoName by viewModel.transcribeVideoName.collectAsStateWithLifecycle()
     val videoDurationMs by viewModel.transcribeVideoDurationMs.collectAsStateWithLifecycle()
     val videoSizeBytes by viewModel.transcribeVideoSizeBytes.collectAsStateWithLifecycle()
+
+    // Speech engine: online API or an on-device TinyASR model
+    val asrEngineMode by viewModel.asrEngine.collectAsStateWithLifecycle()
+    val offlineAsrLanguage by viewModel.offlineAsrLanguage.collectAsStateWithLifecycle()
+    val asrDownloads by viewModel.asrDownloads.collectAsStateWithLifecycle()
+    val asrModelsRevision by viewModel.asrModelsRevision.collectAsStateWithLifecycle()
+    val installedAsrPacks = remember(asrModelsRevision) { viewModel.installedAsrPacks() }
+    val installedAsrBytes = remember(asrModelsRevision) { viewModel.offlineModelBytes() }
 
     val isTranscribing by viewModel.isTranscribing.collectAsStateWithLifecycle()
     val progressText by viewModel.transcribeStatusText.collectAsStateWithLifecycle()
@@ -272,7 +281,26 @@ fun VideoTranscribeScreen(
                 )
             }
 
-            // Step 3: Action & Progress Card with Real-time Percentage & Chunk tracking
+            // Step 3: Speech engine — online API or a downloaded on-device model
+            item {
+                OfflineAsrCard(
+                    engineAvailable = viewModel.isOfflineEngineBuilt(),
+                    engineVersion = viewModel.offlineEngineVersion(),
+                    engineMode = asrEngineMode,
+                    offlineLanguage = offlineAsrLanguage,
+                    installedPacks = installedAsrPacks,
+                    downloads = asrDownloads,
+                    installedBytes = installedAsrBytes,
+                    isProcessing = isTranscribing,
+                    onSelectMode = { viewModel.setAsrEngine(it) },
+                    onSelectLanguage = { viewModel.setOfflineAsrLanguage(it) },
+                    onDownloadPack = { viewModel.downloadAsrPack(it) },
+                    onDeletePack = { viewModel.deleteAsrPack(it) },
+                    onDeleteAll = { viewModel.deleteAllAsrModels() }
+                )
+            }
+
+            // Step 4: Action & Progress Card with Real-time Percentage & Chunk tracking
             item {
                 TranscribeActionProgressCard(
                     hasVideo = videoUri != null || videoFile != null,

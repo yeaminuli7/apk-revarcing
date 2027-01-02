@@ -15,3 +15,4 @@ run 2026-12-25T10:18:00Z
 2027-01-01T00:39:58Z emulator verify v1.0.6 icons
 2027-01-01T00:55:06Z icon safe-zone + settings top
 2027-01-01T01:07:48Z capture settings first-open state
+2027-01-02T01:05:11Z tinyasr offline engine + com.balaspeak.ym

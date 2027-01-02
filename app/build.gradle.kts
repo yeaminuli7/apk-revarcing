@@ -11,11 +11,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.balaspeak.ytwqzn"
+    applicationId = "com.balaspeak.ym"
     minSdk = 23   // Android 6.0 — androidx.core 1.18 / Compose 1.10 refuse to go lower
     targetSdk = 36
-    versionCode = 105
-    versionName = "1.0.6"
+    versionCode = 106
+    versionName = "1.1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -92,6 +92,9 @@ android {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
   }
+  // The tinyasr engine is built per ABI by scripts/build-tinyasr-android.sh and
+  // lands in src/main/jniLibs/<abi>/libtinyasr_jni.so (git-ignored). Without it the
+  // app still builds and runs; the offline engine then simply is not offered.
   packaging {
     // No bundled native model libraries any more: every voice comes from the
     // phone's own TTS engine (Google Speech Services and friends).
