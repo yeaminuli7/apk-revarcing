@@ -1002,3 +1002,32 @@ Complete
       Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity }
       rootOfTask=true task=Task{c9ae97 #9 type=standard A=10174:com.balaspeak.ym}
       taskAffinity=10174:com.balaspeak.ym
+List of devices attached
+emulator-5554	device
+
+========== VARIANT: minified ==========
+Failure [DELETE_FAILED_INTERNAL_ERROR]
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.balaspeak.ym/com.example.MainActivity
+TotalTime: 4934
+WaitTime: 5529
+Complete
+-- pid:
+2550
+  * Task{d367707 #9 type=standard A=10174:com.balaspeak.ym U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{1ee21cc u0 com.balaspeak.ym/com.example.MainActivity} t9}
+    * Hist  #0: ActivityRecord{1ee21cc u0 com.balaspeak.ym/com.example.MainActivity} t9}
+      packageName=com.balaspeak.ym processName=com.balaspeak.ym
+      app=ProcessRecord{e320805 2550:com.balaspeak.ym/u0a174}
+      Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity }
+      rootOfTask=true task=Task{d367707 #9 type=standard A=10174:com.balaspeak.ym}
+      taskAffinity=10174:com.balaspeak.ym
+-- tinytranslate self test --
+  * Task{4a8afa3 #10 type=standard A=10174:com.balaspeak.ym U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    * Hist  #0: ActivityRecord{1da2e59 u0 com.balaspeak.ym/com.example.MainActivity} t10}
+      packageName=com.balaspeak.ym processName=com.balaspeak.ym
+      Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity (has extras) }
