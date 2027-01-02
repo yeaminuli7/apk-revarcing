@@ -116,7 +116,8 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
     if (engine?.state === "error" && engine.error) setError(engine.error);
   }, [engine?.state, engine?.error]);
 
-  const busy = Boolean(streaming) || agentRunning || engine?.state === "loading";
+  // Loading the model does not block sending: a message waits for the load.
+  const busy = Boolean(streaming) || agentRunning;
 
   /**
    * The role this message will run as. "auto" reads the question, so the person
@@ -512,7 +513,7 @@ export function Chat({ onNeedModel }: { onNeedModel(): void }) {
             {messages.map((m) => (
               <Bubble key={m.id} message={m} />
             ))}
-            {streaming && <StreamingBubble state={streaming} />}
+            {streaming && <StreamingBubble state={streaming} preparing={engine?.state === "loading"} />}
             {agentRunning && (
               <div className="grid gap-2">
                 {agentSteps.map((s) => (
@@ -896,7 +897,13 @@ function Bubble({ message }: { message: ChatMessage }) {
   );
 }
 
-function StreamingBubble({ state }: { state: { text: string; tokens: number; started: number } }) {
+function StreamingBubble({
+  state,
+  preparing = false,
+}: {
+  state: { text: string; tokens: number; started: number };
+  preparing?: boolean;
+}) {
   const parts = splitThinking(state.text);
   const elapsed = (performance.now() - state.started) / 1000;
   return (
@@ -911,7 +918,9 @@ function StreamingBubble({ state }: { state: { text: string; tokens: number; sta
         {parts.answer ? (
           <Markdown text={parts.answer} className="caret text-[0.9375rem]" />
         ) : (
-          <span className="text-[0.9375rem] text-soft">{parts.thinkingNow ? "" : "Working on it…"}</span>
+          <span className="text-[0.9375rem] text-soft">
+            {parts.thinkingNow ? "" : preparing ? "Preparing the model… your message will be answered when it is ready." : "Working on it…"}
+          </span>
         )}
       </div>
       <p className="px-1 text-[0.6875rem] text-faint" role="status">

@@ -566,7 +566,27 @@ export async function modelState(
 /** Loads a model. Downloads it the first time, then reads it from the phone. */
 let activeDownload: number | null = null;
 
+/**
+ * The load that is running now, if any. A message sent while the model is still
+ * loading waits for this same load instead of starting a second one.
+ */
+let inFlightLoad: { repo: string; promise: Promise<Result> } | null = null;
+
 export function load(model: ModelInfo, onProgress?: (p: Progress) => void, options_: LoadOptions = {}): Promise<Result> {
+  if (!options_.downloadOnly && inFlightLoad?.repo === model.repo) return inFlightLoad.promise;
+  const promise = loadNow(model, onProgress, options_);
+  if (!options_.downloadOnly) {
+    const entry = { repo: model.repo, promise };
+    inFlightLoad = entry;
+    const clear = () => {
+      if (inFlightLoad === entry) inFlightLoad = null;
+    };
+    promise.then(clear, clear);
+  }
+  return promise;
+}
+
+function loadNow(model: ModelInfo, onProgress?: (p: Progress) => void, options_: LoadOptions = {}): Promise<Result> {
   // Downloading a model is allowed even when this phone cannot hold it: the
   // files are worth keeping for later. It is *running* one that must be
   // refused, because an Android WebView that runs out of memory is killed with
