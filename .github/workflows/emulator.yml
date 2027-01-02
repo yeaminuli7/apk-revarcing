@@ -66,14 +66,14 @@ jobs:
           cargo --version || (curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH")
           export PATH="$HOME/.cargo/bin:$PATH"
           chmod +x scripts/build-tinyasr-android.sh
-          ABIS="arm64-v8a armeabi-v7a x86_64" scripts/build-tinyasr-android.sh 2>&1 | tail -60 | tee ci-logs/tinyasr-build.log
+          ABIS="arm64-v8a armeabi-v7a x86_64" scripts/build-tinyasr-android.sh 2>&1 | tee ci-logs/tinyasr-build.log | tail -60
 
       - name: Build A — minified release (R8 + keep rules)
         run: |
           set -e
           chmod +x gradlew
           mkdir -p staging ci-logs
-          ./gradlew --no-daemon --no-configuration-cache assembleRelease 2>&1 | tail -30 | tee ci-logs/assemble-minified.log
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease 2>&1 | tee ci-logs/assemble-minified.log | tail -40
           cp app/build/outputs/apk/release/app-release.apk staging/minified.apk
           cp -r app/build/outputs/mapping/release staging/mapping 2>/dev/null || true
           ls -lh staging
@@ -81,7 +81,7 @@ jobs:
       - name: Build B — release without R8 minification
         run: |
           set -e
-          ./gradlew --no-daemon --no-configuration-cache assembleRelease -PnoMinify -PnoShrink 2>&1 | tail -30 | tee ci-logs/assemble-nominify.log
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease -PnoMinify -PnoShrink 2>&1 | tee ci-logs/assemble-nominify.log | tail -40
           cp app/build/outputs/apk/release/app-release.apk staging/nominify.apk
           ls -lh staging
 

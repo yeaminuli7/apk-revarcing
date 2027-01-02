@@ -119,17 +119,18 @@ Java_com_example_asr_TinyAsrNative_nativeFileNew(JNIEnv *env, jobject thiz, jlon
     return (jlong) (intptr_t) file;
 }
 
-JNIEXPORT jstring JNICALL
+JNIEXPORT void JNICALL
 Java_com_example_asr_TinyAsrNative_nativeFilePush(JNIEnv *env, jobject thiz, jlong handle,
                                                   jfloatArray pcm, jint offset, jint length) {
     (void) thiz;
     tinyasr_file *file = (tinyasr_file *) (intptr_t) handle;
-    if (file == NULL || pcm == NULL || length <= 0) return NULL;
+    if (file == NULL || pcm == NULL || length <= 0) return;
     jfloat *samples = (*env)->GetFloatArrayElements(env, pcm, NULL);
-    if (samples == NULL) return NULL;
-    const char *json = tinyasr_file_push(file, samples + offset, (size_t) length);
+    if (samples == NULL) return;
+    /* A file run hands over the audio and nothing back: pieces are drained with
+     * nativeFileNext, which returns NULL when more audio is needed. */
+    tinyasr_file_push(file, samples + offset, (size_t) length);
     (*env)->ReleaseFloatArrayElements(env, pcm, samples, JNI_ABORT);
-    return json == NULL ? NULL : (*env)->NewStringUTF(env, json);
 }
 
 JNIEXPORT void JNICALL

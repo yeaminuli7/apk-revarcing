@@ -173,7 +173,8 @@ class TinyAsrEngine private constructor(
                     for (index in 0 until count) {
                         samples[index] = view.short / 32768f
                     }
-                    collect(TinyAsrNative.nativeFilePush(handle, samples, 0, count), segments)
+                    TinyAsrNative.nativeFilePush(handle, samples, 0, count)
+                    drain(handle, segments)
                     processed += read.toLong()
                     onProgress(
                         if (totalBytes > 0) (processed.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f,
@@ -184,16 +185,21 @@ class TinyAsrEngine private constructor(
             if (!isCancelled()) {
                 TinyAsrNative.nativeFileFinish(handle)
                 finished = true
-                while (true) {
-                    val json = TinyAsrNative.nativeFileNext(handle) ?: break
-                    collect(json, segments)
-                }
+                drain(handle, segments)
             }
         } finally {
             TinyAsrNative.nativeFileFree(handle)
             if (!finished) Log.d(TAG, "recognition stopped early after ${segments.size} pieces")
         }
         return segments
+    }
+
+    /** Drains every piece the engine is ready to hand over. */
+    private fun drain(handle: Long, into: MutableList<AsrSegment>) {
+        while (true) {
+            val json = TinyAsrNative.nativeFileNext(handle) ?: break
+            collect(json, into)
+        }
     }
 
     private fun collect(json: String?, into: MutableList<AsrSegment>) {

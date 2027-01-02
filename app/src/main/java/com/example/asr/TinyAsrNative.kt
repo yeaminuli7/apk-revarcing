@@ -38,8 +38,8 @@ object TinyAsrNative {
     /** One recognition run for exactly one language. 0 on failure. */
     external fun nativeFileNew(handle: Long, lang: String, beam: Int): Long
 
-    /** Feeds 16 kHz mono float samples; returns the JSON array of ready pieces. */
-    external fun nativeFilePush(handle: Long, pcm: FloatArray, offset: Int, length: Int): String?
+    /** Feeds 16 kHz mono float samples; ready pieces are drained with [nativeFileNext]. */
+    external fun nativeFilePush(handle: Long, pcm: FloatArray, offset: Int, length: Int)
 
     external fun nativeFileFinish(handle: Long)
     external fun nativeFileNext(handle: Long): String?
