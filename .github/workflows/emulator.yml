@@ -130,6 +130,7 @@ jobs:
               adb shell input swipe 160 470 160 200 300 >> ci-logs/emulator.txt 2>&1 || true
               sleep 1 || true
             done
+            true
             sleep 2 || true
             adb exec-out screencap -p > ci-logs/screen-transcribe-offline.png 2>&1 || true
             python3 scripts/ci_ui.py list >> ci-logs/ui-transcribe-offline.txt 2>&1 || true
@@ -138,6 +139,7 @@ jobs:
               adb shell input swipe 160 470 160 260 300 >> ci-logs/emulator.txt 2>&1 || true
               sleep 1 || true
             done
+            true
             sleep 2 || true
             adb exec-out screencap -p > ci-logs/screen-asr-models.png 2>&1 || true
             python3 scripts/ci_ui.py list >> ci-logs/ui-models.txt 2>&1 || true

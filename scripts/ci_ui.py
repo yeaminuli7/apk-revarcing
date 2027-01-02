@@ -10,16 +10,20 @@ Exit code is non-zero when the text is not on screen, so CI can chain it with
 import re
 import subprocess
 import sys
+import time
 
 XML_PATH = "/tmp/ci-ui.xml"
 NODE = re.compile(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
 
 
 def dump() -> str:
-    subprocess.run(
-        ["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"],
-        capture_output=True, text=True, check=False,
-    )
+    # uiautomator can answer with the previous screen right after a transition,
+    # so dump twice and keep the second tree.
+    for _ in range(2):
+        subprocess.run(
+            ["adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml"],
+            capture_output=True, text=True, check=False,
+        )
     subprocess.run(
         ["adb", "pull", "/sdcard/ui.xml", XML_PATH],
         capture_output=True, text=True, check=False,
@@ -43,10 +47,9 @@ def main() -> int:
         print(__doc__)
         return 2
     command = sys.argv[1]
-    xml = dump()
 
     if command == "list":
-        for text, x, y in nodes(xml):
+        for text, x, y in nodes(dump()):
             if text:
                 print(f"{x},{y}\t{text}")
         return 0
@@ -56,14 +59,17 @@ def main() -> int:
             print("missing text")
             return 2
         wanted = sys.argv[2]
-        for text, x, y in nodes(xml):
-            if text == wanted:
-                subprocess.run(
-                    ["adb", "shell", "input", "tap", str(x), str(y)],
-                    capture_output=True, text=True, check=False,
-                )
-                print(f"tapped '{wanted}' at {x},{y}")
-                return 0
+        for attempt in range(3):
+            for text, x, y in nodes(dump()):
+                if text == wanted:
+                    subprocess.run(
+                        ["adb", "shell", "input", "tap", str(x), str(y)],
+                        capture_output=True, text=True, check=False,
+                    )
+                    print(f"tapped '{wanted}' at {x},{y}")
+                    return 0
+            if attempt < 2:
+                time.sleep(1.0)
         print(f"not on screen: {wanted}")
         return 1
 
