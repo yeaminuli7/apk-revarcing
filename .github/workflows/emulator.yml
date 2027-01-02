@@ -200,22 +200,6 @@ jobs:
             adb shell input keyevent KEYCODE_HOME >> ci-logs/emulator.txt 2>&1 || true
             sleep 5 || true
             adb exec-out screencap -p > ci-logs/screen-launcher.png 2>&1 || true
-            # --- offline translation engine (tinytranslate) ---
-            # Headless: the app downloads the packs, loads the engine and translates
-            # two spoken lines, logging everything as TT-SELFTEST.
-            echo '-- tinytranslate self test --' >> ci-logs/emulator.txt || true
-            adb shell am force-stop com.balaspeak.ym >> ci-logs/emulator.txt 2>&1 || true
-            sleep 2 || true
-            adb shell am start -n com.balaspeak.ym/com.example.MainActivity --ez tt_selftest true \
-              >> ci-logs/emulator.txt 2>&1 || true
-            adb shell dumpsys activity activities | grep -iE 'balaspeak' | head -4 >> ci-logs/emulator.txt 2>&1 || true
-            sleep 210 || true
-            adb exec-out screencap -p > ci-logs/screen-translate-selftest.png 2>&1 || true
-            adb logcat -d | grep -iE "TT-SELFTEST|tinytranslate" | tail -40 \
-              >> ci-logs/emulator.txt 2>&1 || true
-            adb logcat -d | grep -iE "TT-SELFTEST" > ci-logs/tinytranslate-selftest.txt 2>&1 || true
-            adb logcat -d > ci-logs/logcat-selftest.txt 2>&1 || true
-
             echo '========== VARIANT: nominify ==========' >> ci-logs/emulator.txt || true
             adb uninstall com.balaspeak.ym >> ci-logs/emulator.txt 2>&1 || true
             adb logcat -c || true
