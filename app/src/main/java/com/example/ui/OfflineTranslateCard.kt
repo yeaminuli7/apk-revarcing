@@ -41,12 +41,14 @@ import com.example.util.LanguageOption
 fun OfflineTranslateCard(
     sourceLang: LanguageOption,
     targetLang: LanguageOption,
+    engine: String,
     statusText: String,
     packReady: Boolean,
     isDownloading: Boolean,
     isTranslating: Boolean,
     progress: Pair<Int, Int>,
     hasSubtitles: Boolean,
+    onPickEngine: (String) -> Unit,
     onPickSource: () -> Unit,
     onPickTarget: () -> Unit,
     onSwapLanguages: () -> Unit,
@@ -79,11 +81,30 @@ fun OfflineTranslateCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Download a Google language pack once. After that, no internet is needed.",
+                        if (engine == ENGINE_TINYTRANSLATE) {
+                            "Talks like a person: everyday wording, not textbook sentences."
+                        } else {
+                            "Download a Google language pack once. After that, no internet is needed."
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                EngineChip(
+                    label = "tinytranslate",
+                    selected = engine == ENGINE_TINYTRANSLATE,
+                    enabled = !busy,
+                    onClick = { onPickEngine(ENGINE_TINYTRANSLATE) }
+                )
+                EngineChip(
+                    label = "Google packs",
+                    selected = engine != ENGINE_TINYTRANSLATE,
+                    enabled = !busy,
+                    onClick = { onPickEngine(ENGINE_GOOGLE_PACKS) }
+                )
             }
 
             Text(
@@ -225,5 +246,40 @@ fun OfflineTranslateCard(
                 }
             }
         }
+    }
+}
+
+/** Engine ids shared with DocumentViewModel. */
+const val ENGINE_TINYTRANSLATE = "tinytranslate"
+const val ENGINE_GOOGLE_PACKS = "google"
+
+@Composable
+private fun EngineChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        color = if (selected) MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
+        else MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.secondary
+            else MaterialTheme.colorScheme.outlineVariant
+        )
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
     }
 }

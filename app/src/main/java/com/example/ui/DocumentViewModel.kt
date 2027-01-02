@@ -41,6 +41,10 @@ import com.example.asr.AsrSegment
 import com.example.asr.TinyAsrEngine
 import com.example.asr.TinyAsrNative
 import com.example.asr.TinyAsrStore
+import com.example.translate.TinyTranslateCatalog
+import com.example.translate.TinyTranslateEngine
+import com.example.translate.TinyTranslateNative
+import com.example.translate.TinyTranslateStore
 import com.example.data.AppDatabase
 import com.example.data.DubCueState
 import com.example.data.MediaTaskHistory
@@ -115,6 +119,13 @@ enum class TurboPerformanceProfile(
 }
 
 class DocumentViewModel(application: Application) : AndroidViewModel(application) {
+
+    companion object {
+        /** On-device translation engine ids, also used as persisted values. */
+        const val TINYTRANSLATE = "tinytranslate"
+        const val GOOGLE_PACKS = "google"
+        private const val PREF_OFFLINE_ENGINE = "pref_offline_translate_engine"
+    }
 
     private val prefs: SharedPreferences = application.getSharedPreferences("balaspeak_studio_prefs", Context.MODE_PRIVATE)
 
@@ -429,6 +440,16 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             ?: SubtitleTranslator.supportedLanguages.first())
     )
     val offlineTargetLang: StateFlow<LanguageOption> = _offlineTargetLang.asStateFlow()
+
+    /**
+     * Which on-device translation engine the offline card uses:
+     * [TINYTRANSLATE] (conversational wording, 82 languages) or [GOOGLE_PACKS]
+     * (the small Google packs the app has always offered).
+     */
+    private val _offlineTranslateEngine = MutableStateFlow(
+        prefs.getString(PREF_OFFLINE_ENGINE, TINYTRANSLATE) ?: TINYTRANSLATE
+    )
+    val offlineTranslateEngine: StateFlow<String> = _offlineTranslateEngine.asStateFlow()
 
     private val _offlinePackStatus = MutableStateFlow("Language pack not checked yet")
     val offlinePackStatus: StateFlow<String> = _offlinePackStatus.asStateFlow()
@@ -1925,9 +1946,34 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Whether the selected offline engine has a pack for [code] at all. */
+    private fun offlineSupports(code: String): Boolean =
+        if (_offlineTranslateEngine.value == TINYTRANSLATE) TinyTranslateCatalog.supports(code)
+        else OfflineSubtitleTranslator.mlKitLanguageOrNull(code) != null
+
+    /** True when the selected engine can translate this pair right now. */
+    fun isOfflineEngineReady(source: LanguageOption, target: LanguageOption): Boolean =
+        when (_offlineTranslateEngine.value) {
+            TINYTRANSLATE -> TinyTranslateEngine.isReady(getApplication(), source.code, target.code)
+            else -> false
+        }
+
+    fun setOfflineTranslateEngine(engine: String) {
+        val normalized = if (engine == GOOGLE_PACKS) GOOGLE_PACKS else TINYTRANSLATE
+        if (_offlineTranslateEngine.value == normalized) return
+        _offlineTranslateEngine.value = normalized
+        prefs.edit().putString(PREF_OFFLINE_ENGINE, normalized).apply()
+        _isOfflinePackReady.value = false
+        refreshOfflinePackStatus()
+    }
+
     fun refreshOfflinePackStatus() {
         val source = _offlineSourceLang.value
         val target = _offlineTargetLang.value
+        if (_offlineTranslateEngine.value == TINYTRANSLATE) {
+            refreshTinyTranslateStatus(source, target)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (OfflineSubtitleTranslator.mlKitLanguageOrNull(source.code) == null ||
@@ -1952,7 +1998,71 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun refreshTinyTranslateStatus(source: LanguageOption, target: LanguageOption) {
+        if (!TinyTranslateNative.available) {
+            _isOfflinePackReady.value = false
+            _offlinePackStatus.value = "This build has no on-device translation engine."
+            return
+        }
+        if (!TinyTranslateCatalog.supports(source.code) || !TinyTranslateCatalog.supports(target.code)) {
+            _isOfflinePackReady.value = false
+            _offlinePackStatus.value =
+                "tinytranslate covers 82 languages, but not ${source.name} or ${target.name}."
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val ready = TinyTranslateStore.isPairInstalled(
+                getApplication(), source.code, target.code
+            )
+            val missing = TinyTranslateCatalog.packsFor(source.code, target.code)
+                .filterNot { TinyTranslateStore.isInstalled(getApplication(), it.key) }
+                .sumOf { it.approxBytes }
+            _isOfflinePackReady.value = ready
+            _offlinePackStatus.value = if (ready) {
+                "Packs ready on this phone. Everyday speech, no internet, nothing uploaded."
+            } else {
+                "Needs a ${TinyTranslateCatalog.megabytes(missing)} download " +
+                    "(shared core + these two languages). Download once, then it works offline."
+            }
+        }
+    }
+
+    private fun downloadTinyTranslatePacks() {
+        if (_isDownloadingOfflinePack.value || _standaloneIsTranslating.value) return
+        val source = _offlineSourceLang.value
+        val target = _offlineTargetLang.value
+        trackJob(viewModelScope.launch(Dispatchers.IO) {
+            _isDownloadingOfflinePack.value = true
+            try {
+                val result = TinyTranslateStore.ensurePair(
+                    getApplication(), source.code, target.code
+                ) { status -> _offlinePackStatus.value = status }
+                result.getOrThrow()
+                // Load once: a pack that the engine cannot read is reported now,
+                // not in the middle of a translation.
+                val langs = TinyTranslateEngine.load(getApplication(), source.code, target.code)
+                    .use { "${source.name} → ${target.name}" }
+                _isOfflinePackReady.value = true
+                _offlinePackStatus.value =
+                    "Packs ready on this phone · verified with engine v${TinyTranslateNative.version()}."
+                _toastMessage.emit("Offline translate packs ready ($langs)")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _isOfflinePackReady.value = false
+                _offlinePackStatus.value = "Download failed: ${e.message}"
+                _toastMessage.emit("Offline pack download failed: ${e.message}")
+            } finally {
+                _isDownloadingOfflinePack.value = false
+            }
+        })
+    }
+
     fun downloadOfflineLanguagePack() {
+        if (_offlineTranslateEngine.value == TINYTRANSLATE) {
+            downloadTinyTranslatePacks()
+            return
+        }
         if (_isDownloadingOfflinePack.value || _standaloneIsTranslating.value) return
         val source = _offlineSourceLang.value
         val target = _offlineTargetLang.value
@@ -1977,6 +2087,32 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         })
     }
 
+    /**
+     * Runs the offline translation with whichever engine is selected, so every
+     * path (standalone, batch, transcription) behaves the same way.
+     */
+    private suspend fun offlineTranslate(
+        subtitles: List<SubtitleEntry>,
+        source: LanguageOption,
+        target: LanguageOption,
+        onProgress: (Int, Int) -> Unit
+    ): List<SubtitleEntry> {
+        val useTinyTranslate = _offlineTranslateEngine.value == TINYTRANSLATE &&
+            TinyTranslateEngine.isReady(getApplication(), source.code, target.code)
+        return if (useTinyTranslate) {
+            TinyTranslateEngine.translateSubtitles(
+                getApplication(), subtitles, source.code, target.code, onProgress
+            )
+        } else {
+            OfflineSubtitleTranslator.translateSubtitles(
+                subtitles = subtitles,
+                sourceCode = source.code,
+                targetCode = target.code,
+                onProgress = onProgress
+            )
+        }
+    }
+
     fun translateStandaloneOffline() {
         val originalList = _standaloneOriginalSubtitles.value
         if (originalList.isEmpty()) {
@@ -1985,10 +2121,16 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
         }
         val source = _offlineSourceLang.value
         val target = _offlineTargetLang.value
-        if (OfflineSubtitleTranslator.mlKitLanguageOrNull(source.code) == null ||
-            OfflineSubtitleTranslator.mlKitLanguageOrNull(target.code) == null
-        ) {
+        if (!offlineSupports(source.code) || !offlineSupports(target.code)) {
             viewModelScope.launch { _toastMessage.emit("Offline packs do not include this language.") }
+            return
+        }
+        if (_offlineTranslateEngine.value == TINYTRANSLATE &&
+            !TinyTranslateEngine.isReady(getApplication(), source.code, target.code)
+        ) {
+            viewModelScope.launch {
+                _toastMessage.emit("Download the offline packs first (one tap on Download packs).")
+            }
             return
         }
 
@@ -1998,10 +2140,10 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 _standaloneTranslateProgress.value = Pair(0, originalList.size)
                 startBackgroundEngine("BalaSpeak Offline Translate", "Translating subtitles on this phone...")
                 _offlinePackStatus.value = "Preparing offline pack..."
-                val translated = OfflineSubtitleTranslator.translateSubtitles(
+                val translated = offlineTranslate(
                     subtitles = originalList,
-                    sourceCode = source.code,
-                    targetCode = target.code
+                    source = source,
+                    target = target
                 ) { done, total ->
                     _standaloneTranslateProgress.value = Pair(done, total)
                     _offlinePackStatus.value = "Translating offline: $done / $total"
@@ -2034,8 +2176,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
             }
             val detectedCode = item.detectedLanguage?.code
             val sourceCode = when {
-                detectedCode != null && OfflineSubtitleTranslator.mlKitLanguageOrNull(detectedCode) != null ->
-                    detectedCode
+                detectedCode != null && offlineSupports(detectedCode) -> detectedCode
                 detectedCode == null -> "en"
                 else -> {
                     _toastMessage.emit(
@@ -2044,7 +2185,7 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                     return@launch
                 }
             }
-            if (OfflineSubtitleTranslator.mlKitLanguageOrNull(targetLangCode) == null) {
+            if (!offlineSupports(targetLangCode)) {
                 _toastMessage.emit("Offline packs do not include $targetLangName.")
                 return@launch
             }
@@ -2058,10 +2199,10 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                 )
             }
             try {
-                val translated = OfflineSubtitleTranslator.translateSubtitles(
+                val translated = offlineTranslate(
                     subtitles = item.srtSubtitles,
-                    sourceCode = sourceCode,
-                    targetCode = targetLangCode
+                    source = LanguageOption(sourceCode, sourceCode, sourceCode),
+                    target = LanguageOption(targetLangCode, targetLangName, targetLangName)
                 ) { count, total ->
                     updateBatchItem(itemId) {
                         it.copy(progressText = "Offline: $count / $total lines")

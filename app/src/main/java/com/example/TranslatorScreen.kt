@@ -89,6 +89,7 @@ fun StandaloneSubtitleTranslatorScreen(
     val offlinePackStatus by viewModel.offlinePackStatus.collectAsStateWithLifecycle()
     val offlinePackReady by viewModel.isOfflinePackReady.collectAsStateWithLifecycle()
     val offlineDownloading by viewModel.isDownloadingOfflinePack.collectAsStateWithLifecycle()
+    val offlineTranslateEngine by viewModel.offlineTranslateEngine.collectAsStateWithLifecycle()
 
     var showTargetLangDialog by remember { mutableStateOf(false) }
     var showOfflineSourceDialog by remember { mutableStateOf(false) }
@@ -291,12 +292,14 @@ fun StandaloneSubtitleTranslatorScreen(
         OfflineTranslateCard(
             sourceLang = offlineSourceLang,
             targetLang = offlineTargetLang,
+            engine = offlineTranslateEngine,
             statusText = offlinePackStatus,
             packReady = offlinePackReady,
             isDownloading = offlineDownloading,
             isTranslating = isTranslating,
             progress = progress,
             hasSubtitles = originalSubtitles.isNotEmpty(),
+            onPickEngine = { viewModel.setOfflineTranslateEngine(it) },
             onPickSource = { showOfflineSourceDialog = true },
             onPickTarget = { showOfflineTargetDialog = true },
             onSwapLanguages = { viewModel.swapOfflineLanguages() },

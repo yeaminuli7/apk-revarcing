@@ -85,3 +85,7 @@
 # method names may be renamed or stripped.
 -keep class com.example.asr.TinyAsrNative { *; }
 -keepclasseswithmembernames class com.example.asr.TinyAsrNative { native <methods>; }
+
+# Same for the tinytranslate bridge (Java_com_example_translate_TinyTranslateNative_*).
+-keep class com.example.translate.TinyTranslateNative { *; }
+-keepclasseswithmembernames class com.example.translate.TinyTranslateNative { native <methods>; }

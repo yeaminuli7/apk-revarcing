@@ -633,6 +633,8 @@ object VideoTranscriber {
             2. TRANSLATION ACCURACY: Translate dialogue naturally and fluently into $targetLanguage.
             3. SEQUENTIAL NUMBERS: Number each subtitle block sequentially starting from 1.
             4. CLEAN OUTPUT: Output ONLY raw SRT content. Do NOT include markdown code fences (```srt).
+
+            ${TranslateStyle.spokenRules(targetLanguage)}
             """.trimIndent()
         }
 

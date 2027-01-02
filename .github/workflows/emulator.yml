@@ -68,6 +68,12 @@ jobs:
           chmod +x scripts/build-tinyasr-android.sh
           ABIS="arm64-v8a armeabi-v7a x86_64" scripts/build-tinyasr-android.sh 2>&1 | tee ci-logs/tinyasr-build.log | tail -60
 
+      - name: Build the tinytranslate engine (native, per ABI)
+        run: |
+          set -o pipefail
+          chmod +x scripts/build-tinytranslate-android.sh
+          ABIS="arm64-v8a armeabi-v7a x86_64" scripts/build-tinytranslate-android.sh 2>&1 | tee ci-logs/tinytranslate-build.log | tail -60
+
       - name: Build A — minified release (R8 + keep rules)
         run: |
           set -e
