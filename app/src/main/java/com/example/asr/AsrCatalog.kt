@@ -104,4 +104,10 @@ object AsrCatalog {
     fun urlFor(pack: AsrPack): String = "$RAW/${pack.name}.tzf.gz"
 
     fun megabytes(bytes: Long): String = String.format("%.0f MB", bytes / 1_048_576.0)
+
+    /**
+     * What a pack occupies once un-gzipped. The INT4 weights barely compress, so
+     * the model on disk is about the download size plus a few MB for VAD/tinypar.
+     */
+    fun onDiskBytes(compressedBytes: Long): Long = compressedBytes + 4L * 1024 * 1024
 }

@@ -63,6 +63,7 @@ fun VideoTranscribeScreen(
     val asrEngineMode by viewModel.asrEngine.collectAsStateWithLifecycle()
     val offlineAsrLanguage by viewModel.offlineAsrLanguage.collectAsStateWithLifecycle()
     val asrDownloads by viewModel.asrDownloads.collectAsStateWithLifecycle()
+    val asrModelNotes by viewModel.asrModelNotes.collectAsStateWithLifecycle()
     val asrModelsRevision by viewModel.asrModelsRevision.collectAsStateWithLifecycle()
     val installedAsrPacks = remember(asrModelsRevision) { viewModel.installedAsrPacks() }
     val installedAsrBytes = remember(asrModelsRevision) { viewModel.offlineModelBytes() }
@@ -290,6 +291,7 @@ fun VideoTranscribeScreen(
                     offlineLanguage = offlineAsrLanguage,
                     installedPacks = installedAsrPacks,
                     downloads = asrDownloads,
+                    modelNotes = asrModelNotes,
                     installedBytes = installedAsrBytes,
                     isProcessing = isTranscribing,
                     onSelectMode = { viewModel.setAsrEngine(it) },

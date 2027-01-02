@@ -2546,6 +2546,14 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
     private val _asrModelsRevision = MutableStateFlow(0)
     val asrModelsRevision: StateFlow<Int> = _asrModelsRevision.asStateFlow()
 
+    /** What the engine said about a downloaded model ("verified: en, es, it, pt"). */
+    private val _asrModelNotes = MutableStateFlow(
+        AsrCatalog.packs
+            .mapNotNull { pack -> prefs.getString("pref_asr_note_${pack.name}", null)?.let { pack.name to it } }
+            .toMap()
+    )
+    val asrModelNotes: StateFlow<Map<String, String>> = _asrModelNotes.asStateFlow()
+
     fun isOfflineEngineBuilt(): Boolean = TinyAsrNative.available
 
     fun offlineEngineVersion(): Int = TinyAsrStore.engineVersion
@@ -2581,12 +2589,20 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
                     }
                     loaded
                         .onSuccess { languages ->
-                            _toastMessage.emit(
-                                "$label offline model ready" +
-                                    if (languages.isEmpty()) "" else " (${languages.joinToString(", ")})"
-                            )
+                            val note = if (languages.isEmpty()) {
+                                "Verified with engine v${TinyAsrStore.engineVersion}"
+                            } else {
+                                "Verified with engine v${TinyAsrStore.engineVersion} · " +
+                                    languages.joinToString(", ")
+                            }
+                            prefs.edit().putString("pref_asr_note_$pack", note).apply()
+                            _asrModelNotes.value = _asrModelNotes.value + (pack to note)
+                            _toastMessage.emit("$label offline model ready")
                         }
                         .onFailure { error ->
+                            val failure = "Downloaded, but the engine cannot read it: ${error.message}"
+                            prefs.edit().putString("pref_asr_note_$pack", failure).apply()
+                            _asrModelNotes.value = _asrModelNotes.value + (pack to failure)
                             _toastMessage.emit("Model downloaded but cannot be loaded: ${error.message}")
                         }
                 }
@@ -2596,6 +2612,8 @@ class DocumentViewModel(application: Application) : AndroidViewModel(application
 
     fun deleteAsrPack(pack: String) {
         TinyAsrStore.deletePack(getApplication(), pack)
+        prefs.edit().remove("pref_asr_note_$pack").apply()
+        _asrModelNotes.value = _asrModelNotes.value - pack
         _asrModelsRevision.value++
     }
 

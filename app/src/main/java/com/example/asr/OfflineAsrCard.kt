@@ -57,6 +57,7 @@ fun OfflineAsrCard(
     offlineLanguage: String,
     installedPacks: Set<String>,
     downloads: Map<String, AsrDownload>,
+    modelNotes: Map<String, String>,
     installedBytes: Long,
     isProcessing: Boolean,
     onSelectMode: (String) -> Unit,
@@ -152,7 +153,8 @@ fun OfflineAsrCard(
                                 installed && pack != null ->
                                     "Model ready · ${AsrCatalog.megabytes(pack.compressedBytes)} download"
                                 pack != null ->
-                                    "Needs a ${AsrCatalog.megabytes(pack.compressedBytes)} download (about 4x on disk)"
+                                    "Needs a ${AsrCatalog.megabytes(pack.compressedBytes)} download (" +
+                                        "${AsrCatalog.megabytes(AsrCatalog.onDiskBytes(pack.compressedBytes))} on disk)"
                                 else -> "No model for this language"
                             },
                             style = MaterialTheme.typography.labelSmall,
@@ -165,6 +167,17 @@ fun OfflineAsrCard(
                     ) {
                         Text("Models", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
+                }
+
+                val note = pack?.let { modelNotes[it.name] }
+                if (note != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("asr_model_note")
+                    )
                 }
 
                 if (download != null && !download.done && download.error == null) {

@@ -243,7 +243,7 @@ object TinyAsrStore {
     private fun requireSpace(context: Context, compressedBytes: Long) {
         val stat = StatFs(dir(context).absolutePath)
         val available = stat.availableBytes
-        val needed = compressedBytes * 4 + 64L * 1024 * 1024
+        val needed = compressedBytes + 64L * 1024 * 1024
         if (available < needed) {
             throw IllegalStateException(
                 "not enough free space: need about ${AsrCatalog.megabytes(needed)}, " +
