@@ -125,3 +125,32 @@ ESP (FAT32, /mnt/esp হিসেবে mount করা):
 - ⚠️ **মনোযোগ:** একই folder-এ দুটো `grub.cfg` নামের ফাইল রাখা যায় না (filesystem একই নাম দুবার নেয় না) — "একাধিক config" বলতে ভিন্ন নামের ফাইল (`android.cfg`, `custom.cfg`) বা ভিন্ন folder-এর কথা বোঝায়, দুটোতেই উপরের নিয়ম।
 
 **সারসংক্ষেপ:** Target (ext4) partition-এ শুধু Android-এর ফাইল (`kernel`, `initrd.img`, `system.*`, `data/`) — কোনো config সেখানে লাগবে না। সব GRUB config ESP-র `EFI\amdandro\` folder-এ, `grubx64.efi`-এর ঠিক পাশে।
+
+### ESP-তে ফাইল কপি না হলে (সাধারণত: জায়গা শেষ)
+
+Windows-এর ESP প্রায়ই মাত্র 100 MB হয় আর প্রায় ভর্তি থাকে, তাই পুরো ISO EFI folder (module + theme-সহ) কপি করতে গিয়ে `No space left on device` আসতে পারে। ক্রম অনুযায়ী চেষ্টা করো:
+
+**1. প্রথমে কারণটা নিশ্চিত করো:**
+
+```bash
+df -h /mnt/esp                          # Avail কত আছে?
+sudo du -sh /mnt/esp/EFI/*              # কোন folder কত জায়গা নিচ্ছে?
+mount | grep esp                        # read-only mount হয়ে আছে কিনা
+```
+
+`Avail` প্রায় 0 হলে জায়গার সমস্যা। Mount `ro` (read-only) দেখালে: `sudo mount -o remount,rw /mnt/esp`।
+
+**2. পুরানো Linux-এর অবশিষ্টাংশ পরিষ্কার করো (থাকলে):** আগের Linux সরিয়ে দিলেও ESP-তে `EFI\ubuntu\` folder আর তার boot entry থেকে যেতে পারে। দরকার না হলে সেটা মুছে (আগে অন্য জায়গায় backup) কয়েক–বিশ MB জায়গা মিলবে। `EFI\Microsoft\` আর `EFI\BOOT\BOOTX64.EFI`-তে হাত দেবে না।
+
+**3. আগে minimal সেট কপি করে দেখো:** শুধু `grubx64.efi` (কয়েক MB) + `grub.cfg` + `android.cfg` কপি করে test boot করো। GRUB যদি module না পেয়ে এরর দেয় (`normal.mod` ইত্যাদি), তখন শুধু `*.mod` ফাইলগুলো যোগ করো — theme/font folder সাধারণত সবার আগে বাদ দেওয়া যায়। ISO-র EFI folder-এর সাইজ আগে দেখে নেবে: `du -sh /mnt/iso/efi/boot/*`।
+
+**4. তাও না হলে: আলাদা নতুন ESP partition বানাও (সবচেয়ে নিরাপদ বড় সমাধান)।** হ্যাঁ, এটা করা যায় এবং Windows ESP-র কোনো ক্ষতি হয় না — firmware যেকোনো ESP partition-এর entry boot করতে পারে:
+
+- Live Linux-এর GParted-এ target ext4 partition-টা **512 MB ছোট** করো (অথবা আগে সরানো Linux partition-এর বাকি unallocated জায়গা থাকলে সেটাই ব্যবহার করো)।
+- নতুন **512 MB, FAT32, flag: `esp`** partition বানাও (label `AMDESP` দিলে চিনতে সুবিধা)।
+- সেখানে mount করে `EFI/amdandro/` folder বানিয়ে সব GRUB ফাইল কপি করো।
+- Entry বানাও নতুন partition নম্বর দিয়ে: `sudo efibootmgr -c -d /dev/sda -p <নতুন_no> -L "AmdAndro4" -l '\EFI\amdandro\grubx64.efi'`
+
+**5. বিদ্যমান ESP বড় করা (শেষ অবলম্বন, ঝুঁকিপূর্ণ):** ESP সাধারণত disk-এর প্রথম partition, তার ঠিক পরেই MSR/Windows partition থাকায় ESP বড় করতে হলে পরের partition গুলো সরাতে হয় — GParted-এ ধীর আর ঝুঁকিপূর্ণ কাজ। ESP-র সব ফাইল আগে backup নেওয়া ছাড়া করবে না। নতুন আলাদা ESP (ধাপ ৪) প্রায় সব ক্ষেত্রে এর চেয়ে ভালো।
+
+> উন্নত বিকল্প (ঐচ্ছিক): `grub-install --target=x86_64-efi --efi-directory=/mnt/esp --boot-directory=/mnt/target/boot` দিয়ে শুধু `grubx64.efi` ESP-তে রেখে module/config target ext4 partition-এর `boot/grub/`-এ রাখা যায় — কিন্তু live pendrive-এর GRUB version-এর সাথে mismatch-এর ঝুঁকি আছে, প্রথমবারের জন্য ধাপ ৪-ই সহজ।
