@@ -1,1 +1,1 @@
-9c5886b367b2c65c40a8fc686e3b5ca0a10bea5d3e9300571b0533063063dc13  staging/BalaSpeak-1.2.0-release-universal.apk
+f1f5ecbd13723e85aff29681e42f9829a38eb46fee3c3b623e7ad44b316e36ab  staging/BalaSpeak-1.2.0-release-universal.apk
