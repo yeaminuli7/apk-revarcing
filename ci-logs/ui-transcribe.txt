@@ -1,0 +1,26 @@
+85,144	Dubbing Queue (1)
+95,162	Auto-Sync Speed Fit Active
+257,152	Add Videos
+36,210	1
+81,210	Task #1
+91,276	1. Select Video
+90,296	MP4 / MKV / MOV
+230,276	2. Select Subtitle
+231,296	SRT / VTT files
+160,348	One step, like the Windows mix. Set video sound and new audio, then attach the file.
+160,394	Attach audio
+58,428	Video Sound
+143,428	20%
+194,428	New audio
+281,428	200%
+89,500	System Voice
+235,488	Auto-Adjust
+246,512	ON • speeds up to fit
+108,560	Select video and subtitle files
+250,560	Dub Video
+124,42	BalaSpeak Studio
+128,62	AI Video Dubbing &amp; Translation
+239,50	BG Off
+86,97	Video Dubber
+210,97	Dubber V2
+307,97	Translator

@@ -718,3 +718,54 @@ Complete
       Intent { flg=0x10000000 cmp=com.aistudio.balaspeak.ytwqzn/com.example.MainActivity }
       rootOfTask=true task=Task{5379944 #10 type=standard A=10175:com.aistudio.balaspeak.ytwqzn}
       taskAffinity=10175:com.aistudio.balaspeak.ytwqzn
+List of devices attached
+emulator-5554	device
+
+========== VARIANT: minified ==========
+Failure [DELETE_FAILED_INTERNAL_ERROR]
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.balaspeak.ym/com.example.MainActivity
+TotalTime: 3303
+WaitTime: 3360
+Complete
+-- pid:
+2773
+  * Task{555b30e #9 type=standard A=10174:com.balaspeak.ym U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{c94f33c u0 com.balaspeak.ym/com.example.MainActivity} t9}
+    * Hist  #0: ActivityRecord{c94f33c u0 com.balaspeak.ym/com.example.MainActivity} t9}
+      packageName=com.balaspeak.ym processName=com.balaspeak.ym
+      app=ProcessRecord{340314b 2773:com.balaspeak.ym/u0a174}
+      Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity }
+      rootOfTask=true task=Task{555b30e #9 type=standard A=10174:com.balaspeak.ym}
+      taskAffinity=10174:com.balaspeak.ym
+not on screen: AI Transcriber
+not on screen: Offline (TinyASR)
+not on screen: Models
+not on screen: Get
+01-02 02:32:18.915  1057  3641 I NearbyMessages: OfflineCache: old scanner cache is not enabled [CONTEXT service_id=62 ]
+01-02 02:33:32.378  6536  6629 I NearbyMessages: OfflineCache: old scanner cache is not enabled [CONTEXT service_id=62 ]
+========== VARIANT: nominify ==========
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=com.balaspeak.ym/com.example.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.balaspeak.ym/com.example.MainActivity
+TotalTime: 2211
+WaitTime: 2220
+Complete
+-- pid:
+7589
+  * Task{c2f23e9 #11 type=standard A=10175:com.balaspeak.ym U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+    topResumedActivity=ActivityRecord{3872fcc u0 com.balaspeak.ym/com.example.MainActivity} t11}
+    * Hist  #0: ActivityRecord{3872fcc u0 com.balaspeak.ym/com.example.MainActivity} t11}
+      packageName=com.balaspeak.ym processName=com.balaspeak.ym
+      app=ProcessRecord{96ccecf 7589:com.balaspeak.ym/u0a175}
+      Intent { flg=0x10000000 cmp=com.balaspeak.ym/com.example.MainActivity }
+      rootOfTask=true task=Task{c2f23e9 #11 type=standard A=10175:com.balaspeak.ym}
+      taskAffinity=10175:com.balaspeak.ym
